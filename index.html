@@ -553,7 +553,7 @@ nav{gap:12px}
     <button class="tb rel" data-a="KeyR" id="tRel"><b>Заряд</b><small></small></button>
     <button class="tb bld" data-a="KeyB" id="tBld"><b>Строить</b><small></small></button>
     <button class="tb use ctx" data-a="KeyE" id="tUse" hidden><b>Залезть</b></button>
-    <button class="tb fix ctx" data-a="KeyF" id="tFix" hidden><b>Починить</b></button>
+    <button class="tb fix ctx" data-a="KeyF" id="tFix" hidden><b>Починить</b><small></small></button>
     <button class="tb dn ctx" data-a="ShiftLeft" id="tDown" hidden><b>Вниз</b><small>держать</small></button>
     <button class="tb who ctx" data-a="KeyY" id="tWho" hidden><b>👤</b><small id="tWhoN"></small></button>
     <button class="tb arr al" data-a="ArrowLeft" aria-label="Влево"><b>◀</b></button>
@@ -891,7 +891,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29c';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29d';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -3502,14 +3502,14 @@ if(TOUCH){
   // the yellow buttons appear only when there is something to do: get into a robot, repair it, swap characters
   let ctxKey = '';
   touchCtx = () => {
-    let use = '', fix = false;
+    let use = '', fix = '';
     if(state === 'play' && P.dead <= 0 && !build){
       if(P.repair) use = 'Отмена';
       else if(DRIVE) use = 'Выйти';
       else if(PILOT) use = 'Вылезти';
       else if(HOLD) use = 'Положить';
       else { const a = nearAlly(), w = a ? null : nearWreck(), h = w || a ? null : nearHatch(), n = w || a || h ? null : nearSlot(), vh = w || a || h || n ? null : nearVeh(), it = w || a || h || n || vh ? null : nearItem();
-        use = a ? 'Залезть' : h ? (h.open ? 'Закрыть люк' : 'Открыть люк') : n ? (n.dyn ? 'Надеть' : 'Пересесть') : vh ? 'Сесть' : it ? 'Взять' : ''; fix = !!w; }
+        use = a ? 'Залезть' : h ? (h.open ? 'Закрыть люк' : 'Открыть люк') : n ? (n.dyn ? 'Надеть' : 'Пересесть') : vh ? 'Сесть' : it ? 'Взять' : ''; fix = w ? (allies.length >= ALLY_MAX ? 'предел' : '⚙ ' + repairCost(w)) : ''; }
     }
     const down = !!(DRIVE && DRIVE.D.heli && state === 'play');
     const mode = state === 'play' && DRIVE ? (DRIVE.D.heli ? 'heli' : 'car') : '';
@@ -3517,7 +3517,7 @@ if(TOUCH){
     $('tc').classList.toggle('car', mode === 'car'); $('tc').classList.toggle('heli', mode === 'heli');
     touchLabels();
     $('tUse').hidden = !use; if(use) $('tUse').firstChild.textContent = use;
-    $('tFix').hidden = !fix; $('tDown').hidden = !down;
+    $('tFix').hidden = !fix; if(fix) $('tFix').querySelector('small').textContent = fix; $('tDown').hidden = !down;
   };
 }
 function touchLabels(){
@@ -3740,7 +3740,7 @@ function updateGhost(){
       if(P.repair) t = `Ремонт: ${tname(P.repair.w.T)} ${Math.floor(P.repair.t/P.repair.total*100)}% · E — отменить`;
       else if(PILOT) t = '';
       else { const a = nearAlly(), w = a ? null : nearWreck(), h = w || a ? null : nearHatch(), n = w || a || h ? null : nearSlot();
-        t = h ? (h.open ? 'E — закрыть люк' + (onLadder(P.pos) ? ' · вперёд или пробел — лезть' : '') : 'E — открыть люк') : a ? `E — залезть в робота: ${tname(a.T)}` : w ? `F — починить: ${tname(w.T)} (⚙ ${repairCost(w)}) — потом в него можно залезть` : n ? (n.dyn ? `E — надеть костюм: ${CHARS[n.i].name}` : `E — пересесть: ${CHARS[n.i].name}`) : ''; }
+        t = h ? (h.open ? 'E — закрыть люк' + (onLadder(P.pos) ? ' · вперёд или пробел — лезть' : '') : 'E — открыть люк') : a ? `E — залезть в робота: ${tname(a.T)}` : w ? (allies.length >= ALLY_MAX ? `${tname(w.T)}: починить нельзя — союзников уже ${allies.length}, это предел` : `F — починить: ${tname(w.T)} (⚙ ${repairCost(w)}) — потом в него можно залезть`) : n ? (n.dyn ? `E — надеть костюм: ${CHARS[n.i].name}` : `E — пересесть: ${CHARS[n.i].name}`) : ''; }
     }
     if(TOUCH && !P.repair) t = '';     // on a phone the yellow buttons say it
     if($('tip').textContent !== t) $('tip').textContent = t;
@@ -4501,7 +4501,7 @@ function playerFire(){
 }
 
 // ---------- wrecks, repairs and allied robots ----------
-const ALLY_MAX = 10, WRECK_MAX = 25;
+const ALLY_MAX = 20, WRECK_MAX = 25;
 let allyMode = 'follow';                 // 'follow' the player or 'hold' where they stand
 function deathFx(u){
   const R = u.R, x = u.p.x, y = R.h*.55, z = u.p.z;
@@ -4558,7 +4558,7 @@ function nearWreck(){
 }
 function startRepair(w){
   if(NET.guest){ netSend({t:'fix', id:w.id}); sfx('weld'); return; }
-  if(allies.length >= ALLY_MAX){ toast(`Союзников уже ${ALLY_MAX}, больше не управиться`, true); sfx('err'); return; }
+  if(allies.length >= ALLY_MAX){ toast(`Нельзя: союзников уже ${allies.length}, это предел. Запчасти не потрачены`, true); sfx('err'); return; }
   const cost = repairCost(w);
   if(G.parts < cost){ toast(`Для ремонта нужно ${cost} ⚙ запчастей, есть ${Math.floor(G.parts)}`, true); sfx('err'); return; }
   G.parts -= cost; P.repair = {w, t:0, total:2.5 + w.R.h*0.7, cost};
@@ -5358,7 +5358,7 @@ function netOnMessage(m, from){
       G.res -= cost; b.hp = b.max; tintWall(b); netSendTo(from, {t:'toast', m:`Починено за ${cost}`}); } break;
     case 'fix': if(NET.host){ const w = wrecks.find(u => u.id === m.id); if(!w) break;
       const cost = repairCost(w);
-      if(allies.length >= ALLY_MAX){ netSendTo(from, {t:'toast', m:`Союзников уже ${ALLY_MAX}`, bad:1}); break; }
+      if(allies.length >= ALLY_MAX){ netSendTo(from, {t:'toast', m:`Нельзя: союзников уже ${allies.length}, это предел. Запчасти не потрачены`, bad:1}); break; }
       if(G.parts < cost){ netSendTo(from, {t:'toast', m:`Для ремонта нужно ${cost} ⚙ запчастей`, bad:1}); break; }
       if(P.repair && P.repair.w === w) cancelRepair();
       G.parts -= cost; reviveAlly(w); } break;
