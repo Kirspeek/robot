@@ -930,7 +930,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29r';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29s';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1407,6 +1407,9 @@ function tent(x, z, ry = 0){
 
 // ---------- vehicles: trucks and jeeps you drive, a helicopter you fly ----------
 const VEH = []; let DRIVE = null;
+// raised discs the game does not treat as solid (the helipad): marks in the snow are laid on top of them
+const MARK_PADS = [];
+function markY(x, z, y){ for(const p of MARK_PADS) if((x - p.x)**2 + (z - p.z)**2 < p.r*p.r) return Math.max(y, p.y); return y; }
 const VM = {
   olive:std(0x55603d, .62, .25), oliveD:std(0x3f4830, .7, .2), camo:std(0x5d6a3f, .66, .2), dark:std(0x262826, .6, .45), tire:std(0x181818, .95), tread:std(0x232323, .9),
   rim:std(0x5f6656, .45, .55), chrome:std(0xc8ccc8, .2, .9), canvas:std(0x5a5f3e, .95, 0, {side:THREE.DoubleSide}), canvasD:std(0x4b5034, .95, 0, {side:THREE.DoubleSide}),
@@ -1735,12 +1738,34 @@ function vehSnow(v, dt){
     snowFly(x, y, z, vx, by, vz); v.snow = Math.max(0, v.snow - .012);   // the roof is bare in a second or two
   }
 }
+// tyre tracks: a strip under each side's rear wheels every 0.6 m driven; the helicopter, low with its rotor turning, blows rings
+// into the snow under it (a new one when it has moved a little, so hovering on one spot does not pile them up)
+function vehMarks(v, dt){
+  const D = v.D;
+  if(v.mx === undefined){ v.mx = v.p.x; v.mz = v.p.z; }
+  const dx = v.p.x - v.mx, dz = v.p.z - v.mz, dd = Math.hypot(dx, dz);
+  if(!D.heli){
+    if(dd < .6) return;
+    if(dd > 4 || v.p.y > .5){ v.mx = v.p.x; v.mz = v.p.z; return; }       // jumped (reset, respawn) or up on something: no strip across
+    const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), half = D.wid/2 - .3, back = -D.len*.3, tw = D.wid > 2.3 ? .46 : .36, yaw = Math.atan2(dx, dz);
+    const cx = (v.p.x + v.mx)/2 + fx*back, cz = (v.p.z + v.mz)/2 + fz*back;
+    for(const sd of [-1, 1]) TYRE.put(cx + fz*half*sd, v.p.y, cz - fx*half*sd, yaw, tw, dd + .12);
+    v.mx = v.p.x; v.mz = v.p.z;
+  } else {
+    v.ringT = (v.ringT || 0) - dt;
+    const g = vehGround(v), h = v.p.y - g;
+    if(v.rs < .6 || h > 9 || v.ringT > 0) return;
+    if(dd < 1.6 && v.rung) return;
+    v.ringT = .3; v.rung = true; v.mx = v.p.x; v.mz = v.p.z;
+    const r = 4.2 + h*.35; RING.put(v.p.x, g, v.p.z, rnd()*6.3, r, r, clamp(1.1 - h/9, .2, 1));
+  }
+}
 // every frame: rotors, wheels, lights; vehicles driven by other players follow what they send; an empty helicopter in the air comes down
 function updateVehicles(dt){
   if(!DRIVE || state !== 'play') engineSet(false);
   const blink = Math.sin(time*6) > .6 ? 1.4 : .1; VM.beacon.emissiveIntensity = blink;
   for(const v of VEH){
-    vehSnow(v, dt);
+    vehSnow(v, dt); vehMarks(v, dt);
     if(v.net){ const n = v.net; v.p.lerp(_c.set(n[1], n[2], n[3]), Math.min(1, 10*dt)); let d = n[4] - v.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); v.yaw += d*Math.min(1, 10*dt);
       v.pit = n[5]; v.rol = n[6]; v.steer = n[7]; v.spd = n[8]; v.rs = n[9]; vehPlace(v); }
     else if(v.driver !== 'me'){
@@ -2086,7 +2111,7 @@ const radarHead = new THREE.Group(), RADAR = {waves:[]};
 
   // helipad with a parked helicopter whose rotor turns slowly
   const pad = new THREE.Mesh(new THREE.CylinderGeometry(9, 9.3, 0.2, 40), [MAT.concrete, new THREE.MeshStandardMaterial({map:TEX.pad, roughness:.9}), MAT.concrete]);
-  pad.position.set(40, 0.1, 15); pad.receiveShadow = true; scene.add(pad);
+  pad.position.set(40, 0.1, 15); pad.receiveShadow = true; scene.add(pad); MARK_PADS.push({x:40 + WOX, z:15 + WOZ, r:9.2, y:.2});
   addVehicle('heli', 40, 15, -0.6, .2);
 
   // the radar station: a tapering lattice tower with a caged ladder, a platform with the equipment hut, a turning dish that sends out signal waves
@@ -3934,31 +3959,44 @@ function makeParticles(n, size, glow){
   return {n, pos, col, geo, vel:new Float32Array(n*3), life:new Float32Array(n), grav:new Float32Array(n), i:0};
 }
 const SPARK = makeParticles(600, 0.16, true), PUFF = makeParticles(300, 0.75), SNOWP = makeParticles(400, 0.24), tc = new THREE.Color();
-// footprints in the snow behind the player: one instanced mesh, the newest 160 prints; the shape is drawn in the shader and each print
-// melts away by itself (only a clock uniform changes per frame, a print's matrix is written once when it is made)
-const PRINTS = (() => {
-  const N = 160, geo = new THREE.PlaneGeometry(.3, .5); geo.rotateX(-HALF_PI);
-  const birth = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1e4), 1); geo.setAttribute('aBirth', birth);
+// marks in the snow: footprints, tyre tracks, the rings a low helicopter's rotor blows. Each kind is one instanced mesh holding its
+// newest N marks; the shape is drawn in the shader and every mark fades by itself (only a clock uniform changes per frame; a mark's
+// matrix and birth time are written once, when it is made). aK is how strong the mark is.
+function makeMarks(N, w, l, life, shape){
+  const geo = new THREE.PlaneGeometry(w, l); geo.rotateX(-HALF_PI);
+  const birth = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1e4), 1), kk = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+  geo.setAttribute('aBirth', birth); geo.setAttribute('aK', kk);
   const mat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2,
     uniforms:{uT:{value:0}},
-    vertexShader:`attribute float aBirth; uniform float uT; varying vec2 vUv; varying float vA;
-      void main(){ vUv = uv; float age = uT - aBirth; vA = clamp(age*6.0, 0.0, 1.0)*(1.0 - smoothstep(18.0, 26.0, age));
+    vertexShader:`attribute float aBirth; attribute float aK; uniform float uT; varying vec2 vUv; varying float vA;
+      void main(){ vUv = uv; float age = uT - aBirth; vA = aK*clamp(age*6.0, 0.0, 1.0)*(1.0 - smoothstep(${(life*.7).toFixed(1)}, ${life.toFixed(1)}, age));
         gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.0); }`,
     fragmentShader:`varying vec2 vUv; varying float vA;
-      void main(){ vec2 a = (vUv - vec2(.5, .66))/vec2(.46, .32), b = (vUv - vec2(.5, .2))/vec2(.38, .19);
-        float k = max(1.0 - smoothstep(.75, 1.0, dot(a, a)), 1.0 - smoothstep(.75, 1.0, dot(b, b)));
-        if(k*vA < .01) discard; gl_FragColor = vec4(.26, .31, .4, .62*k*vA); }`});
+      void main(){ float k; ${shape} if(k*vA < .01) discard; gl_FragColor = vec4(.26, .31, .4, k*vA); }`});
   const m = new THREE.InstancedMesh(geo, mat, N); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   const d = new THREE.Object3D(); let i = 0, t = 0;
   return {
     update(dt){ t += dt; mat.uniforms.uT.value = t; },
-    add(x, y, z, face, side, size){
-      const fx = Math.sin(face), fz = Math.cos(face), o = .13*size*side;
-      // 6 cm up: roads and pads lie up to 3 cm above the ground
-      d.position.set(x + fz*o, y + .06, z - fx*o); d.rotation.set(0, face + Math.PI + side*.08, 0); d.scale.setScalar(size); d.updateMatrix();
-      m.setMatrixAt(i, d.matrix); birth.array[i] = t; birth.needsUpdate = true; m.instanceMatrix.needsUpdate = true; i = (i + 1) % N;
+    // at x, z, 6 cm above y (roads and pads lie up to 3 cm above the ground), turned to yaw, scaled sx across and sz along
+    put(x, y, z, yaw, sx, sz, k = 1){
+      d.position.set(x, markY(x, z, y) + .06, z); d.rotation.set(0, yaw, 0); d.scale.set(sx, 1, sz); d.updateMatrix();
+      m.setMatrixAt(i, d.matrix); birth.array[i] = t; kk.array[i] = k; birth.needsUpdate = kk.needsUpdate = m.instanceMatrix.needsUpdate = true; i = (i + 1) % N;
     }};
-})();
+}
+// a boot: the sole and the heel
+const FOOT = makeMarks(160, .3, .5, 26, `vec2 a = (vUv - vec2(.5, .66))/vec2(.46, .32), b = (vUv - vec2(.5, .2))/vec2(.38, .19);
+  k = .62*max(1.0 - smoothstep(.75, 1.0, dot(a, a)), 1.0 - smoothstep(.75, 1.0, dot(b, b)));`);
+const PRINTS = {update: FOOT.update, add(x, y, z, face, side, size){
+  const fx = Math.sin(face), fz = Math.cos(face), o = .13*size*side;
+  FOOT.put(x + fz*o, y, z - fx*o, face + Math.PI + side*.08, size, size);
+}};
+// a tyre: a soft-edged strip with a tread pattern across it
+const TYRE = makeMarks(420, 1, 1, 32, `float e = 1.0 - smoothstep(.3, .5, abs(vUv.x - .5));
+  k = e*(.38 + .14*step(.5, fract(vUv.y*3.0 + (vUv.x > .5 ? .25 : 0.0))));`);
+// the rotor's ring: snow blown out of a circle, piled at its rim, with swirls
+const RING = makeMarks(48, 2, 2, 28, `vec2 q = vUv*2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
+  float rim = smoothstep(.66, .84, r)*(1.0 - smoothstep(.9, 1.0, r)), sw = smoothstep(.25, .8, r)*(1.0 - smoothstep(.8, .95, r))*(.5 + .5*sin(a*12.0 + r*14.0));
+  k = .55*rim + .2*sw + .08*(1.0 - smoothstep(.6, .8, r));`);
 function emit(ps, x, y, z, n, color, speed, life, grav = 9.8, up = 0){
   tc.setHex(color);
   for(let k = 0; k < n; k++){
@@ -4284,7 +4322,7 @@ function itemRemote(m, from){
 }
 
 function updateFx(dt){
-  stepParticles(SPARK, dt); stepParticles(PUFF, dt); stepParticles(SNOWP, dt); PRINTS.update(dt); updateDebris(dt); updateItems(dt); SNOWF.update(dt, camera.position);
+  stepParticles(SPARK, dt); stepParticles(PUFF, dt); stepParticles(SNOWP, dt); FOOT.update(dt); TYRE.update(dt); RING.update(dt); updateDebris(dt); updateItems(dt); SNOWF.update(dt, camera.position);
   for(const t of TRACERS) if(t.life > 0){ t.life -= dt; t.l.material.opacity = Math.max(0, t.life/0.09); }
   boomLight.intensity = Math.max(0, boomLight.intensity - dt*8);
 }
