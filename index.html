@@ -376,7 +376,8 @@ input.txt:focus{outline:2px solid var(--accent);outline-offset:1px}
 .tb b{font:600 13px/1.05 var(--f-body)}
 .tb small{font:500 9px/1 var(--f-body);color:rgba(236,230,210,.65)}
 .tb small:empty{display:none}
-.tb.down{background:rgba(217,185,62,.55);border-color:var(--accent);transform:scale(.94)}
+.tb.down{filter:brightness(.7)}
+#tMic.down{filter:none;background:rgba(217,185,62,.55);border-color:var(--accent)}
 .tb.fire{width:108px;height:108px;right:var(--r);bottom:var(--b);background:rgba(170,40,28,.55);border-color:rgba(255,120,100,.6)}
 .tb.fire b{font-size:17px}
 .tc.build .tb.fire{background:rgba(60,140,45,.6);border-color:rgba(125,255,106,.6)}
@@ -394,9 +395,8 @@ input.txt:focus{outline:2px solid var(--accent);outline-offset:1px}
 .tb.bx,.tb.bf{display:none}
 .tc.build .tb.bx,.tc.build .tb.bf{display:grid}
 .tc.build .tb.use,.tc.build .tb.fix,.tc.build .tb.jump{display:none}
-.tb.down{width:70px;height:70px;right:calc(var(--r) + 120px);bottom:calc(var(--b) + 84px)}
+.tb.dn{width:70px;height:70px;right:calc(var(--r) + 120px);bottom:calc(var(--b) + 84px)}
 .tc.car .tb.rel,.tc.car .tb.bld,.tc.heli .tb.rel,.tc.heli .tb.bld{display:none}
-.tc.heli .tb.down{right:calc(var(--r) + 120px)}
 .tc.car .tb.fire{background:rgba(40,130,45,.6);border-color:rgba(125,255,106,.6)}
 .hub #tc.car #tFire{display:grid !important}
 .tb.arr{display:none;--l:max(14px,env(safe-area-inset-left));width:88px;height:88px;bottom:var(--b);border-radius:22px}
@@ -554,7 +554,7 @@ nav{gap:12px}
     <button class="tb bld" data-a="KeyB" id="tBld"><b>Строить</b><small></small></button>
     <button class="tb use ctx" data-a="KeyE" id="tUse" hidden><b>Залезть</b></button>
     <button class="tb fix ctx" data-a="KeyF" id="tFix" hidden><b>Починить</b></button>
-    <button class="tb down ctx" data-a="ShiftLeft" id="tDown" hidden><b>Вниз</b><small>держать</small></button>
+    <button class="tb dn ctx" data-a="ShiftLeft" id="tDown" hidden><b>Вниз</b><small>держать</small></button>
     <button class="tb who ctx" data-a="KeyY" id="tWho" hidden><b>👤</b><small id="tWhoN"></small></button>
     <button class="tb arr al" data-a="ArrowLeft" aria-label="Влево"><b>◀</b></button>
     <button class="tb arr ar" data-a="ArrowRight" aria-label="Вправо"><b>▶</b></button>
@@ -891,7 +891,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29b';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29c';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
