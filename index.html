@@ -122,6 +122,15 @@ button{font:inherit;color:inherit}
 .deathpic{position:fixed;left:50%;top:45%;width:min(72vw,62vh,440px);transform:translate(-50%,-50%) scale(.3) rotate(-14deg);opacity:0;pointer-events:none;z-index:40;filter:drop-shadow(0 4px 18px rgba(0,0,0,.6));transition:opacity .25s,transform .45s cubic-bezier(.2,1.6,.4,1)}
 .deathpic.on{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-4deg)}
 .overpic{display:block;width:min(60vw,260px);margin:0 auto 4px;filter:drop-shadow(0 3px 10px rgba(0,0,0,.5))}
+/* after a death: the word jumps in, then the text and the two buttons float up one after another */
+#pOver.dead .overpic{animation:deathIn .7s cubic-bezier(.2,1.6,.4,1) both}
+#pOver.dead #overText{animation:fadeUp .6s ease-out .55s both}
+#pOver.dead .row .btn{animation:fadeUp .6s ease-out both}
+#pOver.dead .row .btn:nth-child(1){animation-delay:.9s}
+#pOver.dead .row .btn:nth-child(2){animation-delay:1.15s}
+@keyframes deathIn{0%{opacity:0;transform:scale(.2) rotate(-25deg)}60%{opacity:1}100%{opacity:1;transform:scale(1) rotate(-4deg)}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#pOver.dead *{animation:none !important}}
 @media (max-width:820px){.hint{display:none}.slot{width:72px}.slot svg{width:44px}}
 
 /* ---------- menu ---------- */
@@ -896,7 +905,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29e';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29f';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4900,7 +4909,7 @@ function respawn(){
 }
 function gameOver(){
   G.phase = 'over'; G.best = Math.max(G.best, G.wave - 1); saveGame(); firing = false;
-  $('overTitle').textContent = 'Штаб разрушен'; $('overTitle').hidden = false; $('overPic').hidden = true;
+  $('overTitle').textContent = 'Штаб разрушен'; $('overTitle').hidden = false; $('overPic').hidden = true; $('pOver').classList.remove('dead');
   $('overText').textContent = `Роботы разрушили штаб на ${G.wave}-й волне. Уничтожено роботов: ${G.kills}. Рекорд: ${G.best}.`;
   sfx('boom'); openMenu(); showPanel('pOver');
 }
@@ -4930,6 +4939,7 @@ function playerLost(){
   const line = `Вы погибли на ${Math.max(1, G.wave)}-й волне. Уничтожено роботов: ${G.kills}. Рекорд: ${G.best}.`;
   $('overTitle').textContent = 'Вы погибли'; $('overTitle').hidden = true; $('overPic').hidden = false;
   openMenu(); showPanel('pOver');
+  const po = $('pOver'); po.classList.remove('dead'); void po.offsetWidth; po.classList.add('dead');   // replay the animation every time
   let n = 5; const show = () => { $('overText').textContent = `${line} Новая игра через ${n}…`; };
   show(); clearInterval(OVER_T);
   OVER_T = setInterval(() => { n--; if($('pOver').hidden || G.phase !== 'over'){ clearInterval(OVER_T); return; }
