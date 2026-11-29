@@ -674,7 +674,7 @@ nav{gap:12px}
 <div class="deathscr" id="deathScr" role="alertdialog" aria-label="Смерть">
   <div class="dbox"><img class="dpic" id="deathPic" src="img/death.jpg" alt="Смерть"></div>
   <p class="dtext" id="deathText"></p>
-  <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">Заново</button><button class="btn" id="bDMenu">В меню</button></div>
+  <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">Заново</button><button class="btn" id="bDMenu">В лобби</button></div>
 </div>
 <div class="menu" id="menu">
   <div class="corner">
@@ -924,7 +924,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29h';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29i';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4486,7 +4486,7 @@ function damagePlayer(d, quiet){
   P.hp -= d; if(!quiet) P.hurt = Math.min(1, P.hurt + d/P.maxHp*3 + .15);
   if(P.hp <= 0 && PILOT){ pilotOut(true); return; }
   if(P.hp <= 0){
-    P.hp = 0; P.dead = NET.on ? 6 : 3.6; firing = false; if(build) setBuild(false);
+    P.hp = 0; P.dead = 3.6; firing = false; if(build) setBuild(false);
     if(DRIVE) vehExit(true);
     deathShow(!NET.on);
     burst(P.pos.x, P.pos.y + 1, P.pos.z, 30, 0xff6a3a, 6, 1); sfx('boom');
@@ -4903,7 +4903,7 @@ function updateGame(dt){
   P.fireCD = Math.max(0, P.fireCD - dt); P.aimT = Math.max(0, P.aimT - dt); P.recoil = Math.max(0, P.recoil - dt*8); rig.recoil = P.recoil;
   P.hurt = Math.max(0, P.hurt - dt*1.5);
   if(P.reload > 0){ P.reload -= dt; if(P.reload <= 0){ P.reload = 0; P.ammo = curW().mag; } }
-  if(P.dead > 0){ P.dead -= dt; if(P.dead <= 0){ if(NET.on) respawn(); else playerLost(); } }
+  if(P.dead > 0){ P.dead -= dt; if(P.dead <= 0){ if(NET.on){ P.dead = 1e9; deathReady(); } else playerLost(); } }   // online: stay dead until «Заново» on the death screen
   else if(G.phase === 'build' && P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + P.maxHp*0.05*dt);
   if(firing && !build){ if(DRIVE){ if(DRIVE.D.heli && DRIVE.p.y > .5) vehFire(DRIVE, dt); } else if(HOLD){ dropItem(true); firing = false; } else playerFire(); }
   updateRepair(dt);
@@ -4933,17 +4933,26 @@ function gameOver(){
   sfx('boom'); openMenu(); showPanel('pOver');
 }
 // the death screen: dark, then the hand-drawn «СМЕРТЬ» slams in with a big sound; alone, «Заново» and «В меню» come up after it
-let deathOn = false, DEATH_T = 0;
+let deathOn = false, DEATH_T = 0, DEATH_T2 = 0;
 function deathShow(solo){
   const d = $('deathScr'); d.classList.remove('on', 'btns'); void d.offsetWidth; d.classList.add('on'); deathOn = true;
-  $('deathText').textContent = solo ? '' : 'Возрождение у штаба через 6 секунд';
-  MUSIC.duck(true); clearTimeout(DEATH_T); DEATH_T = setTimeout(deathSound, 1300);
+  $('deathText').textContent = '';
+  MUSIC.duck(true); clearTimeout(DEATH_T); clearTimeout(DEATH_T2); DEATH_T = setTimeout(deathSound, 1300);
+  DEATH_T2 = setTimeout(deathReady, 3700);   // the buttons come even if the game loop is paused
 }
-function deathHide(){ if(!deathOn) return; deathOn = false; $('deathScr').classList.remove('on', 'btns'); clearTimeout(DEATH_T); MUSIC.duck(false); }
+// the screen stays; the two buttons come up in the corner, and the mouse is let go so they can be clicked
+function deathReady(){
+  if(!deathOn) return;
+  if(state === 'play') openMenu();
+  $('menu').hidden = true; $('deathScr').classList.add('btns');
+}
+function deathHide(){ if(!deathOn) return; deathOn = false; $('deathScr').classList.remove('on', 'btns'); clearTimeout(DEATH_T); clearTimeout(DEATH_T2); MUSIC.duck(false); }
 // back in the game (respawned, new game): the screen goes away by itself
-function deathPicTick(){ if(deathOn && (state === 'play' ? P.dead <= 0 : G.phase !== 'over')) deathHide(); }   // also: the menu opened while dead (it must not be covered)
-$('bDAgain').onclick = () => { sfx('ui'); deathHide(); newGame(); };
-$('bDMenu').onclick = () => { sfx('ui'); deathHide(); $('menu').hidden = false; showPanel('pMain'); };
+function deathPicTick(){ if(deathOn && state === 'play' && P.dead <= 0) deathHide(); }
+// «Заново»: alone a new round from the first wave; online back on your feet at the HQ, in the same round
+$('bDAgain').onclick = () => { sfx('ui'); deathHide(); if(NET.on){ P.dead = 0; respawn(); startPlay(); } else newGame(); };
+// «В лобби»: to the shared lobby
+$('bDMenu').onclick = () => { sfx('ui'); deathHide(); P.dead = 0; P.hp = P.maxHp; $('menu').hidden = false; enterHub(); };
 // the sound: a rising rush, then a deep hit, a dark brass chord and a gong ringing out in a big hall
 function deathSound(){
   if(!S.sound) return;
