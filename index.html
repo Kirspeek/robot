@@ -930,7 +930,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29q';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29r';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -964,7 +964,7 @@ const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
 renderer.shadowMap.enabled = S.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;     // the shadows are redrawn every other frame (see the render call): half the cost, no visible difference
-let SHADOW_T = 0;
+let SHADOW_T = 0, SHADOW_N = 2;     // the shadow map is redrawn every SHADOW_N-th frame (more on a phone that is still too slow)
 const MAX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 8);
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xc6ced4, 150, 640);
@@ -981,11 +981,31 @@ THREE.ShaderChunk.emissivemap_fragment = `
   sq = snP.xz * 0.9; si = floor( sq ); sf = fract( sq ); sf = sf * sf * ( 3.0 - 2.0 * sf );
   float sn2 = mix( mix( SNH( si ), SNH( si + vec2( 1, 0 ) ), sf.x ), mix( SNH( si + vec2( 0, 1 ) ), SNH( si + vec2( 1, 1 ) ), sf.x ), sf.y );
   float snK = smoothstep( 0.5, 0.82, snN.y ) * clamp( 0.72 + 0.3 * sn1 + 0.12 * sn2, 0.0, 0.97 );
+  #ifdef SNOWAMT
+  snK *= uSnowAmt;
+  #endif
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.84, 0.89 ) * ( 0.93 + 0.07 * sn2 ), snK );
   roughnessFactor = mix( roughnessFactor, 0.82, snK ); metalnessFactor = mix( metalnessFactor, 0.0, snK );
 }
 #endif
 ` + THREE.ShaderChunk.emissivemap_fragment;
+// things that move (vehicles, items) get their own copies of their materials with an amount of snow the code can turn down:
+// when the snow flies off them, the white on top goes too, and it settles back slowly
+const SNOW_OBC = function(sh){ sh.uniforms.uSnowAmt = this.userData.snowU; sh.fragmentShader = 'uniform float uSnowAmt;\n' + sh.fragmentShader; };
+function snowLayer(root){
+  const u = {value:1}, copies = new Map();
+  root.traverse(o => {
+    if(!o.isMesh || !o.material || o.isInstancedMesh) return;
+    const one = m => {
+      if(!m.isMeshStandardMaterial || (m.defines && 'NOSNOW' in m.defines)) return m;
+      let c = copies.get(m);
+      if(!c){ c = m.clone(); c.defines = Object.assign({}, c.defines, {SNOWAMT:''}); c.onBeforeCompile = SNOW_OBC; c.userData.snowU = u; copies.set(m, c); }
+      return c;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+  return u;
+}
 const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.1, 850);
 function resize(){
   // «Резкость»: how many real pixels per screen point. Above the screen's own density the picture is supersampled (smoother, crisper edges)
@@ -1537,6 +1557,7 @@ function addVehicle(kind, x, z, ry, y = 0){
   if(kind === 'truck') buildTruck(v); else if(kind === 'jeep') buildJeep(v); else buildHeli(v);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(D.wid, D.h*.8, D.len), new THREE.MeshBasicMaterial({visible:false})); hit.position.y = D.h*.45; g.add(hit); solids.push(hit);
   v.col = addCol(0, 0, -100, -99, 0, 0, {veh:v});
+  v.snowU = snowLayer(g);
   VEH.push(v); vehPlace(v); return v;
 }
 // the collider follows the vehicle: the box round its turned footprint
@@ -1694,7 +1715,8 @@ function vehFire(v, dt){
 // blown off all round. Each vehicle has a store of it that runs out and slowly settles again, so it never snows from a car for ever
 function vehSnow(v, dt){
   if(v.snow < 1) v.snow = Math.min(1, v.snow + dt*.008);
-  if(dt <= 0 || v.snow < .04) { v.ps = v.spd; return; }
+  v.snowU.value = v.snow;
+  if(dt <= 0 || v.snow < .05) { v.ps = v.spd; return; }
   const D = v.D, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
   let rate = 0, bx = 0, bz = 0, by = .8, out = 0;
   if(D.heli){
@@ -1705,12 +1727,12 @@ function vehSnow(v, dt){
     rate = 70*(push + wind*.6);
     const k = acc < -2.5 ? 1.25 : .5; bx = fx*v.spd*k; bz = fz*v.spd*k;
   }
-  rate *= v.snow; if(rate < .5) return;
+  if(rate < .5) return;
   for(let n = Math.min(5, Math.floor(rnd() + dt*rate)); n > 0; n--){
     const a = rr(-D.wid/2, D.wid/2)*.9, l = rr(-D.len/2, D.len/2)*.9, x = v.p.x + fz*a + fx*l, z = v.p.z - fx*a + fz*l, y = v.p.y + D.h*rr(.82, 1);
     let vx = bx, vz = bz;
     if(out){ const dx = x - v.p.x, dz = z - v.p.z, d = Math.hypot(dx, dz) || 1; vx += dx/d*out; vz += dz/d*out; }
-    snowFly(x, y, z, vx, by, vz); v.snow -= .0035;
+    snowFly(x, y, z, vx, by, vz); v.snow = Math.max(0, v.snow - .012);   // the roof is bare in a second or two
   }
 }
 // every frame: rotors, wheels, lights; vehicles driven by other players follow what they send; an empty helicopter in the air comes down
@@ -3607,7 +3629,9 @@ function autoQuality(dt){
   if(time > AQ.capT) AQ.cap = 9;                                   // try higher again after a long while
   AQ.slow = ms > 20 ? AQ.slow + 1 : 0; AQ.fast = ms < 17.5 ? AQ.fast + 1 : 0;
   let next = pr;
-  if(AQ.slow >= 1){
+  if(AQ.slow >= 1 && pr <= 0.61){ if(SHADOW_N < 4) SHADOW_N++; AQ.slow = 0; }   // already as low as it goes: draw the shadows less often
+  else if(AQ.fast >= 4 && SHADOW_N > 2){ SHADOW_N--; AQ.fast = 0; }             // room again: shadows first, then sharpness
+  else if(AQ.slow >= 1){
     next = Math.max(0.6, pr - (ms > 40 ? 0.3 : 0.15));
     if(time - AQ.raisedT < 12){ AQ.cap = next; AQ.capT = time + 180; }   // we just raised it and it got slow: stay below that
     AQ.slow = 0;
@@ -3883,7 +3907,7 @@ const DOT = (() => { const c = document.createElement('canvas'); c.width = c.hei
   return new THREE.CanvasTexture(c); })();
 // ---------- snowfall: flakes in a box around the camera; hidden indoors ----------
 const SNOWF = (() => {
-  const N = TOUCH ? 1400 : 3200, R = 34, H = 26, pos = new Float32Array(N*3), sp = new Float32Array(N);
+  const N = TOUCH ? 900 : 3200, R = 34, H = 26, pos = new Float32Array(N*3), sp = new Float32Array(N);
   for(let i = 0; i < N; i++){ pos[i*3] = (rnd()*2 - 1)*R; pos[i*3 + 1] = rnd()*H; pos[i*3 + 2] = (rnd()*2 - 1)*R; sp[i] = rr(.9, 1.8); }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mat = new THREE.PointsMaterial({color:0xffffff, size:.16, map:DOT, transparent:true, opacity:.9, depthWrite:false, sizeAttenuation:true});
@@ -4069,6 +4093,7 @@ function addItem(kind, x, y, z, col){
   const it = {i:ITEMS.length, kind, K, g, hb, home:[x, y, z], p:new THREE.Vector3(x, y + K.h/2, z), v:new THREE.Vector3(), spin:new THREE.Vector3(), ry:rnd()*6,
     hx:(K.w || K.r*2)/2, hz:(K.d || K.r*2)/2, rad:Math.max(K.w || K.r*2, K.d || K.r*2)/2, snow:1, awake:1, hp:25, holder:null, thrown:false, hitSet:null, gone:0};
   it.col = addCol(0, 0, -100, -99, 0, 0, {item:it}); hb.userData.item = it;
+  it.snowU = snowLayer(g);
   g.position.copy(it.p); g.rotation.y = it.ry; scene.add(g); ITEMS.push(it); ITEM_HITS.push(hb); itemCol(it);
   return it;
 }
@@ -4138,7 +4163,7 @@ function shakeSnow(it){
 function pickItem(it){
   if(!it) return false;
   HOLD = it; it.thrown = false; it.awake = 0; it.v.set(0, 0, 0); itemCol(it); sfx('tick'); itemNet(it);
-  if(it.snow > .3) shakeSnow(it); it.snow = Math.min(it.snow, .3);
+  if(it.snow > .2) shakeSnow(it); it.snow = 0; it.snowU.value = 0;     // lifted: all of it slides off
   if(!ITEM_HINT){ ITEM_HINT = true; toast(TOUCH ? `${it.K.n}: «Огонь» — бросить, «Положить» — поставить` : `${it.K.n}: ЛКМ — бросить, E — поставить`); }
   return true;
 }
@@ -4200,11 +4225,11 @@ function updateItems(dt){
       if(e.dead) continue; const dx = it.p.x - e.p.x, dz = it.p.z - e.p.z, rs = e.R.r*.8 + it.rad, d = Math.hypot(dx, dz);
       if(d < rs && d > 1e-3 && it.p.y < e.R.h*.5){ const k = 4/Math.sqrt(it.K.m); it.v.x = dx/d*k; it.v.z = dz/d*k; it.v.y = Math.max(it.v.y, 2); it.spin.set(rr(-6, 6), rr(-3, 3), rr(-6, 6)); it.awake = 1; }
     }
-    if(it.snow < 1) it.snow = Math.min(1, it.snow + dt*.008);     // fresh snow settles again in about two minutes
+    if(it.snow < 1){ it.snow = Math.min(1, it.snow + dt*.008); it.snowU.value = it.snow; }     // fresh snow settles again in about two minutes
     if(!it.awake) continue;
     { const sp = it.v.length();                                    // knocked, thrown, pushed: the snow on it flies off
-      if(sp > 2.5 && it.snow > .05) for(let n = Math.min(4, Math.floor(rnd() + dt*sp*14*it.snow)); n > 0; n--){
-        snowFly(it.p.x + rr(-it.rad, it.rad), it.p.y + it.K.h/2, it.p.z + rr(-it.rad, it.rad), it.v.x*.45, it.v.y*.3 + .6, it.v.z*.45); it.snow -= .012; } }
+      if(sp > 2.5 && it.snow > .05) for(let n = Math.min(4, Math.floor(rnd() + dt*sp*14)); n > 0; n--){
+        snowFly(it.p.x + rr(-it.rad, it.rad), it.p.y + it.K.h/2, it.p.z + rr(-it.rad, it.rad), it.v.x*.45, it.v.y*.3 + .6, it.v.z*.45); it.snow = Math.max(0, it.snow - .05); it.snowU.value = it.snow; } }
     const ox = it.p.x, oz = it.p.z;
     it.v.y -= 18*dt; it.p.x += it.v.x*dt; it.p.z += it.v.z*dt;
     if(itemBlocked(it)){ it.p.x = ox; it.p.z = oz; it.v.x *= -.3; it.v.z *= -.3; if(it.thrown && it.K.boom && Math.hypot(it.v.x, it.v.z) > 1.5){ itemBoom(it, true); continue; } }
@@ -6500,7 +6525,7 @@ function frame(now){
   const focus = started ? P.pos : tgt.set(0, 0, 0);
   sun.position.copy(focus).addScaledVector(SUN_DIR, 120); sun.target.position.copy(focus);
   sky.position.copy(camera.position);
-  if(!VID.open && (state !== 'menu' || !started || (SKIP = !SKIP))){ if((SHADOW_T = (SHADOW_T + 1) % 2) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
+  if(!VID.open && (state !== 'menu' || !started || (SKIP = !SKIP))){ if((SHADOW_T = (SHADOW_T + 1) % SHADOW_N) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
   requestAnimationFrame(frame);
 }
 
