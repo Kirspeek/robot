@@ -132,12 +132,14 @@ button{font:inherit;color:inherit}
 .deathscr.on .dpic{animation:dSlam .8s cubic-bezier(.3,0,.4,1) 1.3s both,dBreath 3.5s ease-in-out 2.4s infinite}
 .dtext{margin:0;color:#e9d9d2;font:500 clamp(13px,2.2vh,17px) var(--f-body);text-align:center;opacity:0;text-shadow:0 2px 8px #000}
 .deathscr.on .dtext{animation:dFade 1.4s ease-out 2.8s both}
-.dbtns{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:14px;z-index:1}
-.dbtns .btn{width:auto;justify-content:center;padding:16px 30px;font:800 clamp(18px,2.6vh,24px) var(--f-body);letter-spacing:.04em;text-transform:uppercase;border-radius:14px;border:2px solid #fff;background:rgba(255,255,255,.14);color:#fff;box-shadow:0 0 18px rgba(255,255,255,.25),0 6px 20px rgba(0,0,0,.6)}
-.dbtns .btn.primary{background:var(--accent);border-color:#fff3b0;color:#1a1606;box-shadow:0 0 26px rgba(255,210,60,.75),0 6px 20px rgba(0,0,0,.6)}
+.dbtns{position:absolute;right:max(28px,env(safe-area-inset-right));bottom:max(14vh,64px);display:flex;gap:18px;z-index:1}
+.dbtns .btn{width:auto;justify-content:center;padding:20px 38px;font:800 clamp(20px,3.2vh,30px) var(--f-body);letter-spacing:.04em;text-transform:uppercase;border-radius:14px;border:3px solid #fff;background:rgba(255,255,255,.2);color:#fff;box-shadow:0 0 26px rgba(255,255,255,.5),0 6px 20px rgba(0,0,0,.6)}
+.deathscr.btns .dbtns .btn:not(.primary){animation:dGlowW 1.6s ease-in-out 3s infinite}
+@keyframes dGlowW{0%,100%{box-shadow:0 0 20px rgba(255,255,255,.4),0 6px 20px rgba(0,0,0,.6)}50%{box-shadow:0 0 44px rgba(255,255,255,.9),0 6px 20px rgba(0,0,0,.6)}}
+.dbtns .btn.primary{background:#ffd23a;border-color:#fff6c8;color:#1a1606;box-shadow:0 0 26px rgba(255,210,60,.75),0 6px 20px rgba(0,0,0,.6)}
 .deathscr.btns .dbtns .btn.primary{animation:dGlow 1.6s ease-in-out 2.4s infinite}
 @keyframes dGlow{0%,100%{box-shadow:0 0 22px rgba(255,210,60,.6),0 6px 20px rgba(0,0,0,.6)}50%{box-shadow:0 0 48px rgba(255,220,80,1),0 6px 20px rgba(0,0,0,.6)}}
-@media (max-width:520px){.dbtns{left:max(16px,env(safe-area-inset-left));justify-content:flex-end}.dbtns .btn{padding:14px 20px}}
+@media (max-width:520px),(max-height:480px){.dbtns{left:max(16px,env(safe-area-inset-left));bottom:max(10vh,24px);justify-content:center}.dbtns .btn{padding:14px 22px;font-size:20px}}
 .dbtns .btn{opacity:0;transform:translateY(16px);transition:opacity 2.2s ease,transform 2.2s ease}
 .dbtns .btn + .btn{transition-delay:.6s}
 .deathscr.btns .dbtns .btn{opacity:1;transform:none}
@@ -678,7 +680,7 @@ nav{gap:12px}
 <div class="deathscr" id="deathScr" role="alertdialog" aria-label="Смерть">
   <div class="dbox"><img class="dpic" id="deathPic" src="img/death.jpg" alt="Смерть"></div>
   <p class="dtext" id="deathText"></p>
-  <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">Заново</button><button class="btn" id="bDMenu">В лобби</button></div>
+  <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">↻ Заново</button><button class="btn" id="bDMenu">⌂ В лобби</button></div>
 </div>
 <div class="menu" id="menu">
   <div class="corner">
@@ -928,7 +930,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29j';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29k';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
