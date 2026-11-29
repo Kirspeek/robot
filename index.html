@@ -132,8 +132,12 @@ button{font:inherit;color:inherit}
 .deathscr.on .dpic{animation:dSlam .8s cubic-bezier(.3,0,.4,1) 1.3s both,dBreath 3.5s ease-in-out 2.4s infinite}
 .dtext{margin:0;color:#e9d9d2;font:500 clamp(13px,2.2vh,17px) var(--f-body);text-align:center;opacity:0;text-shadow:0 2px 8px #000}
 .deathscr.on .dtext{animation:dFade 1.4s ease-out 2.8s both}
-.dbtns{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;z-index:1}
-.dbtns .btn{width:auto;padding:8px 14px;font-size:14px;min-height:0;background:rgba(20,16,14,.75)}
+.dbtns{position:absolute;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));display:flex;gap:14px;z-index:1}
+.dbtns .btn{width:auto;justify-content:center;padding:16px 30px;font:800 clamp(18px,2.6vh,24px) var(--f-body);letter-spacing:.04em;text-transform:uppercase;border-radius:14px;border:2px solid #fff;background:rgba(255,255,255,.14);color:#fff;box-shadow:0 0 18px rgba(255,255,255,.25),0 6px 20px rgba(0,0,0,.6)}
+.dbtns .btn.primary{background:var(--accent);border-color:#fff3b0;color:#1a1606;box-shadow:0 0 26px rgba(255,210,60,.75),0 6px 20px rgba(0,0,0,.6)}
+.deathscr.btns .dbtns .btn.primary{animation:dGlow 1.6s ease-in-out 2.4s infinite}
+@keyframes dGlow{0%,100%{box-shadow:0 0 22px rgba(255,210,60,.6),0 6px 20px rgba(0,0,0,.6)}50%{box-shadow:0 0 48px rgba(255,220,80,1),0 6px 20px rgba(0,0,0,.6)}}
+@media (max-width:520px){.dbtns{left:max(16px,env(safe-area-inset-left));justify-content:flex-end}.dbtns .btn{padding:14px 20px}}
 .dbtns .btn{opacity:0;transform:translateY(16px);transition:opacity 2.2s ease,transform 2.2s ease}
 .dbtns .btn + .btn{transition-delay:.6s}
 .deathscr.btns .dbtns .btn{opacity:1;transform:none}
@@ -924,7 +928,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29i';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29j';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
