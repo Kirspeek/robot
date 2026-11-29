@@ -399,6 +399,12 @@ input.txt:focus{outline:2px solid var(--accent);outline-offset:1px}
 .tc.heli .tb.down{right:calc(var(--r) + 120px)}
 .tc.car .tb.fire{background:rgba(40,130,45,.6);border-color:rgba(125,255,106,.6)}
 .hub #tc.car #tFire{display:grid !important}
+.tb.arr{display:none;--l:max(14px,env(safe-area-inset-left));width:88px;height:88px;bottom:var(--b);border-radius:22px}
+.tb.arr b{font-size:34px}
+.tb.al{left:var(--l)}.tb.ar{left:calc(var(--l) + 100px)}
+.tc.car .tb.arr{display:grid}
+.tc.car .joyhint{display:none}
+.tc.car .tb.fire b,.tc.car .tb.jump b{font-size:30px}
 .tc.car .tb.jump{width:84px;height:84px;background:rgba(150,40,30,.55);border-color:rgba(255,120,100,.6)}
 .side{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:flex;gap:8px}
 .side .tb,.more .tb{position:static;width:46px;height:46px;border-radius:12px;font-size:16px}
@@ -550,6 +556,8 @@ nav{gap:12px}
     <button class="tb fix ctx" data-a="KeyF" id="tFix" hidden><b>Починить</b></button>
     <button class="tb down ctx" data-a="ShiftLeft" id="tDown" hidden><b>Вниз</b><small>держать</small></button>
     <button class="tb who ctx" data-a="KeyY" id="tWho" hidden><b>👤</b><small id="tWhoN"></small></button>
+    <button class="tb arr al" data-a="ArrowLeft" aria-label="Влево"><b>◀</b></button>
+    <button class="tb arr ar" data-a="ArrowRight" aria-label="Вправо"><b>▶</b></button>
     <button class="tb bx" data-a="KeyX"><b>Убрать</b></button>
     <button class="tb bf" data-a="KeyF"><b>Чинить</b><small>стену</small></button>
     <div class="lside" id="lside"><button class="tb" data-a="chat" aria-label="Чат">💬</button><button class="tb" data-a="mic" id="tMic" aria-label="Микрофон: держать и говорить">🎤</button></div>
@@ -883,7 +891,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29a';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29b';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1534,7 +1542,7 @@ function vehEnter(v){
   if(!v.D.heli){ yaw = v.yaw + Math.PI; pitch = .22; lookT = -9; }
   touchReset();
   if(TOUCH){ toast(v.D.heli ? 'Вертолёт: «Вверх» и «Вниз» — держать, джойстик — лететь, палец по экрану — куда, «Огонь» — пулемёт'
-    : `${v.D.name}: «Газ» и «Тормоз» справа — держать, джойстик влево-вправо — руль. Можно давить роботов`); return; }
+    : `${v.D.name}: стрелки ◀ ▶ слева — поворот, ▲ ▼ справа — вперёд и назад. Можно давить роботов`); return; }
   toast(v.D.heli ? 'Вертолёт: Пробел — вверх, Shift — вниз, W A S D — лететь, мышь — куда, ЛКМ — пулемёт, E — выйти (на земле)'
     : `${v.D.name}: W — газ, S — тормоз и назад, A D — руль, Пробел — ручник, E — выйти. Можно давить роботов`);
 }
@@ -1579,7 +1587,7 @@ function vehDrive(v, dt){
   } else {
     let th = 0, st = 0;
     if(inp){ th = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); st = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
-      if(TPED.gas) th += 1; if(TPED.brake) th -= 1;
+      if(TPED.gas) th += 1; if(TPED.brake) th -= 1; if(TPED.left) st += 1; if(TPED.right) st -= 1;
       // the stick steers; it gives gas or brake only when pushed mostly up or down and no pedal is held
       if(JOY.on && JOY.m > .12){ st += -clamp(JOY.x*1.4, -1, 1); if(!TPED.gas && !TPED.brake && Math.abs(JOY.y) > Math.abs(JOY.x)*.8) th += -JOY.y; }
       th = clamp(th, -1, 1); st = clamp(st, -1, 1); }
@@ -3402,7 +3410,7 @@ document.addEventListener('pointerlockerror', () => { if(state === 'play') $('lo
 // Touch events (not pointer events): every finger is tracked by its id, and on each event the list of fingers
 // still on the screen is checked, so a lost «finger up» can never leave the stick pushed and the hero walking on his own.
 const JOY = {on:false, id:null, cx:0, cy:0, x:0, y:0, m:0};
-const TPED = {gas:false, brake:false, down:false};   // touch buttons held while driving: car pedals, helicopter «down»
+const TPED = {gas:false, brake:false, down:false, left:false, right:false};   // touch buttons held while driving: car pedals, helicopter «down»
 const LOOK = new Map();       // touch id -> last x, y (dragging to turn the camera)
 let touchReset = () => {}, touchCtx = () => {};
 if(TOUCH){
@@ -3418,6 +3426,8 @@ if(TOUCH){
       if(b.dataset.a === 'fire'){ firing = false; TPED.gas = false; }
       if(b.dataset.a === 'Space'){ keys.Space = false; TPED.brake = false; }
       if(b.dataset.a === 'ShiftLeft') TPED.down = false;
+      if(b.dataset.a === 'ArrowLeft') TPED.left = false;
+      if(b.dataset.a === 'ArrowRight') TPED.right = false;
       if(b.dataset.a === 'mic' && !b.dataset.done){ if(performance.now() - VOICE.pressT < 350){ VOICE.latch = true; micHud(); } else voiceStop(); } }
   };
   // drop every finger we track that is no longer on the screen
@@ -3434,6 +3444,8 @@ if(TOUCH){
     if(a === 'fire' && car) TPED.gas = true;
     else if(a === 'Space' && car) TPED.brake = true;
     else if(a === 'ShiftLeft') TPED.down = true;
+    else if(a === 'ArrowLeft') TPED.left = true;
+    else if(a === 'ArrowRight') TPED.right = true;
     else if(a === 'fire'){ if(build) placeWall(); else if(P.dead <= 0) firing = true; LOOK.set(t.identifier, [t.clientX, t.clientY]); }   // dragging the fire button also turns the camera
     else if(a === 'menu') openMenu();
     else if(a === 'chat') openChat();
@@ -3477,7 +3489,7 @@ if(TOUCH){
   const end = e => { e.preventDefault(); for(const t of e.changedTouches) release(t.identifier); reconcile(e.touches); };
   tc.addEventListener('touchend', end, {passive:false}); tc.addEventListener('touchcancel', end, {passive:false});
   tc.addEventListener('contextmenu', e => e.preventDefault());
-  touchReset = () => { stopJoy(); LOOK.clear(); for(const b of hold.values()) b.classList.remove('down'); hold.clear(); keys.Space = false; firing = false; TPED.gas = TPED.brake = TPED.down = false; more.hidden = true; };
+  touchReset = () => { stopJoy(); LOOK.clear(); for(const b of hold.values()) b.classList.remove('down'); hold.clear(); keys.Space = false; firing = false; TPED.gas = TPED.brake = TPED.down = TPED.left = TPED.right = false; more.hidden = true; };
   // anything that can swallow a «finger up»: leaving the tab, an incoming call, turning the phone, fullscreen on or off
   for(const ev of ['blur', 'pagehide', 'orientationchange']) addEventListener(ev, () => touchReset());
   document.addEventListener('visibilitychange', () => { if(document.hidden) touchReset(); });
@@ -3514,8 +3526,8 @@ function touchLabels(){
   // only the words change: replacing the elements under a finger would lose its «finger up»
   const say = (id, b, sm) => { const el = $(id); el.querySelector('b').textContent = b; const s_ = el.querySelector('small'); if(s_) s_.textContent = sm || ''; };
   const car = DRIVE && !DRIVE.D.heli, heli = DRIVE && DRIVE.D.heli;
-  say('tFire', car ? 'Газ' : build ? 'Стена' : 'Огонь', car ? 'держать' : build ? 'поставить' : 'держать');
-  say('tJump', car ? 'Тормоз' : heli ? 'Вверх' : 'Прыжок', car ? 'и назад' : heli ? 'держать' : '');
+  say('tFire', car ? '▲' : build ? 'Стена' : 'Огонь', car ? 'вперёд' : build ? 'поставить' : 'держать');
+  say('tJump', car ? '▼' : heli ? 'Вверх' : 'Прыжок', car ? 'назад' : heli ? 'держать' : '');
   say('tRel', build ? 'Повернуть' : 'Заряд');
   say('tBld', build ? 'Оружие' : 'Строить');
 }
