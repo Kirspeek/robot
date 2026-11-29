@@ -119,6 +119,9 @@ button{font:inherit;color:inherit}
 .toast{position:absolute;top:128px;left:50%;transform:translate(-50%,-8px);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 18px;font-weight:500;opacity:0;transition:.2s}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.bad{border-color:var(--bad);color:#ffd2cc}
+.deathpic{position:fixed;left:50%;top:45%;width:min(72vw,62vh,440px);transform:translate(-50%,-50%) scale(.3) rotate(-14deg);opacity:0;pointer-events:none;z-index:40;filter:drop-shadow(0 4px 18px rgba(0,0,0,.6));transition:opacity .25s,transform .45s cubic-bezier(.2,1.6,.4,1)}
+.deathpic.on{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-4deg)}
+.overpic{display:block;width:min(60vw,260px);margin:0 auto 4px;filter:drop-shadow(0 3px 10px rgba(0,0,0,.5))}
 @media (max-width:820px){.hint{display:none}.slot{width:72px}.slot svg{width:44px}}
 
 /* ---------- menu ---------- */
@@ -545,6 +548,7 @@ nav{gap:12px}
   <div class="chat" id="chat"><div class="chatlog" id="chatLog" aria-live="polite"></div><input id="chatIn" maxlength="160" hidden placeholder="Сообщение — Enter отправить, Esc отмена" autocomplete="off" aria-label="Сообщение в чат"></div>
   <div class="mic" id="micHud" hidden></div>
   <div class="hubhint" id="hubHint">Лобби · пройдите через ворота КПП, чтобы попасть на сервер<span class="nt"> · Enter — чат · M — микрофон · Esc — список серверов</span></div>
+  <img class="deathpic" id="deathPic" src="img/death.jpg" alt="Смерть">
   <div class="tc" id="tc">
     <div class="joy" id="joy"><i id="joyKnob"></i></div>
     <div class="joyhint">палец сюда —<br>идти</div>
@@ -872,6 +876,7 @@ nav{gap:12px}
     </section>
 
     <section class="panel" id="pOver" hidden>
+      <img class="overpic" id="overPic" src="img/death.jpg" alt="Смерть" hidden>
       <h2 id="overTitle">Штаб разрушен</h2>
       <p style="margin:0;color:var(--muted)" id="overText"></p>
       <div class="row"><button class="btn primary" id="bAgain">Заново</button><button class="btn back">В меню</button></div>
@@ -891,7 +896,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29d';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29e';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4895,16 +4900,35 @@ function respawn(){
 }
 function gameOver(){
   G.phase = 'over'; G.best = Math.max(G.best, G.wave - 1); saveGame(); firing = false;
-  $('overTitle').textContent = 'Штаб разрушен';
+  $('overTitle').textContent = 'Штаб разрушен'; $('overTitle').hidden = false; $('overPic').hidden = true;
   $('overText').textContent = `Роботы разрушили штаб на ${G.wave}-й волне. Уничтожено роботов: ${G.kills}. Рекорд: ${G.best}.`;
   sfx('boom'); openMenu(); showPanel('pOver');
 }
+// the hand-drawn «СМЕРТЬ» over the screen while the player is dead; its white paper is made see-through once it loads
+let deathOn = false;
+function deathPicTick(){ const on = P.dead > 0 && state === 'play'; if(on !== deathOn){ deathOn = on; $('deathPic').classList.toggle('on', on); } }
+(() => {
+  const im = new Image();
+  im.onload = () => {
+    try {
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+      for(let i = 0; i < p.length; i += 4){
+        const a = 255 - Math.min(p[i], p[i + 1], p[i + 2]);   // white -> clear, red and black stay solid
+        if(a < 24){ p[i + 3] = 0; continue; }
+        const k = 255/a, w = 255 - a; for(let j = 0; j < 3; j++) p[i + j] = clamp((p[i + j] - w)*k, 0, 255); p[i + 3] = a;
+      }
+      x.putImageData(d, 0, 0); const url = c.toDataURL('image/png'); $('deathPic').src = url; $('overPic').src = url;
+    } catch(e){}   // opened as a local file the browser may not let us read the pixels: then it stays on its white paper
+  };
+  im.src = 'img/death.jpg';
+})();
 // alone, the player's death ends the game: a short summary, then it starts again from the first wave
 let OVER_T = null;
 function playerLost(){
   G.phase = 'over'; G.best = Math.max(G.best, G.wave - 1); saveGame(); firing = false;
   const line = `Вы погибли на ${Math.max(1, G.wave)}-й волне. Уничтожено роботов: ${G.kills}. Рекорд: ${G.best}.`;
-  $('overTitle').textContent = 'Вы погибли';
+  $('overTitle').textContent = 'Вы погибли'; $('overTitle').hidden = true; $('overPic').hidden = false;
   openMenu(); showPanel('pOver');
   let n = 5; const show = () => { $('overText').textContent = `${line} Новая игра через ${n}…`; };
   show(); clearInterval(OVER_T);
@@ -6277,7 +6301,7 @@ function updateWorld(dt){
 let SKIP = false;
 function frame(now){
   const dt = Math.min(0.05, (now - last)/1000); last = now; time += dt;
-  autoQuality(dt); touchCtx(); updateGates(dt);
+  autoQuality(dt); touchCtx(); deathPicTick(); updateGates(dt);
   if(state === 'play') updatePlayer(dt);
   if(NET.hub){}
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); }
