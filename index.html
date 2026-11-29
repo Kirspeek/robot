@@ -930,7 +930,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29k';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29l';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4995,7 +4995,28 @@ function deathSound(){
     try {
       const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
       const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+      // white patches inside the drawing: the holes of letters (ringed with red) become clear, but a highlight ringed with black
+      // (the shine on the black drop) stays white
+      const W = c.width, H = c.height, N = W*H, light = new Uint8Array(N), comp = new Int32Array(N).fill(-1), solid = new Uint8Array(N);
+      for(let i = 0; i < N; i++) light[i] = Math.min(p[i*4], p[i*4 + 1], p[i*4 + 2]) > 170 ? 1 : 0;
+      for(let s0 = 0, n = 0; s0 < N; s0++){
+        if(!light[s0] || comp[s0] >= 0) continue;
+        const q = [s0]; comp[s0] = n; let edge = false, red = 0, dark = 0;
+        for(let k = 0; k < q.length; k++){
+          const i = q[k], px_ = i % W, py = (i - px_)/W;
+          if(px_ === 0 || py === 0 || px_ === W - 1 || py === H - 1) edge = true;
+          for(const j of [px_ > 0 ? i - 1 : -1, px_ < W - 1 ? i + 1 : -1, py > 0 ? i - W : -1, py < H - 1 ? i + W : -1]){
+            if(j < 0) continue;
+            if(light[j]){ if(comp[j] < 0){ comp[j] = n; q.push(j); } }
+            else if(p[j*4] - Math.max(p[j*4 + 1], p[j*4 + 2]) > 60) red++; else dark++;
+          }
+        }
+        if(!edge && dark > red) for(const i of q){ const px_ = i % W, py = (i - px_)/W;   // keep it, with a 2-pixel rim so its edge is not see-through
+          for(let dy = -2; dy <= 2; dy++) for(let dx = -2; dx <= 2; dx++){ const xx = px_ + dx, yy = py + dy; if(xx >= 0 && yy >= 0 && xx < W && yy < H) solid[yy*W + xx] = 1; } }
+        n++;
+      }
       for(let i = 0; i < p.length; i += 4){
+        if(solid[i >> 2]){ p[i + 3] = 255; continue; }
         const a = 255 - Math.min(p[i], p[i + 1], p[i + 2]);   // white -> clear, red and black stay solid
         if(a < 24){ p[i + 3] = 0; continue; }
         const k = 255/a, w = 255 - a; for(let j = 0; j < 3; j++) p[i + j] = clamp((p[i + j] - w)*k, 0, 255); p[i + 3] = a;
