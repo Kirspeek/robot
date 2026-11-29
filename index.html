@@ -132,7 +132,8 @@ button{font:inherit;color:inherit}
 .deathscr.on .dpic{animation:dSlam .8s cubic-bezier(.3,0,.4,1) 1.3s both,dBreath 3.5s ease-in-out 2.4s infinite}
 .dtext{margin:0;color:#e9d9d2;font:500 clamp(13px,2.2vh,17px) var(--f-body);text-align:center;opacity:0;text-shadow:0 2px 8px #000}
 .deathscr.on .dtext{animation:dFade 1.4s ease-out 2.8s both}
-.dbtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.dbtns{position:absolute;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));display:flex;gap:8px;z-index:1}
+.dbtns .btn{width:auto;padding:8px 14px;font-size:14px;min-height:0;background:rgba(20,16,14,.75)}
 .dbtns .btn{opacity:0;transform:translateY(16px);transition:opacity 2.2s ease,transform 2.2s ease}
 .dbtns .btn + .btn{transition-delay:.6s}
 .deathscr.btns .dbtns .btn{opacity:1;transform:none}
@@ -571,11 +572,6 @@ nav{gap:12px}
   <div class="chat" id="chat"><div class="chatlog" id="chatLog" aria-live="polite"></div><input id="chatIn" maxlength="160" hidden placeholder="Сообщение — Enter отправить, Esc отмена" autocomplete="off" aria-label="Сообщение в чат"></div>
   <div class="mic" id="micHud" hidden></div>
   <div class="hubhint" id="hubHint">Лобби · пройдите через ворота КПП, чтобы попасть на сервер<span class="nt"> · Enter — чат · M — микрофон · Esc — список серверов</span></div>
-  <div class="deathscr" id="deathScr" role="alertdialog" aria-label="Смерть">
-    <div class="dbox"><img class="dpic" id="deathPic" src="img/death.jpg" alt="Смерть"></div>
-    <p class="dtext" id="deathText"></p>
-    <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">Заново</button><button class="btn" id="bDMenu">В меню</button></div>
-  </div>
   <div class="tc" id="tc">
     <div class="joy" id="joy"><i id="joyKnob"></i></div>
     <div class="joyhint">палец сюда —<br>идти</div>
@@ -674,6 +670,12 @@ nav{gap:12px}
 
 <div class="lock" id="lock" hidden><div>Кликните, чтобы управлять персонажем</div></div>
 
+<!-- the death screen lives outside the HUD: the HUD is hidden when the menu opens, the screen must stay -->
+<div class="deathscr" id="deathScr" role="alertdialog" aria-label="Смерть">
+  <div class="dbox"><img class="dpic" id="deathPic" src="img/death.jpg" alt="Смерть"></div>
+  <p class="dtext" id="deathText"></p>
+  <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">Заново</button><button class="btn" id="bDMenu">В меню</button></div>
+</div>
 <div class="menu" id="menu">
   <div class="corner">
     <div class="row inst" id="instRow">
@@ -922,7 +924,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29g';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29h';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
