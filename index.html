@@ -930,7 +930,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29n';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29p';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1533,7 +1533,7 @@ const VDEF = {
 };
 function addVehicle(kind, x, z, ry, y = 0){
   const D = VDEF[kind], g = new THREE.Group(), body = new THREE.Group(); g.add(body); scene.add(g);
-  const v = {i:VEH.length, kind, D, g, body, wheels:[], p:new THREE.Vector3(x + WOX, y, z + WOZ), yaw:ry, spd:0, steer:0, vel:new THREE.Vector3(), rs:0, home:[x + WOX, y, z + WOZ, ry], driver:null, net:null, pit:0, rol:0, gy:y};
+  const v = {i:VEH.length, kind, D, g, body, wheels:[], p:new THREE.Vector3(x + WOX, y, z + WOZ), yaw:ry, spd:0, steer:0, vel:new THREE.Vector3(), rs:0, home:[x + WOX, y, z + WOZ, ry], snow:1, ps:0, driver:null, net:null, pit:0, rol:0, gy:y};
   if(kind === 'truck') buildTruck(v); else if(kind === 'jeep') buildJeep(v); else buildHeli(v);
   const hit = new THREE.Mesh(new THREE.BoxGeometry(D.wid, D.h*.8, D.len), new THREE.MeshBasicMaterial({visible:false})); hit.position.y = D.h*.45; g.add(hit); solids.push(hit);
   v.col = addCol(0, 0, -100, -99, 0, 0, {veh:v});
@@ -1690,11 +1690,35 @@ function vehFire(v, dt){
     else emit(SPARK, end.x, end.y, end.z, 4, 0xc8bea8, 2.5, .3); }
   if(NET.peer && NET.shots.length < 12) NET.shots.push([r2(from.x), r2(from.y), r2(from.z), r2(end.x), r2(end.y), r2(end.z), 0xffe08a, 'gat', 0]);
 }
+// snow on a vehicle's roof: blown back when it speeds up or goes fast, thrown forward when it brakes; under a turning rotor it is
+// blown off all round. Each vehicle has a store of it that runs out and slowly settles again, so it never snows from a car for ever
+function vehSnow(v, dt){
+  if(v.snow < 1) v.snow = Math.min(1, v.snow + dt*.008);
+  if(dt <= 0 || v.snow < .04) { v.ps = v.spd; return; }
+  const D = v.D, fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+  let rate = 0, bx = 0, bz = 0, by = .8, out = 0;
+  if(D.heli){
+    if(v.rs > .35){ rate = 50*v.rs; out = 2 + 4*v.rs; by = -.3; bx = v.vel.x; bz = v.vel.z; }
+  } else {
+    const acc = (v.spd - v.ps)/dt, sp = Math.abs(v.spd); v.ps = v.spd;
+    const push = Math.abs(acc) > 2.5 ? Math.min(1, Math.abs(acc)/10) : 0, wind = sp > 8 ? Math.min(1, (sp - 8)/14) : 0;
+    rate = 70*(push + wind*.6);
+    const k = acc < -2.5 ? 1.25 : .5; bx = fx*v.spd*k; bz = fz*v.spd*k;
+  }
+  rate *= v.snow; if(rate < .5) return;
+  for(let n = Math.min(5, Math.floor(rnd() + dt*rate)); n > 0; n--){
+    const a = rr(-D.wid/2, D.wid/2)*.9, l = rr(-D.len/2, D.len/2)*.9, x = v.p.x + fz*a + fx*l, z = v.p.z - fx*a + fz*l, y = v.p.y + D.h*rr(.82, 1);
+    let vx = bx, vz = bz;
+    if(out){ const dx = x - v.p.x, dz = z - v.p.z, d = Math.hypot(dx, dz) || 1; vx += dx/d*out; vz += dz/d*out; }
+    snowFly(x, y, z, vx, by, vz); v.snow -= .0035;
+  }
+}
 // every frame: rotors, wheels, lights; vehicles driven by other players follow what they send; an empty helicopter in the air comes down
 function updateVehicles(dt){
   if(!DRIVE || state !== 'play') engineSet(false);
   const blink = Math.sin(time*6) > .6 ? 1.4 : .1; VM.beacon.emissiveIntensity = blink;
   for(const v of VEH){
+    vehSnow(v, dt);
     if(v.net){ const n = v.net; v.p.lerp(_c.set(n[1], n[2], n[3]), Math.min(1, 10*dt)); let d = n[4] - v.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); v.yaw += d*Math.min(1, 10*dt);
       v.pit = n[5]; v.rol = n[6]; v.steer = n[7]; v.spd = n[8]; v.rs = n[9]; vehPlace(v); }
     else if(v.driver !== 'me'){
@@ -3885,7 +3909,7 @@ function makeParticles(n, size, glow){
   pts.frustumCulled = false; scene.add(pts);
   return {n, pos, col, geo, vel:new Float32Array(n*3), life:new Float32Array(n), grav:new Float32Array(n), i:0};
 }
-const SPARK = makeParticles(600, 0.16, true), PUFF = makeParticles(300, 0.75), SNOWP = makeParticles(200, 0.1), tc = new THREE.Color();
+const SPARK = makeParticles(600, 0.16, true), PUFF = makeParticles(300, 0.75), SNOWP = makeParticles(400, 0.1), tc = new THREE.Color();
 // footprints in the snow behind the player: one instanced mesh, the newest 160 prints; the shape is drawn in the shader and each print
 // melts away by itself (only a clock uniform changes per frame, a print's matrix is written once when it is made)
 const PRINTS = (() => {
@@ -4041,7 +4065,7 @@ function itemMesh(kind, col){
 function addItem(kind, x, y, z, col){
   const K = ITEM_KINDS[kind], {g, hb} = itemMesh(kind, col);
   const it = {i:ITEMS.length, kind, K, g, hb, home:[x, y, z], p:new THREE.Vector3(x, y + K.h/2, z), v:new THREE.Vector3(), spin:new THREE.Vector3(), ry:rnd()*6,
-    hx:(K.w || K.r*2)/2, hz:(K.d || K.r*2)/2, rad:Math.max(K.w || K.r*2, K.d || K.r*2)/2, awake:1, hp:25, holder:null, thrown:false, hitSet:null, gone:0};
+    hx:(K.w || K.r*2)/2, hz:(K.d || K.r*2)/2, rad:Math.max(K.w || K.r*2, K.d || K.r*2)/2, snow:1, awake:1, hp:25, holder:null, thrown:false, hitSet:null, gone:0};
   it.col = addCol(0, 0, -100, -99, 0, 0, {item:it}); hb.userData.item = it;
   g.position.copy(it.p); g.rotation.y = it.ry; scene.add(g); ITEMS.push(it); ITEM_HITS.push(hb); itemCol(it);
   return it;
@@ -4095,6 +4119,13 @@ function itemNet(it, extra = {}){
   if(!NET.on || NET.hub) return;
   netSend({t:'it', i:it.i, by:NET.myId, h:it.holder || (HOLD === it ? NET.myId : 0), s:[r2(it.p.x), r2(it.p.y), r2(it.p.z), r2(it.v.x), r2(it.v.y), r2(it.v.z), r2(it.ry)], ...extra});
 }
+// one flake of snow knocked off something moving: it keeps some of the thing's speed, flutters and falls slowly
+function snowFly(x, y, z, vx, vy, vz){
+  const ps = SNOWP, i = ps.i++ % ps.n, j = i*3, w = rr(.88, 1);
+  ps.pos[j] = x; ps.pos[j + 1] = y; ps.pos[j + 2] = z;
+  ps.vel[j] = vx + rr(-.7, .7); ps.vel[j + 1] = vy + rr(-.3, .8); ps.vel[j + 2] = vz + rr(-.7, .7);
+  ps.col[j] = .95*w; ps.col[j + 1] = .97*w; ps.col[j + 2] = w; ps.life[i] = rr(.9, 1.7); ps.grav[i] = 3.5;
+}
 // the snow lying on top of a thing slides off when it is lifted: flakes from all over its top, and a little white puff
 function shakeSnow(it){
   if(ROOM_LIGHT.k > .5) return;
@@ -4105,7 +4136,7 @@ function shakeSnow(it){
 function pickItem(it){
   if(!it) return false;
   HOLD = it; it.thrown = false; it.awake = 0; it.v.set(0, 0, 0); itemCol(it); sfx('tick'); itemNet(it);
-  shakeSnow(it);
+  if(it.snow > .3) shakeSnow(it); it.snow = Math.min(it.snow, .3);
   if(!ITEM_HINT){ ITEM_HINT = true; toast(TOUCH ? `${it.K.n}: «Огонь» — бросить, «Положить» — поставить` : `${it.K.n}: ЛКМ — бросить, E — поставить`); }
   return true;
 }
@@ -4167,7 +4198,11 @@ function updateItems(dt){
       if(e.dead) continue; const dx = it.p.x - e.p.x, dz = it.p.z - e.p.z, rs = e.R.r*.8 + it.rad, d = Math.hypot(dx, dz);
       if(d < rs && d > 1e-3 && it.p.y < e.R.h*.5){ const k = 4/Math.sqrt(it.K.m); it.v.x = dx/d*k; it.v.z = dz/d*k; it.v.y = Math.max(it.v.y, 2); it.spin.set(rr(-6, 6), rr(-3, 3), rr(-6, 6)); it.awake = 1; }
     }
+    if(it.snow < 1) it.snow = Math.min(1, it.snow + dt*.008);     // fresh snow settles again in about two minutes
     if(!it.awake) continue;
+    { const sp = it.v.length();                                    // knocked, thrown, pushed: the snow on it flies off
+      if(sp > 2.5 && it.snow > .05) for(let n = Math.min(4, Math.floor(rnd() + dt*sp*14*it.snow)); n > 0; n--){
+        snowFly(it.p.x + rr(-it.rad, it.rad), it.p.y + it.K.h/2, it.p.z + rr(-it.rad, it.rad), it.v.x*.45, it.v.y*.3 + .6, it.v.z*.45); it.snow -= .012; } }
     const ox = it.p.x, oz = it.p.z;
     it.v.y -= 18*dt; it.p.x += it.v.x*dt; it.p.z += it.v.z*dt;
     if(itemBlocked(it)){ it.p.x = ox; it.p.z = oz; it.v.x *= -.3; it.v.z *= -.3; if(it.thrown && it.K.boom && Math.hypot(it.v.x, it.v.z) > 1.5){ itemBoom(it, true); continue; } }
