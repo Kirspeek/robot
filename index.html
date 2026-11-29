@@ -930,7 +930,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29m';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-11-29n';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -3570,17 +3570,27 @@ function touchLabels(){
   say('tRel', build ? 'Повернуть' : 'Заряд');
   say('tBld', build ? 'Оружие' : 'Строить');
 }
-// phones: keep the frame rate up by lowering the render resolution when frames get slow, and raising it back when there is room
-const AQ = {t:0, n:0, slow:0};
+// phones: keep the frame rate up by lowering the render resolution when frames get slow, and raising it back when there is room.
+// Every change rebuilds the frame buffers (a visible hitch), so it must not swing back and forth: it lowers only after two slow
+// checks in a row, raises only after several fast ones, and a level that turned out too slow becomes the ceiling for a while.
+const AQ = {t:0, n:0, slow:0, fast:0, cap:9, capT:0, top:0, lastT:-99, raisedT:-99};
 function autoQuality(dt){
   if(state !== 'play' || document.hidden) return;
-  AQ.t += dt; AQ.n++; if(AQ.t < 1.5) return;
+  AQ.t += dt; AQ.n++; if(AQ.t < 2) return;
   const ms = AQ.t/AQ.n*1000; AQ.t = 0; AQ.n = 0;
   const pr = renderer.getPixelRatio(), top = S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, 2) : 1;
+  if(top !== AQ.top){ AQ.top = top; AQ.cap = 9; }                 // the settings changed: start over
+  if(time > AQ.capT) AQ.cap = 9;                                   // try higher again after a long while
+  AQ.slow = ms > 24 ? AQ.slow + 1 : 0; AQ.fast = ms < 18 ? AQ.fast + 1 : 0;
   let next = pr;
-  if(ms > 22) next = Math.max(0.6, pr - (ms > 40 ? 0.3 : 0.15));
-  else if(ms < 17 && pr < top) next = Math.min(top, pr + 0.1);
-  if(Math.abs(next - pr) > 0.01){ renderer.setPixelRatio(next); renderer.setSize(innerWidth, innerHeight, false); }
+  if(AQ.slow >= 2 || ms > 45){
+    next = Math.max(0.6, pr - (ms > 40 ? 0.3 : 0.15));
+    if(time - AQ.raisedT < 12){ AQ.cap = next; AQ.capT = time + 180; }   // we just raised it and it got slow: stay below that
+    AQ.slow = 0;
+  } else if(AQ.fast >= 4 && time - AQ.lastT > 10 && pr < Math.min(top, AQ.cap) - 0.01){
+    next = Math.min(top, AQ.cap, pr + 0.1); AQ.raisedT = time; AQ.fast = 0;
+  }
+  if(Math.abs(next - pr) > 0.01){ AQ.lastT = time; renderer.setPixelRatio(next); }   // setPixelRatio resizes the buffers itself, once
 }
 const IOS = /iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && !document.documentElement.requestFullscreen);
 const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
@@ -3879,7 +3889,7 @@ const SPARK = makeParticles(600, 0.16, true), PUFF = makeParticles(300, 0.75), S
 // footprints in the snow behind the player: one instanced mesh, the newest 160 prints; the shape is drawn in the shader and each print
 // melts away by itself (only a clock uniform changes per frame, a print's matrix is written once when it is made)
 const PRINTS = (() => {
-  const N = 160, geo = new THREE.PlaneGeometry(.2, .36); geo.rotateX(-HALF_PI);
+  const N = 160, geo = new THREE.PlaneGeometry(.3, .5); geo.rotateX(-HALF_PI);
   const birth = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1e4), 1); geo.setAttribute('aBirth', birth);
   const mat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2,
     uniforms:{uT:{value:0}},
@@ -3889,14 +3899,15 @@ const PRINTS = (() => {
     fragmentShader:`varying vec2 vUv; varying float vA;
       void main(){ vec2 a = (vUv - vec2(.5, .66))/vec2(.46, .32), b = (vUv - vec2(.5, .2))/vec2(.38, .19);
         float k = max(1.0 - smoothstep(.75, 1.0, dot(a, a)), 1.0 - smoothstep(.75, 1.0, dot(b, b)));
-        if(k*vA < .01) discard; gl_FragColor = vec4(.36, .42, .52, .38*k*vA); }`});
+        if(k*vA < .01) discard; gl_FragColor = vec4(.26, .31, .4, .62*k*vA); }`});
   const m = new THREE.InstancedMesh(geo, mat, N); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   const d = new THREE.Object3D(); let i = 0, t = 0;
   return {
     update(dt){ t += dt; mat.uniforms.uT.value = t; },
     add(x, y, z, face, side, size){
-      const fx = Math.sin(face), fz = Math.cos(face), o = .11*size*side;
-      d.position.set(x + fz*o, y + .02, z - fx*o); d.rotation.set(0, face + Math.PI + side*.08, 0); d.scale.setScalar(size); d.updateMatrix();
+      const fx = Math.sin(face), fz = Math.cos(face), o = .13*size*side;
+      // 6 cm up: roads and pads lie up to 3 cm above the ground
+      d.position.set(x + fz*o, y + .06, z - fx*o); d.rotation.set(0, face + Math.PI + side*.08, 0); d.scale.setScalar(size); d.updateMatrix();
       m.setMatrixAt(i, d.matrix); birth.array[i] = t; birth.needsUpdate = true; m.instanceMatrix.needsUpdate = true; i = (i + 1) % N;
     }};
 })();
@@ -6436,7 +6447,7 @@ function updateWorld(dt){
 }
 let SKIP = false;
 function frame(now){
-  const dt = Math.min(0.05, (now - last)/1000); last = now; time += dt;
+  const dt = clamp((now - last)/1000, 0, 0.05); last = now; time += dt;   // never backwards: the first frame's stamp can be older than the page clock
   autoQuality(dt); touchCtx(); deathPicTick(); updateGates(dt);
   if(state === 'play') updatePlayer(dt);
   if(NET.hub){}
