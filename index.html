@@ -197,6 +197,18 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .chr b{font:600 14px var(--f-body)}
 .chr small{font:400 11px/1.3 var(--f-body);color:var(--muted)}
 .maps{display:grid;gap:6px}
+.crnew{display:flex;gap:8px}.crnew .txt{flex:1;min-width:0}.crnew .btn{width:auto;justify-content:center}
+.crlist{display:grid;gap:8px;max-height:min(52vh,460px);overflow:auto;padding-right:2px}
+.crit{display:grid;gap:8px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.crit b{font:600 15px var(--f-body);overflow-wrap:anywhere}
+.crit small{display:block;font:400 12px/1.35 var(--f-body);color:var(--muted)}
+.crit .acts{display:flex;flex-wrap:wrap;gap:6px}
+.crit .mini.on{color:#ff7a8a}
+.crempty{padding:18px 6px;text-align:center;color:var(--muted);font-size:13px}
+.crbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:10px;border-radius:12px;border:1px solid rgba(217,185,62,.45);background:rgba(217,185,62,.1)}
+.crbar small{display:block;font:600 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.crbar b{font:600 15px var(--f-body);overflow-wrap:anywhere}
+.crbar .row{flex-wrap:wrap}.crbar .btn{width:auto;padding:8px 12px;font-size:13px;white-space:nowrap}.crbar .btn:hover{transform:none}
 .ioshint{display:grid;gap:8px;background:rgba(217,185,62,.1);border:1px solid var(--accent);border-radius:12px;padding:12px 14px;margin-bottom:6px;font-size:13px}
 .ioshint b{font:400 14px var(--f-head);letter-spacing:.03em;color:var(--accent)}
 .ioshint ol{margin:0;padding-left:18px;display:grid;gap:4px;color:var(--fg)}
@@ -513,13 +525,13 @@ h1{margin:0;font-size:clamp(42px,5.2vw,64px);line-height:.9;color:transparent;
 h1 span{display:block;font-size:.6em;line-height:1.1;letter-spacing:.07em;margin-top:2px;
   background:linear-gradient(180deg,#ffe58a 0%,#d9b93e 60%,#b8962a 100%);-webkit-background-clip:text;background-clip:text}
 .lede{margin:0;font-size:14px;line-height:1.5}
-.garland{position:relative;display:flex;justify-content:space-between;width:min(320px,86%);height:24px;margin:0 0 -2px}
-.garland::before{content:"";position:absolute;left:-4px;right:-4px;top:-12px;height:28px;border-bottom:1.5px solid rgba(210,220,210,.32);border-radius:0 0 50% 50%}
-.garland i{position:relative;width:8px;height:11px;border-radius:45% 45% 50% 50%;background:var(--c);box-shadow:0 0 9px 2px var(--c);animation:bulb 2.6s ease-in-out infinite}
+.garland{position:fixed;z-index:2;top:env(safe-area-inset-top,0px);left:0;right:0;height:64px;pointer-events:none}
+.mhead{padding-top:clamp(24px,3.6vw,46px)}
+.garland svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.garland path{fill:none;stroke:rgba(210,220,210,.38);stroke-width:1.5}
+.garland i{position:absolute;margin-left:-4px;width:8px;height:11px;border-radius:45% 45% 50% 50%;background:var(--c);box-shadow:0 0 9px 2px var(--c);animation:bulb 2.6s ease-in-out infinite}
 .garland i::before{content:"";position:absolute;left:2px;top:-3px;width:4px;height:4px;border-radius:1px;background:#6c6f66}
 .garland i:nth-child(4n+1){--c:#ff5040}.garland i:nth-child(4n+2){--c:#ffd34a}.garland i:nth-child(4n+3){--c:#6fe07a}.garland i:nth-child(4n){--c:#5ab8ff}
 .garland i:nth-child(odd){animation-delay:-1.3s}
-.garland i:nth-child(1){margin-top:2.0px}.garland i:nth-child(2){margin-top:6.3px}.garland i:nth-child(3){margin-top:9.8px}.garland i:nth-child(4){margin-top:12.7px}.garland i:nth-child(5){margin-top:14.8px}.garland i:nth-child(6){margin-top:16.2px}.garland i:nth-child(7){margin-top:16.9px}.garland i:nth-child(8){margin-top:16.9px}.garland i:nth-child(9){margin-top:16.2px}.garland i:nth-child(10){margin-top:14.8px}.garland i:nth-child(11){margin-top:12.7px}.garland i:nth-child(12){margin-top:9.8px}.garland i:nth-child(13){margin-top:6.3px}.garland i:nth-child(14){margin-top:2.0px}
 @keyframes bulb{0%,100%{opacity:1}50%{opacity:.3;box-shadow:0 0 2px 0 var(--c)}}
 nav{gap:12px}
 .cta{display:grid;gap:8px}
@@ -563,7 +575,6 @@ nav{gap:12px}
 @media (max-height:500px){
   .card{width:min(620px,100%);gap:10px}
   h1{font-size:30px}h1 br{display:none}h1 span{display:inline;font-size:1em;margin:0;letter-spacing:.04em}
-  .garland{height:16px;width:min(240px,70%)}
   .cta{grid-template-columns:1fr}.btn.play{padding:12px 18px;font-size:19px}
   .tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
   .btn.tile{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;padding:8px 6px;row-gap:4px}
@@ -749,6 +760,7 @@ nav{gap:12px}
   <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">↻ Заново</button><button class="btn" id="bDMenu">⌂ В лобби</button></div>
 </div>
 <div class="menu" id="menu">
+  <div class="garland" id="garland" aria-hidden="true"></div>
   <div class="corner">
     <div class="row inst" id="instRow">
       <button class="btn" id="bInstall" hidden>Установить <small>на рабочий стол</small></button>
@@ -757,7 +769,6 @@ nav{gap:12px}
   </div>
   <div class="card">
     <header class="mhead">
-      <div class="garland" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <p class="kicker" id="kicker">Военная база · песочница</p>
       <h1>РОБОТ<br> <span>ПРОТИВ ЛЮДЕЙ</span></h1>
       <p class="lede" id="lede">У вас 5 минут, чтобы укрепить базу стенами и колючей проволокой. Потом с юга пойдут роботы: они ломают стены и рвутся к штабу. Отстреливайтесь и чините оборону.</p>
@@ -768,6 +779,10 @@ nav{gap:12px}
         <b>Как играть на весь экран на iPhone</b>
         <ol><li>В Safari нажмите «Поделиться» <span class="shr" aria-hidden="true"></span></li><li>Выберите «На экран „Домой“» и нажмите «Добавить»</li><li>Откройте игру с новой иконки «Робот» — без адресной строки, на весь экран</li></ol>
         <button class="btn" id="bIosHint">Понятно</button>
+      </div>
+      <div class="crbar" id="crBar" hidden>
+        <div><small id="crBarK">Креатив</small><b id="crBarT"></b></div>
+        <div class="row"><button class="btn" id="bCrPub">Опубликовать</button><button class="btn" id="bCrOut">Выйти</button></div>
       </div>
       <div class="cta">
         <button class="btn primary play" id="bPlay">Играть <small>Enter</small></button>
@@ -791,6 +806,7 @@ nav{gap:12px}
         <button class="btn tile" id="bBuddy"><i aria-hidden="true">🤝</i><span>Напарник-бот</span><small id="buddyState">нет</small></button>
         <button class="btn tile" id="bNet"><i aria-hidden="true">🌐</i><span>Сервер · по сети</span><small id="netState">выкл</small></button>
         <button class="btn tile" id="bFriends"><i aria-hidden="true">💬</i><span>Друзья и чаты</span><small id="frBadge" class="frb">0</small></button>
+        <button class="btn tile" id="bCreative"><i aria-hidden="true">🧱</i><span>Креатив</span><small id="crTile">свои карты</small></button>
         <button class="btn tile" id="bVideos"><i aria-hidden="true">🎬</i><span>Видео</span><small id="vidCount">лента</small></button>
         <button class="btn tile" id="bControls"><i aria-hidden="true">🎮</i><span>Управление</span><small>клавиши</small></button>
         <button class="btn tile" id="bShop"><i aria-hidden="true">🛒</i><span>Магазин</span><small id="shopTile">Ⓜ</small></button>
@@ -821,6 +837,9 @@ nav{gap:12px}
         <kbd>ЛКМ</kbd><span>стрелять (держать)</span>
         <kbd>R</kbd><span>перезарядка</span>
         <kbd>T</kbd><span>начать волну, не дожидаясь таймера</span>
+        <span class="sep">Креатив</span>
+        <kbd>Пробел</kbd><span>лететь вверх (отпустить — зависнуть)</span>
+        <kbd>Shift</kbd><span>в воздухе — быстро вниз</span>
         <span class="sep">Подбитые роботы</span>
         <kbd>Q</kbd><span>выпустить / вернуть ремонтного робота: сам лечит союзников, поднимает обломки, чинит стены</span>
         <kbd>I</kbd><span>свернуть / развернуть инвентарь</span>
@@ -979,6 +998,15 @@ nav{gap:12px}
       <button class="btn back">Назад</button>
     </section>
 
+    <section class="panel" id="pCreative" hidden>
+      <h2>Креатив</h2>
+      <p class="note">Стройте свою карту на военной базе: ресурсов сколько угодно, роботов нет, все умеют летать (пробел — вверх, Shift — вниз). Карта сохраняется сама. Оставьте её себе или опубликуйте, тогда на ней смогут сыграть все игроки.</p>
+      <div class="stabs" id="crTabs"><button class="mini on" data-t="mine">Мои карты</button><button class="mini" data-t="pub">Карты игроков <span id="crPubN"></span></button></div>
+      <div class="crnew" id="crNew"><input class="txt" id="crName" maxlength="32" spellcheck="false" aria-label="Название карты" placeholder="Название новой карты"><button class="btn primary" id="bCrNew">Создать</button></div>
+      <div class="crlist" id="crList"></div>
+      <button class="btn back">Назад</button>
+    </section>
+
     <section class="panel" id="pChar" hidden>
       <h2>Персонаж</h2>
       <div class="chars" id="charList"></div>
@@ -1006,7 +1034,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-01d';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-01e';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1038,7 +1066,13 @@ if(!store.get('forpost.perf1')){ S.sharp = Math.min(+S.sharp || 1.25, 1.25); sto
 // The bunker part is built in its own coordinates and shifted by BX metres to the east.
 const MAP = 'world', BX = 140;
 const BUNKER_ON = false;     // the radioactive street with bunker № 7 east of the base: switched off, set true to bring it back
-const KEY = 'forpost.world';
+// creative: «?cr=<id>» — the map editor (its own walls, endless resources, no waves, everyone flies);
+// «?pm=<id>» — playing a map made in creative: its buildings stand at the start, then the usual waves
+const MODE = (() => { try { const q = new URLSearchParams(location.search), c = q.get('cr'), m = q.get('pm');
+  if(c && /^[\w-]{4,24}$/.test(c)) return {cr:c}; if(m && /^[\w-]{4,24}$/.test(m)) return {pm:m}; } catch(e){} return {}; })();
+const CR = MODE.cr || '', PM = MODE.pm || '';
+const KEY = CR ? 'forpost.cr.' + CR : PM ? 'forpost.pm.' + PM : 'forpost.world';
+const CR_MAX = 2000;          // pieces in one creative map
 const START_Z = 18;
 const MAP_NAME = BUNKER_ON ? 'База и бункер' : 'Военная база';
 
@@ -1188,6 +1222,8 @@ const TEX = {
     g.fillStyle = '#ece6d2'; g.font = '400 70px "Russo One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tr('ШТАБ'), w/2, h/2 + 4); }),
   flag: canvasTex(256, 160, (g, w, h) => { g.fillStyle = '#3c4a2a'; g.fillRect(0, 0, w, h); g.fillStyle = '#d9b93e'; g.fillRect(0, h*.78, w, h*.08);
     g.beginPath(); for(let i = 0; i < 10; i++){ const a = -HALF_PI + i*Math.PI/5, r = i % 2 ? 18 : 44; g.lineTo(w*.5 + Math.cos(a)*r, h*.42 + Math.sin(a)*r); } g.fill(); }),
+  // the flag of Ukraine on the base flagpole: blue over yellow
+  flagUA: canvasTex(256, 160, (g, w, h) => { g.fillStyle = '#0057b7'; g.fillRect(0, 0, w, h/2); g.fillStyle = '#ffd700'; g.fillRect(0, h/2, w, h - h/2); }),
   panel: canvasTex(512, 512, (g, w, h) => {
     // base paint with a soft top-light gradient and fine grain
     const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, '#e6e6e1'); bg.addColorStop(1, '#c6c6c0'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
@@ -2144,7 +2180,7 @@ const radarHead = new THREE.Group(), RADAR = {waves:[]};
   }
   cyl(0.09, 0.14, 13, MAT.steel, 0, 0, -38, 8); box(1.6, 0.4, 1.6, MAT.concrete, 0, 0, -38);
   flagGeo = new THREE.PlaneGeometry(3.2, 2, 16, 8); flagGeo.translate(1.6, 0, 0);
-  mesh(flagGeo, new THREE.MeshStandardMaterial({map:TEX.flag, side:THREE.DoubleSide, roughness:.9}), 0.1, 11.8, -38, {shadow:true});
+  mesh(flagGeo, new THREE.MeshStandardMaterial({map:TEX.flagUA, side:THREE.DoubleSide, roughness:.9}), 0.1, 11.8, -38, {shadow:true});
   flagBase = flagGeo.attributes.position.array.slice();
 
   // hangar: half a cylinder with doors at the front
@@ -3928,7 +3964,7 @@ function keyAction(code){
   else if(e.code === 'KeyX' && build) removeAim();
   else if(e.code === 'KeyF' && build) repairAim();
   else if(e.code === 'KeyF' && P.dead <= 0 && !PILOT && !P.repair){ const w = nearWreck(); if(w) startRepair(w); }
-  else if(e.code === 'KeyT' && G.phase === 'build'){ if(NET.guest) netSend({t:'wave'}); else G.timer = 0; }
+  else if(e.code === 'KeyT' && G.phase === 'build' && !CR){ if(NET.guest) netSend({t:'wave'}); else G.timer = 0; }
   else if(e.code === 'KeyE' && P.dead <= 0){
     if(P.repair) cancelRepair('Ремонт отменён, запчасти возвращены');
     else if(DRIVE) vehExit(false);
@@ -4278,8 +4314,9 @@ function computeAim(){
   if(!(w.cell && !aimWall && p.y < 0.5)) for(const b of built) if(!WT[b.t].wire && b.y <= p.y + 0.35 && b.col.y1 > y && touches(b, t, f, r, true)) y = b.col.y1;
   let why = '';
   const top = y + w.H;
-  if(Math.hypot(x - P.pos.x, z - P.pos.z) > Math.max(16, rig.h*3.5)) why = 'Слишком далеко';
-  else if(top > 18) why = 'Слишком высоко';
+  if(Math.hypot(x - P.pos.x, z - P.pos.z) > Math.max(CR ? 40 : 16, rig.h*3.5)) why = 'Слишком далеко';
+  else if(top > (CR ? 36 : 18)) why = 'Слишком высоко';
+  else if(CR && built.length >= CR_MAX) why = `На карте не больше ${CR_MAX} построек`;
   else if(Math.abs(x) > 300 || Math.abs(z) > 300) why = 'Край карты';
   else {
     for(const b of built){ if(b.y < top - 0.01 && b.col.y1 > y + 0.01 && touches(b, t, f, r, false)){ why = 'Место занято'; break; } }
@@ -5132,7 +5169,7 @@ function damageAlly(a, d){
   if(a.hp <= 0){ toast(`${tname(a.T)} выведен из строя. Его можно починить снова`, true); makeWreck(a); }
 }
 function damagePlayer(d, quiet){
-  if(P.dead > 0 || state !== 'play') return;
+  if(P.dead > 0 || state !== 'play' || CR) return;
   P.hp -= d; if(!quiet) P.hurt = Math.min(1, P.hurt + d/P.maxHp*3 + .15);
   if(P.hp <= 0 && PILOT){ pilotOut(true); return; }
   if(P.hp <= 0){
@@ -5548,6 +5585,7 @@ function droneStatus(){
 // ---------- phases ----------
 function updateGame(dt){
   if(NET.guest){}
+  else if(CR){ G.phase = 'build'; G.res = 1e9; G.parts = 1e6; }     // creative: no waves, everything is free
   else if(G.phase === 'build'){ G.timer -= dt; if(G.timer <= 0) startWave(); }
   else if(G.phase === 'wave'){
     G.spawnT -= dt;
@@ -5700,14 +5738,15 @@ function setT(id, v){ if(_txt[id] !== v){ _txt[id] = v; $(id).textContent = v; }
 function setW(id, f){ const v = (Math.round(clamp(f, 0, 1)*1000)/10) + '%'; if(_txt[id + ':w'] !== v){ _txt[id + ':w'] = v; $(id).style.width = v; } }
 function updateHud(){
   const wave = G.phase === 'wave';
-  if(!wave){ const s = Math.max(0, Math.ceil(G.timer));
+  if(CR){ setT('phaseTitle', 'КРЕАТИВ'); setT('phaseTime', String(built.length)); setT('phaseSub', 'построек · B — строить · пробел — лететь'); }
+  else if(!wave){ const s = Math.max(0, Math.ceil(G.timer));
     setT('phaseTitle', G.wave ? 'ПЕРЕДЫШКА' : 'ПОДГОТОВКА'); setT('phaseTime', `${Math.floor(s/60)}:${String(s % 60).padStart(2, '0')}`); setT('phaseSub', `до ${G.wave + 1}-й волны · T — начать сейчас`); }
   else { setT('phaseTitle', `ВОЛНА ${G.wave}`); setT('phaseTime', String(enemies.length + G.queue.length)); setT('phaseSub', 'роботов осталось'); }
   if(_txt.alarm !== wave){ _txt.alarm = wave; $('phase').classList.toggle('alarm', wave); }
   setW('hqFill', G.hq/G.hqMax); setW('hpFill', P.hp/P.maxHp); setT('hpText', String(Math.ceil(P.hp)));
   setT('ammo', P.reload > 0 ? '—' : String(P.ammo)); setT('ammoSub', P.reload > 0 ? 'перезарядка' : `/ ${curW().mag}`); setT('wname', curW().name || CHARS[cur].desc);
-  setT('res', `◆ ${Math.floor(G.res)}`);
-  setT('invParts', String(Math.floor(G.parts))); setT('invRes', String(Math.floor(G.res))); setT('invDrone', droneStatus());
+  setT('res', CR ? '◆ ∞' : `◆ ${Math.floor(G.res)}`);
+  setT('invParts', CR ? '∞' : String(Math.floor(G.parts))); setT('invRes', CR ? '∞' : String(Math.floor(G.res))); setT('invDrone', droneStatus());
   if(_txt.droneOn !== !DR.inv){ _txt.droneOn = !DR.inv; document.querySelector('.it.drone').classList.toggle('on', !DR.inv); }
   setT('allyCount', allies.length ? `союзников: ${allies.length} · ${allyMode === 'follow' ? 'за мной' : 'на месте'}` : '');
   const hv = (Math.round(P.hurt*20)/20).toString(); if(_txt.hurt !== hv){ _txt.hurt = hv; $('hurt').style.opacity = hv; }
@@ -5809,7 +5848,7 @@ $('bNet').onclick = () => { sfx('ui'); if(!$('nickDlg').hidden) return; if(NET.o
 $('bNetOff').onclick = () => { sfx('ui'); if(NET.hub) netLeave(); else enterHub(); };
 $('mapList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; if(b.dataset.map === MAP){ sfx('ui'); showPanel('pMain'); return; } pickMap(b.dataset.map); };
 if(BUNKER_ON) $('lede').textContent = 'У вас 5 минут, чтобы укрепить базу и бункер стенами и колючей проволокой. Потом роботы пойдут с юга на базу и по радиоактивной улице к бункеру: ворота на восток ведут к нему. Не наступайте в зелёные лужи — там радиация.';
-function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
+function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
 function openMenu(){
   document.documentElement.classList.remove('playing');
   if(NET.joining) NET.paused = true;
@@ -5817,7 +5856,9 @@ function openMenu(){
   $('menu').classList.toggle('paused', started);
   const over = G.phase === 'over';
   $('kicker').textContent = over ? 'Штаб разрушен' : started ? 'Пауза' : (BUNKER_ON ? 'База и бункер № 7' : 'Оборона военной базы');
-  $('bPlay').firstChild.textContent = over ? 'Новая игра ' : started ? 'Продолжить ' : 'Играть ';
+  if(CR) $('kicker').textContent = started ? 'Креатив · пауза' : 'Креатив';
+  $('bPlay').firstChild.textContent = over ? 'Новая игра ' : started ? 'Продолжить ' : CR ? 'Строить ' : 'Играть ';
+  crBarUI();
   $('lede').hidden = started;
   // «Выйти»: from a paused game, a server or the lobby back to the main menu
   const net = NET.on || NET.joining || NET.hub;
@@ -5837,7 +5878,8 @@ function startPlay(){
   if(!started){ started = true; yaw = 0; pitch = 0.32; }
   state = 'play'; $('menu').hidden = true; $('hud').classList.remove('off');
   sfx('ui'); goFullscreen(); lock();
-  if(first && G.phase === 'build') banner(G.wave ? 'Передышка' : 'Подготовка', G.wave ? 'Чините стены, волна скоро' : `5 минут, чтобы укрепить ${BUNKER_ON ? 'базу и бункер' : 'базу'}. Потом пойдут роботы`);
+  if(first && CR){ setBuild(true); banner('Креатив', 'B — строить, 1–9 — что, пробел — лететь, Shift — вниз. Карта сохраняется сама'); }
+  else if(first && G.phase === 'build') banner(G.wave ? 'Передышка' : 'Подготовка', G.wave ? 'Чините стены, волна скоро' : `5 минут, чтобы укрепить ${BUNKER_ON ? 'базу и бункер' : 'базу'}. Потом пойдут роботы`);
 }
 function newGame(){
   if(PILOT){ hideBody(PILOT.prev, false); setGlowRig(rig, false); const pv = PILOT.prev; PILOT = null; setCharacter(pv); }
@@ -5845,10 +5887,11 @@ function newGame(){
   P.repair = null; allyMode = 'follow'; droneHome(); vehReset();
   for(const u of [...enemies, ...allies, ...wrecks]) removeUnit(u);
   Object.assign(G, {phase:'build', timer:BUILD_FIRST, wave:0, res:START_RES, parts:START_PARTS, hq:G.hqMax, kills:0, queue:[]});
+  if(PM) mapLay((store.get(KEY + '.tpl') || {}).w);
   P.hp = P.maxHp; P.dead = 0; P.ammo = curW().mag; P.reload = 0; rig.root.rotation.set(0, 0, 0);
   saveWalls(); saveGame();
   P.pos.set(0, 0, START_Z); P.vel.set(0, 0, 0); P.face = Math.PI; yaw = 0; pitch = 0.32; started = true; setBuild(false);
-  startPlay(); banner('Подготовка', `5 минут, чтобы укрепить ${BUNKER_ON ? 'базу и бункер' : 'базу'}. Потом пойдут роботы`);
+  startPlay(); if(CR){ setBuild(true); banner('Карта очищена', 'Стройте заново: B — строить'); } else banner('Подготовка', `5 минут, чтобы укрепить ${BUNKER_ON ? 'базу и бункер' : 'базу'}. Потом пойдут роботы`);
 }
 $('bPlay').onclick = startPlay;
 function exitToMenu(){
@@ -6956,7 +6999,7 @@ function updatePlayer(dt){
   const accel = P.onGround ? 14 : 4;
   P.vel.x += (move.x*speed - P.vel.x)*Math.min(1, accel*dt);
   P.vel.z += (move.z*speed - P.vel.z)*Math.min(1, accel*dt);
-  const flyer = CHARS[cur].fly && state === 'play' && P.dead <= 0;
+  const flyer = (CHARS[cur].fly || CR) && state === 'play' && P.dead <= 0 && !DRIVE;
   if(flyer){
     // the suit: Space — thrust up, release — hover and glide down slowly, Shift in the air — drop fast
     if(keys.Space){ P.vel.y = Math.min(9, P.vel.y + 34*dt); P.onGround = false; }
@@ -7093,6 +7136,200 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 
+// the garland hangs across the whole top of the screen, from one top corner to the other: a sagging wire, a bulb every ~36 px
+function layGarland(){
+  const g = $('garland'), W = innerWidth, sag = clamp(W*.035, 16, 44), n = Math.max(8, Math.round(W/36)), y0 = 1;
+  let h = `<svg viewBox="0 0 ${W} 64" preserveAspectRatio="none"><path d="M0 ${y0} Q${W/2} ${y0 + 2*sag} ${W} ${y0}"/></svg>`;
+  for(let k = 1; k < n; k++){ const t = k/n; h += `<i style="left:${(t*W).toFixed(1)}px;top:${(y0 + 4*sag*t*(1 - t) + 2).toFixed(1)}px"></i>`; }
+  g.innerHTML = h;
+}
+layGarland(); addEventListener('resize', layGarland);
+// ---------- creative: players build their own maps, keep them for themselves or publish them for everyone ----------
+// My maps: the list «forpost.maps» [{id, n, ts}]; each map's buildings are kept under «forpost.cr.<id>.walls» as you build.
+// Published maps: retained «maps/<id>» {n, a, d, ts, w:[[type, x, y, z, turn], …]}; likes «mlike/<id>/<device>»,
+// reports «mrep/<id>/<device>» (three reports hide a map). Playing a map copies its buildings to «forpost.pm.<id>» and reloads with «?pm=<id>».
+const MAPS = {pub:new Map(), likes:new Map(), reps:new Map(), tab:'mine', rt:0};
+const MAPS_MAX = 50, MAPS_PUB_MAX = 20;
+const mapsMine = () => { const l = store.get('forpost.maps'); return Array.isArray(l) ? l.filter(m => m && typeof m.id === 'string' && /^[\w-]{4,24}$/.test(m.id)) : []; };
+const mapsSave = l => store.set('forpost.maps', l);
+const mapMine = id => mapsMine().find(m => m.id === id);
+const mapName = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+const myDev = () => store.get('forpost.dev') || '';
+const mapPubMine = id => { const m = MAPS.pub.get(id); return !!m && m.d === myDev(); };
+const lsDel = k => { try { localStorage.removeItem(k); } catch(e){} };
+function piecesWord(n){ const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? 'постройка' : a >= 2 && a <= 4 && (b < 12 || b > 14) ? 'постройки' : 'построек'; }
+// only what the game can build, inside the map, never more than CR_MAX pieces
+function mapClean(w){
+  const out = [];
+  if(!Array.isArray(w)) return out;
+  for(const a of w){
+    if(out.length >= CR_MAX) break;
+    if(!Array.isArray(a)) continue;
+    const [t, x, y, z, r] = a.slice(0, 5).map(Number);
+    if(!WT[t] || ![x, y, z, r].every(Number.isFinite) || Math.abs(x) > 300 || Math.abs(z) > 300 || y < 0 || y > 40) continue;
+    out.push([t, x, Math.round(y*100)/100, z, (r | 0) & (WT[t].cell ? 3 : 1)]);
+  }
+  return out;
+}
+function mapLay(w){ for(const [t, x, y, z, r] of mapClean(w)) addWall(t, x, y, z, r); }
+// the buildings of one of my maps; the one open in creative right now is taken from the scene
+function mapWalls(id){ return id === CR ? mapClean(built.map(b => [b.t, b.x, b.y, b.z, b.r])) : mapClean(store.get('forpost.cr.' + id + '.walls')); }
+function leavePage(q){ if(!NET.on){ saveWalls(true); saveGame(); } location.href = location.pathname + q; }
+function mapEdit(id){ if(id === CR){ showPanel('pMain'); startPlay(); return; } leavePage('?cr=' + id); }
+function mapPlay(id, n, w){
+  w = mapClean(w);
+  if(!w.length){ toast('Карта пустая: сначала постройте что-нибудь', true); sfx('err'); return; }
+  store.set('forpost.pm.' + id + '.tpl', {n:mapName(n), w}); store.set('forpost.pm.' + id + '.walls', w); lsDel('forpost.pm.' + id + '.game');
+  leavePage('?pm=' + id);
+}
+function mapsFull(){ if(mapsMine().length < MAPS_MAX) return false; toast(`Не больше ${MAPS_MAX} карт: удалите ненужные`, true); sfx('err'); return true; }
+function mapCreate(){
+  if(mapsFull()) return;
+  const l = mapsMine(), id = rid(10);
+  l.unshift({id, n:mapName($('crName').value) || 'Карта ' + (l.length + 1), ts:Date.now()}); mapsSave(l);
+  $('crName').value = ''; sfx('ui');
+  leavePage('?cr=' + id);
+}
+// someone's published map → a copy in my maps, to change as I like
+function mapCopy(m){
+  if(mapsFull()) return;
+  const l = mapsMine(), id = rid(10);
+  store.set('forpost.cr.' + id + '.walls', mapClean(m.w));
+  l.unshift({id, n:mapName('Копия: ' + m.n), ts:Date.now()}); mapsSave(l);
+  leavePage('?cr=' + id);
+}
+function mapPub(topic, val){ for(const c of SITE.cs || []) if(c.connected) c.publish(NET_ROOT + topic, val, {qos:1, retain:true}); }
+function mapPublish(id, quiet){
+  const m = mapMine(id); if(!m) return;
+  if(!anyUp(SITE.cs)){ toast('Нет связи с сервером карт. Проверьте интернет и попробуйте ещё раз', true); sfx('err'); return; }
+  const w = mapWalls(id);
+  if(!w.length){ toast('Карта пустая: сначала постройте что-нибудь', true); sfx('err'); return; }
+  const again = mapPubMine(id);
+  if(!again){
+    if([...MAPS.pub.values()].filter(x => x.d === DEV).length >= MAPS_PUB_MAX){ toast(`Опубликовать можно не больше ${MAPS_PUB_MAX} карт. Снимите с публикации старые`, true); sfx('err'); return; }
+    if(!confirm(`Опубликовать карту «${m.n}»?\nЕё увидят все игроки в «Креатив» → «Карты игроков» и смогут на ней сыграть.`)) return;
+  }
+  if(id === CR) saveWalls(true);
+  const text = JSON.stringify({n:m.n, a:myName(), d:DEV, ts:Date.now(), w});
+  mapPub('maps/' + id, text); mapRaw(['maps', id], text);
+  if(!quiet){ toast(again ? 'Публикация обновлена' : 'Карта опубликована: её видят все игроки'); sfx('ui'); }
+}
+function mapUnpublish(id){
+  if(!confirm('Снять карту с публикации? У вас она останется.')) return;
+  mapPub('maps/' + id, ''); mapRaw(['maps', id], ''); toast('Карта снята с публикации'); sfx('ui');
+}
+function mapRename(id){
+  const m = mapMine(id); if(!m) return;
+  const n = mapName(prompt('Новое название карты', m.n)); if(!n || n === m.n) return;
+  mapsSave(mapsMine().map(x => x.id === id ? {...x, n} : x));
+  if(mapPubMine(id)) mapPublish(id, true);
+  crRender(true); crBarUI(); sfx('ui');
+}
+function mapDelete(id){
+  const m = mapMine(id); if(!m || !confirm(`Удалить карту «${m.n}»? Вернуть её будет нельзя.`)) return;
+  if(mapPubMine(id)) mapPub('maps/' + id, '');
+  mapsSave(mapsMine().filter(x => x.id !== id));
+  for(const k of ['walls', 'game']) lsDel('forpost.cr.' + id + '.' + k);
+  if(id === CR){ location.href = location.pathname; return; }      // not leavePage: that would save the deleted map again
+  toast('Карта удалена'); sfx('ui'); crRender(true); crCount();
+}
+function mapRaw(parts, text){
+  const kind = parts[0], id = parts[1];
+  if(!/^[\w-]{4,24}$/.test(id || '')) return;
+  if(kind === 'maps'){
+    if(!text) MAPS.pub.delete(id);
+    else try { const v = JSON.parse(text), w = mapClean(v.w);
+      if(w.length) MAPS.pub.set(id, {id, n:mapName(v.n) || 'Без названия', a:String(v.a || 'Игрок').slice(0, 18), d:String(v.d || ''), ts:+v.ts || 0, w}); } catch(e){}
+  } else {
+    const map = kind === 'mlike' ? MAPS.likes : MAPS.reps, d = parts[2]; if(!d) return;
+    let s = map.get(id); if(!s) map.set(id, s = new Set()); if(text) s.add(d); else s.delete(d);
+  }
+  clearTimeout(MAPS.rt); MAPS.rt = setTimeout(() => { if(!$('pCreative').hidden) crRender(true); crCount(); crBarUI(); }, 300);
+}
+// what this player sees among published maps: not hidden by reports (the author and the moderator see everything), newest first
+const mapsVisible = () => [...MAPS.pub.values()].filter(m => (MAPS.reps.get(m.id) || new Set()).size < 3 || m.d === DEV || isMod()).sort((a, b) => b.ts - a.ts);
+function crRender(keep){
+  const box = $('crList'), at = keep ? box.scrollTop : 0;
+  box.textContent = '';
+  for(const b of $('crTabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.t === MAPS.tab);
+  $('crNew').hidden = MAPS.tab !== 'mine';
+  const item = (title, sub, acts) => {
+    const d = document.createElement('div'); d.className = 'crit';
+    const h = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small');
+    b.textContent = title; s.textContent = sub; h.append(b, s);
+    const a = document.createElement('div'); a.className = 'acts'; a.append(...acts);
+    d.append(h, a); box.appendChild(d);
+  };
+  const empty = t => { const e = document.createElement('div'); e.className = 'crempty'; e.textContent = t; box.appendChild(e); };
+  if(MAPS.tab === 'mine'){
+    const l = mapsMine();
+    if(!l.length) empty('Карт пока нет. Впишите название и нажмите «Создать».');
+    for(const m of l){
+      const w = mapWalls(m.id), pub = mapPubMine(m.id);
+      item(m.n, `${w.length} ${piecesWord(w.length)} · ${pub ? 'опубликована' : 'только у вас'}${m.id === CR ? ' · открыта сейчас' : ''}`, [
+        smallBtn(m.id === CR ? 'Строить дальше' : 'Строить', () => mapEdit(m.id), 'ok'),
+        smallBtn('▶ Играть', () => mapPlay(m.id, m.n, w)),
+        smallBtn(pub ? 'Обновить публикацию' : 'Опубликовать', () => mapPublish(m.id)),
+        ...(pub ? [smallBtn('Снять с публикации', () => mapUnpublish(m.id))] : []),
+        smallBtn('Переименовать', () => mapRename(m.id)),
+        smallBtn('🗑 Удалить', () => mapDelete(m.id))]);
+    }
+  } else {
+    const l = mapsVisible();
+    if(!l.length) empty(anyUp(SITE.cs) ? 'Опубликованных карт пока нет. Постройте свою и нажмите «Опубликовать».' : 'Подключаюсь к картам игроков…');
+    for(const m of l){
+      const likes = MAPS.likes.get(m.id) || new Set(), liked = likes.has(DEV), reps = MAPS.reps.get(m.id) || new Set(), own = m.d === DEV;
+      const lk = smallBtn(`❤ ${likes.size}`, () => mapPub(`mlike/${m.id}/${DEV}`, liked ? '' : '1')); if(liked) lk.classList.add('on');
+      lk.setAttribute('aria-label', 'Нравится');
+      item(m.n, `@${m.a} · ${m.w.length} ${piecesWord(m.w.length)} · ${ago(m.ts)}${own ? ' · ваша' : ''}${reps.size >= 3 ? ' · скрыта жалобами' : ''}`, [
+        smallBtn('▶ Играть', () => mapPlay('p-' + m.id, m.n, m.w), 'ok'),
+        lk,
+        smallBtn('Изменить копию', () => mapCopy(m)),
+        ...(own ? [] : [smallBtn(reps.has(DEV) ? '⚑ Жалоба отправлена' : '⚑ Пожаловаться', () => {
+          if(reps.has(DEV)) mapPub(`mrep/${m.id}/${DEV}`, '');
+          else if(confirm('Пожаловаться на эту карту? После трёх жалоб она скрывается.')){ mapPub(`mrep/${m.id}/${DEV}`, '1'); toast('Жалоба отправлена'); } })]),
+        ...(own || isMod() ? [smallBtn('🗑 Удалить', () => { if(confirm(`Удалить карту «${m.n}» из опубликованных?`)){ mapPub('maps/' + m.id, ''); mapRaw(['maps', m.id], ''); toast('Карта удалена из опубликованных'); } })] : [])]);
+    }
+  }
+  box.scrollTop = at;
+}
+function crCount(){
+  const n = mapsMine().length, p = mapsVisible().length;
+  $('crTile').textContent = n ? `моих карт: ${n}` : 'свои карты';
+  $('crPubN').textContent = p ? `(${p})` : '';
+}
+// the strip at the top of the menu while building a map or playing one
+function crBarUI(){
+  $('crBar').hidden = !(CR || PM);
+  if(CR){
+    const m = mapMine(CR);
+    $('crBarK').textContent = 'Креатив · вы строите карту'; $('crBarT').textContent = m ? m.n : 'Карта';
+    $('bCrPub').hidden = false; $('bCrPub').textContent = mapPubMine(CR) ? 'Обновить публикацию' : 'Опубликовать'; $('bCrOut').textContent = 'Выйти из креатива';
+  } else if(PM){
+    $('crBarK').textContent = 'Игра на карте игрока'; $('crBarT').textContent = (store.get(KEY + '.tpl') || {}).n || 'Карта';
+    $('bCrPub').hidden = true; $('bCrOut').textContent = 'Выйти с карты';
+  }
+}
+$('bCreative').onclick = () => { sfx('ui'); MAPS.tab = 'mine'; crRender(); showPanel('pCreative'); };
+$('crTabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; sfx('tick'); MAPS.tab = b.dataset.t; crRender(); };
+$('bCrNew').onclick = mapCreate;
+$('crName').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); mapCreate(); } });
+$('bCrPub').onclick = () => { sfx('ui'); mapPublish(CR); crBarUI(); };
+$('bCrOut').onclick = () => { sfx('ui'); leavePage(''); };
+if(CR && !mapMine(CR)){ const l = mapsMine(); l.unshift({id:CR, n:'Новая карта', ts:Date.now()}); mapsSave(l); }   // a creative link opened from elsewhere
+if(CR || PM){
+  // the network has its own worlds: the button leaves creative (or the map) and goes to the lobby
+  $('bNet').onclick = () => { sfx('ui'); leavePage('?hub=1'); };
+  $('lede').textContent = CR ? 'Ресурсов сколько угодно, роботов нет. B — строить, пробел — лететь вверх, Shift — вниз. Карта сохраняется сама.'
+    : 'Карта построена другим игроком. Как обычно: 5 минут на подготовку, потом волны роботов.';
+  if(CR){
+    $('bNew').querySelector('span').textContent = 'Очистить карту'; $('bNew').querySelector('small').textContent = 'снести всё';
+    $('pConfirm').querySelector('h2').textContent = 'Очистить карту?'; $('pConfirm').querySelector('p').textContent = 'Все постройки на этой карте будут снесены.';
+    $('bYes').textContent = 'Снести всё';
+  }
+}
+crCount();
+
 loadGame();
 { const c = store.get('forpost.char'); setCharacter(Number.isInteger(c) && ownsChar(c) ? c : 0); }
 loadWalls(); setBuild(false); syncSettings(); openMenu(); netUpdateFlags();
@@ -7108,6 +7345,7 @@ function siteRaw(topic, text, c){
   if(room === 'dm'){ dmReceive(topic, text, c); return; }
   if(room === 'acc'){ accRaw(topic, text); return; }
   if(room === 'videos' || room === 'vok' || room === 'vlike' || room === 'vrep'){ vidRaw(parts, text); return; }
+  if(room === 'maps' || room === 'mlike' || room === 'mrep'){ mapRaw(parts, text); return; }
   if(room === 'site' && parts[1] === 'nick'){ if(!text) NICK.claims.delete(parts[2]); else try { NICK.claims.set(parts[2], JSON.parse(text).d); } catch(e){} return; }
   if(room === 'ca'){ callAudio(text); return; }
   if(room === 'site' && parts[1] === 'total'){ const n = parseInt(text, 10); if(n > 0) SITE.total.set(c.bi, n); renderDial(); return; }
@@ -7191,7 +7429,7 @@ async function siteCount(){
   await keysReady();
   SITE.id = rid(8);
   const me = NET_ROOT + 'site/pr/' + SITE.id, hi = c => { if(!c.connected) return; c.publish(me, JSON.stringify({h:Date.now(), d:DEV}), {qos:0, retain:true}); siteHello(c); };
-  try { SITE.cs = await brokersConnect({topic:me, payload:'', qos:0, retain:true}, siteRaw, c => { c.subscribe([NET_ROOT + '+/pr/+', NET_ROOT + 'site/total', NET_ROOT + 'site/u/+', NET_ROOT + 'site/nick/+', NET_ROOT + 'videos/+', NET_ROOT + 'vok/+', NET_ROOT + 'vlike/+/+', NET_ROOT + 'vrep/+/+', NET_ROOT + 'dm/' + DEV + '/+', NET_ROOT + 'ca/' + DEV], {qos:0}); hi(c); }); }
+  try { SITE.cs = await brokersConnect({topic:me, payload:'', qos:0, retain:true}, siteRaw, c => { c.subscribe([NET_ROOT + '+/pr/+', NET_ROOT + 'site/total', NET_ROOT + 'site/u/+', NET_ROOT + 'site/nick/+', NET_ROOT + 'videos/+', NET_ROOT + 'vok/+', NET_ROOT + 'vlike/+/+', NET_ROOT + 'vrep/+/+', NET_ROOT + 'maps/+', NET_ROOT + 'mlike/+/+', NET_ROOT + 'mrep/+/+', NET_ROOT + 'dm/' + DEV + '/+', NET_ROOT + 'ca/' + DEV], {qos:0}); hi(c); }); }
   catch(e){ renderDial(); setTimeout(siteCount, 20000); return; }     // no answer: try again a bit later
   renderDial();
   setInterval(() => { for(const c of SITE.cs) hi(c); }, 60000);
@@ -8149,7 +8387,7 @@ async function checkUpdate(){
 }
 $('bUpd').onclick = () => location.reload();
 setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
-try { const q = new URLSearchParams(location.search); if(q.get('join')) netJoin(q.get('join')); else if(q.get('server')) netPlayWorld(); } catch(e){}
+try { const q = new URLSearchParams(location.search); if(q.get('join')) netJoin(q.get('join')); else if(q.get('server')) netPlayWorld(); else if(q.get('hub')){ history.replaceState(null, '', location.pathname); setTimeout(() => $('bNet').click(), 600); } } catch(e){}
 // ---------- the quality question: on the first start (and from the settings) the same frame of the game is drawn four times,
 // once with each preset, and the player picks the one they want ----------
 function shadowRes(){
