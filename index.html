@@ -78,6 +78,13 @@ button{font:inherit;color:inherit}
 .it span{display:grid;font-size:13px;font-weight:600;line-height:1.2;flex:1;min-width:0}
 .it small{font:400 11px var(--f-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .it > b{font:500 15px var(--f-mono);font-variant-numeric:tabular-nums}
+.it span em{font-style:normal}
+.it.bl{box-shadow:0 0 0 1px rgba(243,210,58,.45) inset}.it.bl b{color:#f3d23a}
+.tb.pee{width:64px;height:64px;right:calc(var(--r) + 28px);bottom:calc(var(--b) + 196px);background:rgba(200,160,20,.35);border-color:#f3d23a}
+.fitem .ficon{font-style:normal;font-size:34px;line-height:1}
+.fitem .feff{color:var(--fg)}
+.fitem .fown{color:var(--accent);font-weight:600}
+.fitem .row .btn{flex:1}
 .it.drone.on{box-shadow:0 0 0 1px rgba(125,255,106,.45) inset}
 .it.drone.on small{color:#9fffa0}
 .feed{position:absolute;right:16px;bottom:118px;display:grid;gap:4px;justify-items:end}
@@ -630,6 +637,8 @@ nav{gap:12px}
     <div class="it"><i class="ic res">◆</i><span>Ресурсы<small>строить и чинить стены</small></span><b id="invRes">1500</b></div>
     <div class="it drone"><i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="6" ry="3.4" fill="#d9a62a"/><circle cx="12" cy="13" r="1.3" fill="#7dff6a"/><path d="M3 8h5M16 8h5M5.5 8v3M18.5 8v3M12 16.4v3.6" stroke="#cfd3d4" stroke-width="1.4"/></svg></i>
       <span>Ремонтный робот<small id="invDrone">в инвентаре · Q — выпустить</small></span></div>
+    <div class="it food"><i class="ic" id="invFoodIc">🍲</i><span><em id="invFoodName">Їжа та напої</em><small id="invFoodSub">купіть у меню</small></span><b id="invFood">0</b></div>
+    <div class="it bl" id="invBl" hidden><i class="ic">💧</i><span><em>Хочеться в туалет</em><small id="invBlSub">L — пописати</small></span><b id="invBlN">0%</b></div>
   </div>
   <div class="feed" id="feed"></div>
   <div class="toast" id="toast" role="status"></div>
@@ -646,6 +655,7 @@ nav{gap:12px}
     <button class="tb use ctx" data-a="KeyE" id="tUse" hidden><b>Залезть</b></button>
     <button class="tb fix ctx" data-a="KeyF" id="tFix" hidden><b>Починить</b><small></small></button>
     <button class="tb dn ctx" data-a="ShiftLeft" id="tDown" hidden><b>Вниз</b><small>держать</small></button>
+    <button class="tb pee ctx" data-a="KeyL" id="tPee" hidden><b>Пописати</b></button>
     <button class="tb who ctx" data-a="KeyY" id="tWho" hidden><b>👤</b><small id="tWhoN"></small></button>
     <button class="tb arr al" data-a="ArrowLeft" aria-label="Влево"><b>◀</b></button>
     <button class="tb arr ar" data-a="ArrowRight" aria-label="Вправо"><b>▶</b></button>
@@ -662,6 +672,8 @@ nav{gap:12px}
       <button class="tb" data-a="KeyV"><b>Вид</b><small>1-е / 3-е лицо</small></button>
       <button class="tb" data-a="KeyT"><b>Волна</b><small>сейчас</small></button>
       <button class="tb" data-a="KeyP"><b>Напарник</b><small>позвать / убрать</small></button>
+      <button class="tb" data-a="KeyJ"><b>Їсти</b><small id="tFoodN">—</small></button>
+      <button class="tb" data-a="KeyH"><b>Інша їжа</b></button>
     </div>
   </div>
 </div>
@@ -810,6 +822,7 @@ nav{gap:12px}
         <button class="btn tile" id="bVideos"><i aria-hidden="true">🎬</i><span>Видео</span><small id="vidCount">лента</small></button>
         <button class="btn tile" id="bControls"><i aria-hidden="true">🎮</i><span>Управление</span><small>клавиши</small></button>
         <button class="btn tile" id="bShop"><i aria-hidden="true">🛒</i><span>Магазин</span><small id="shopTile">Ⓜ</small></button>
+        <button class="btn tile" id="bFood"><i aria-hidden="true">🍲</i><span>Їжа та напої</span><small id="foodTile">хрумки, борщ, живчик</small></button>
         <button class="btn tile" id="bAcc"><i aria-hidden="true">👤</i><span>Мой аккаунт</span><small>профиль и оружие</small></button>
         <button class="btn tile" id="bSettings"><i aria-hidden="true">⚙</i><span>Настройки</span><small>шапки, снег, звук</small></button>
       </div>
@@ -837,6 +850,10 @@ nav{gap:12px}
         <kbd>ЛКМ</kbd><span>стрелять (держать)</span>
         <kbd>R</kbd><span>перезарядка</span>
         <kbd>T</kbd><span>начать волну, не дожидаясь таймера</span>
+        <span class="sep">Їжа та напої</span>
+        <kbd>H</kbd><span>вибрати їжу чи напій з інвентаря</span>
+        <kbd>J</kbd><span>з’їсти / випити</span>
+        <kbd>L</kbd><span>пописати (після напоїв), ще раз — зупинитися</span>
         <span class="sep">Креатив</span>
         <kbd>Пробел</kbd><span>лететь вверх (отпустить — зависнуть)</span>
         <kbd>Shift</kbd><span>в воздухе — быстро вниз</span>
@@ -998,6 +1015,13 @@ nav{gap:12px}
       <button class="btn back">Назад</button>
     </section>
 
+    <section class="panel" id="pFood" hidden>
+      <h2>Їжа та напої <span class="mcbal"><b id="foodMc">0</b> Ⓜ</span></h2>
+      <p class="note">Їжа лікує, Живчик ще й додає швидкості. Після напоїв захочеться в туалет. У грі: <b>H</b> — вибрати, <b>J</b> — з’їсти чи випити, <b>L</b> — пописати. На телефоні — кнопка «⋯».</p>
+      <div class="sgrid" id="foodBody"></div>
+      <button class="btn back">Назад</button>
+    </section>
+
     <section class="panel" id="pCreative" hidden>
       <h2>Креатив</h2>
       <p class="note">Стройте свою карту на военной базе: ресурсов сколько угодно, роботов нет, все умеют летать (пробел — вверх, Shift — вниз). Карта сохраняется сама. Оставьте её себе или опубликуйте, тогда на ней смогут сыграть все игроки.</p>
@@ -1034,7 +1058,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-01f';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-01g';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -2736,6 +2760,7 @@ function makeSoldier(pal = {}){
   const root = new THREE.Group();
   const m = (c, r = .85, me = 0) => std(c, r, me);
   const cloth = m(pal.cloth ?? 0x3d4044), clothD = m(pal.clothD ?? 0x2d3033), vest = m(pal.vest ?? 0x2a2c2e, .8), olive = m(pal.olive ?? 0x535c3a), rubber = m(pal.rubber ?? 0x1b1c1d, .55), boot = m(pal.boot ?? 0x131415, .5), metal = m(0x5c6063, .4, .6);
+  const pants = pal.pants != null ? m(pal.pants, .95) : cloth, kz = !!pal.cossack;     // kz: the Cossack — sharovary, a sash, an embroidered shirt
   const lens = new THREE.MeshStandardMaterial({color:pal.lens ?? 0xff3a26, emissive:pal.lens ?? 0xff1a0a, emissiveIntensity:1.4, roughness:.15, metalness:.2});
   const add = (geo, mat, x, y, z, parent, rx = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; parent.add(o); return o; };
   const B = (w, h, d, mat, x, y, z, p) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, p);
@@ -2745,21 +2770,30 @@ function makeSoldier(pal = {}){
   const legs = [], arms = [];
   for(const s of [-1, 1]){
     const hip = new THREE.Group(); hip.position.set(0.12*s, 0.98, 0); root.add(hip);
-    B(0.21, 0.52, 0.24, cloth, 0, -0.25, 0, hip);
-    B(0.06, 0.17, 0.15, clothD, 0.12*s, -0.3, 0.01, hip);                  // cargo pocket
-    if(s > 0){ B(0.08, 0.24, 0.13, rubber, 0.16, -0.12, 0.02, hip); B(0.1, 0.05, 0.15, olive, 0.16, -0.02, 0.02, hip); }  // holster
+    B(0.21, 0.52, 0.24, pants, 0, -0.25, 0, hip);
+    if(kz) Sp(0.16, pants, 0, -0.3, 0, hip, 1, 1.55, 1.02);                  // wide sharovary
+    else B(0.06, 0.17, 0.15, clothD, 0.12*s, -0.3, 0.01, hip);             // cargo pocket
+    if(s > 0 && !kz){ B(0.08, 0.24, 0.13, rubber, 0.16, -0.12, 0.02, hip); B(0.1, 0.05, 0.15, olive, 0.16, -0.02, 0.02, hip); }  // holster
     const knee = new THREE.Group(); knee.position.set(0, -0.5, 0); hip.add(knee);
-    B(0.19, 0.42, 0.21, cloth, 0, -0.21, 0, knee);
-    Sp(0.11, rubber, 0, 0, 0.1, knee, 1, 1.15, 0.6);                         // knee pad
+    B(0.19, 0.42, 0.21, pants, 0, -0.21, 0, knee);
+    if(kz){ Sp(0.135, pants, 0, -0.08, 0, knee, 1, 1.2, 1.05); B(0.2, 0.3, 0.24, boot, 0, -0.27, 0.01, knee); }   // trousers billow over tall red boots
+    else Sp(0.11, rubber, 0, 0, 0.1, knee, 1, 1.15, 0.6);                    // knee pad
     B(0.2, 0.22, 0.3, boot, 0, -0.38, 0.04, knee);                            // boot
     B(0.21, 0.05, 0.32, rubber, 0, -0.465, 0.04, knee);                       // sole
     legs.push({hip, knee, s});
   }
-  B(0.46, 0.2, 0.26, cloth, 0, 1.0, 0, root);
+  B(0.46, 0.2, 0.26, pants, 0, 1.0, 0, root);
   B(0.48, 0.07, 0.29, rubber, 0, 1.08, 0, root);                             // belt
   B(0.07, 0.05, 0.02, metal, 0, 1.08, 0.15, root);
   B(0.43, 0.5, 0.25, cloth, 0, 1.36, 0, root);                               // torso
   B(0.015, 0.26, 0.01, metal, 0, 1.5, 0.128, root);                          // zip
+  if(kz){
+    // the sash, wound twice with its ends hanging at the side; embroidery down the shirt front, at the collar and the cuffs
+    const sash = m(0xc8202a, .9), emb = m(0xc01a22, .7), emb2 = m(0x1a1a1a, .7);
+    B(0.5, 0.15, 0.3, sash, 0, 1.06, 0, root); B(0.06, 0.3, 0.03, sash, 0.17, 0.88, 0.14, root); B(0.06, 0.24, 0.03, sash, 0.23, 0.9, 0.12, root);
+    for(let i = 0; i < 5; i++){ B(0.05, 0.035, 0.012, i % 2 ? emb2 : emb, 0, 1.6 - i*0.065, 0.128, root); B(0.012, 0.035, 0.012, emb, -0.035, 1.6 - i*0.065, 0.128, root); B(0.012, 0.035, 0.012, emb, 0.035, 1.6 - i*0.065, 0.128, root); }
+    B(0.2, 0.03, 0.012, emb, 0, 1.63, 0.128, root);
+  } else {
   B(0.47, 0.27, 0.31, vest, 0, 1.28, 0, root);                               // chest rig
   for(let i = 0; i < 4; i++){ B(0.1, 0.21, 0.08, vest, -0.165 + i*0.11, 1.29, 0.185, root); B(0.1, 0.04, 0.09, rubber, -0.165 + i*0.11, 1.4, 0.185, root); }
   for(const s of [-1, 1]){                                                   // olive harness straps
@@ -2768,15 +2802,17 @@ function makeSoldier(pal = {}){
     B(0.07, 0.4, 0.02, olive, 0.13*s, 1.42, -0.135, root);
   }
   B(0.3, 0.3, 0.1, vest, 0, 1.36, -0.17, root);                              // back pouch
+  }
   Cy(0.09, 0.11, 0.1, cloth, 0, 1.65, 0, root);                              // collar
   for(const s of [-1, 1]){
     const sh = new THREE.Group(); sh.position.set(0.29*s, 1.56, 0); root.add(sh);
     Sp(0.1, cloth, 0, 0, 0, sh);
     B(0.13, 0.32, 0.14, cloth, 0, -0.17, 0, sh);
     const el = new THREE.Group(); el.position.set(0, -0.33, 0); sh.add(el);
-    Sp(0.07, rubber, 0, 0, -0.05, el, 1, 1, 0.7);                           // elbow pad
-    B(0.12, 0.27, 0.13, clothD, 0, -0.14, 0, el);
-    B(0.11, 0.14, 0.12, rubber, 0, -0.34, 0, el);                            // glove
+    if(!kz) Sp(0.07, rubber, 0, 0, -0.05, el, 1, 1, 0.7);                   // elbow pad
+    B(kz ? 0.14 : 0.12, 0.27, kz ? 0.15 : 0.13, clothD, 0, -0.14, 0, el);
+    if(kz){ B(0.15, 0.04, 0.16, m(0xc01a22, .7), 0, -0.27, 0, el); B(0.09, 0.11, 0.1, m(pal.skin ?? 0xe0b48e, .7), 0, -0.35, 0, el); }   // embroidered cuff, bare hand
+    else B(0.11, 0.14, 0.12, rubber, 0, -0.34, 0, el);                       // glove
     arms.push({sh, el, s});
   }
   const head = new THREE.Group(); head.position.set(0, 1.72, 0); root.add(head);
@@ -3035,6 +3071,13 @@ function personHead(pal, head, m, add, B, Sp, Cy){
   if(h === 'helmet'){ add(new THREE.SphereGeometry(.16, 20, 12, 0, Math.PI*2, 0, Math.PI*.55), hc, 0, .1, -.005, head).scale.set(1, .95, 1.08);
     if(pal.visor) B(.17, .05, .03, m(0x101418, .15, .6), 0, .085, .132, head); }
   else if(h === 'cap'){ Sp(.124, hc, 0, .13, 0, head, 1, .5, 1.05); Cy(.124, .124, .05, hc, 0, .12, 0, head); B(.15, .014, .1, hc, 0, .1, .13, head); }
+  else if(h === 'oseledets'){
+    const hair = m(0x2a1c12, .8);
+    for(let i = 0; i < 9; i++){ const a = i/8, x = -.02 - a*.12, y = .175 - a*a*.17, z = .01 + Math.sin(a*Math.PI)*.02;   // from the crown over the left ear
+      Sp(.026 - a*.012, hair, x, y, z, head, 1, 1.25, 1); }
+    for(const s of [-1, 1]){ const mo = Cy(.011, .006, .12, hair, s*.05, -.02, .118, head); mo.rotation.z = s*.55; Sp(.014, hair, s*.018, .012, .122, head, 1.4, .8, .8); }
+    for(const s of [-1, 1]) B(.03, .006, .01, hair, s*.042, .098, .118, head);       // brows
+  }
   else if(h === 'beret'){ Sp(.135, hc, .02, .155, -.01, head, 1.1, .38, 1.08).rotation.z = -.25; }
   else if(h === 'boonie'){ Cy(.115, .124, .09, hc, 0, .155, 0, head); Cy(.21, .21, .014, hc, 0, .115, 0, head); }
   else if(h === 'space'){ const glass = new THREE.MeshStandardMaterial({color:0xcfe8ff, transparent:true, opacity:.22, roughness:.05, metalness:.1, depthWrite:false});
@@ -3442,7 +3485,8 @@ for(const [skin, name, price, pal] of [
   ['pilot', 'Пилот', 800, {cloth:0x5a5e3a, clothD:0x484b2e, vest:0x3a3d26, olive:0x8a6a2a, face:1, hat:'helmet', hatC:0xe8e8e8, visor:1}],
   ['ninja', 'Ниндзя', 1000, {cloth:0x17171a, clothD:0x101012, vest:0x1d1d21, olive:0x7a1414, rubber:0x0c0c0e, boot:0x0a0a0a, face:'hood', hatC:0x141416}],
   ['commander', 'Командир', 1200, {cloth:0x2e3a2a, clothD:0x243022, vest:0x243022, olive:0xc8a040, face:1, hat:'beret', hatC:0x8a1a1a}],
-  ['cosmo', 'Космонавт', 1500, {cloth:0xeeeeea, clothD:0xd5d5d0, vest:0xcfcfca, olive:0x2a5ad8, rubber:0xbdbdb8, boot:0x9a9a96, face:1, hat:'space'}]
+  ['cosmo', 'Космонавт', 1500, {cloth:0xeeeeea, clothD:0xd5d5d0, vest:0xcfcfca, olive:0x2a5ad8, rubber:0xbdbdb8, boot:0x9a9a96, face:1, hat:'space'}],
+  ['cossack', 'Козак', 700, {cloth:0xf2ede2, clothD:0xe6dfcf, pants:0x2a4ea8, vest:0xb3262a, olive:0xd9b13a, rubber:0x4a2414, boot:0xa3261b, face:1, hat:'oseledets', skin:0xe2b289, cossack:1}]
 ]) CHARS.push({name, desc:'автомат', make:() => mkSoldier(pal), hp:CHARS[0].hp, w:CHARS[0].w, human:true, skin, price});
 const HUMANS = CHARS.map((c, i) => c.human ? i : -1).filter(i => i >= 0);
 const ECO_OWN = () => ECO.skins;   // ECO is declared just below; this is only called later
@@ -3482,7 +3526,7 @@ const WSKIN = Object.fromEntries(WSKINS.map(s => [s.id, s]));
 const ECO = (() => {
   const s = store.get('forpost.eco'), e = s && typeof s === 'object' ? s : {}, o = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, a = x => Array.isArray(x) ? x : [];
   return {mc:Number.isFinite(e.mc) ? e.mc : 300, kills:e.kills | 0, skins:a(e.skins), skin:typeof e.skin === 'string' ? e.skin : '', own:o(e.own), gun:typeof e.gun === 'string' ? e.gun : '',
-    waves:e.waves | 0, hats:a(e.hats), lv:o(e.lv), wsk:a(e.wsk), wsel:o(e.wsel), tin:o(e.tin), tout:o(e.tout), tdone:o(e.tdone), ver:0};
+    waves:e.waves | 0, food:o(e.food), hats:a(e.hats), lv:o(e.lv), wsk:a(e.wsk), wsel:o(e.wsel), tin:o(e.tin), tout:o(e.tout), tdone:o(e.tdone), ver:0};
 })();
 const lvOf = key => ECO.lv[key] || {};
 const lvSum = key => UPS.reduce((n, u) => n + (lvOf(key)[u.k] | 0), 0);
@@ -3800,6 +3844,109 @@ function setCharacter(i, board){
   collideXZ(P.pos);
   if(!PILOT) store.set('forpost.char', i); updateCharUI();
 }
+// ---------- food and drinks: bought for megacoins in their own shop and kept in the inventory. Food heals; drinks also fill
+// the bladder, and then L lets the hero pee: a yellow stream and a puddle in the snow that melts away. H picks, J eats or drinks ----------
+const FOODS = [
+  {id:'hrumky',   name:'Хрумки',              icon:'🥖', desc:'хрусткі сухарики до всього',         price:15, hp:15},
+  {id:'gazyava',  name:'Газява',              icon:'🥤', desc:'солодка газована вода',              price:10, hp:8,   drink:.45},
+  {id:'zhyvchyk', name:'Живчик',              icon:'🍏', desc:'яблучна газованка, бадьорить',        price:25, hp:12,  drink:.5, fast:30},
+  {id:'borshch',  name:'Борщ',                icon:'🍲', desc:'з пампушками, часником і сметаною',  price:60, hp:60,  drink:.2},
+  {id:'kotleta',  name:'Котлета по-київськи', icon:'🍗', desc:'з маслом усередині: найситніша',     price:90, hp:100}
+];
+const FD = {sel:0, pee:false, acc:0, sndT:0, puddle:null, puddles:[], drops:[]};
+const foodN = id => ECO.food[id] | 0;
+const foodEff = f => [f.hp ? `+${f.hp} ❤` : '', f.fast ? `🏃 біг швидший ${f.fast} с` : '', f.drink ? '💧 потім захочеться в туалет' : ''].filter(Boolean).join(' · ');
+const foodVerb = f => f.drink >= .4 ? 'випити' : 'з’їсти';
+function foodSelFix(){ if(foodN(FOODS[FD.sel].id)) return; const i = FOODS.findIndex(f => foodN(f.id) > 0); if(i >= 0) FD.sel = i; }
+function foodNext(){
+  const have = FOODS.map((f, i) => i).filter(i => foodN(FOODS[i].id) > 0);
+  if(!have.length){ toast('Немає їжі: купіть у меню «Їжа та напої»', true); sfx('err'); return; }
+  FD.sel = have[(have.indexOf(FD.sel) + 1) % have.length];
+  const f = FOODS[FD.sel]; toast(`${f.icon} ${f.name} · є ${foodN(f.id)} · J — ${foodVerb(f)}`); sfx('tick'); foodUI();
+}
+function foodUse(){
+  if(P.dead > 0 || DRIVE || PILOT){ toast('Зараз не вийде', true); sfx('err'); return; }
+  foodSelFix(); const f = FOODS[FD.sel];
+  if(!foodN(f.id)){ toast('Немає їжі: купіть у меню «Їжа та напої»', true); sfx('err'); return; }
+  ECO.food[f.id] = foodN(f.id) - 1; if(!ECO.food[f.id]) delete ECO.food[f.id]; ecoSave();
+  const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + f.hp);
+  if(f.drink) P.bl = Math.min(1, (P.bl || 0) + f.drink);
+  if(f.fast) P.fast = Math.max(P.fast || 0, f.fast);
+  sfx(f.drink >= .4 ? 'gulp' : 'crunch');
+  toast([`${f.icon} ${f.name}`, P.hp > before ? `+${Math.round(P.hp - before)} ❤` : '', f.fast ? `біг швидший ${f.fast} с` : ''].filter(Boolean).join(' · '));
+  if((P.bl || 0) >= .6) setTimeout(() => { if((P.bl || 0) >= .6 && !FD.pee) toast('💧 Хочеться в туалет: L — пописати'); }, 1800);
+  foodSelFix(); foodUI();
+}
+function peeToggle(){
+  if(FD.pee){ FD.pee = false; return; }
+  if((P.bl || 0) < .05){ toast('Поки не хочеться. Спершу щось випийте', true); sfx('err'); return; }
+  if(P.dead > 0 || DRIVE || PILOT || !P.onGround){ toast('Зараз не вийде', true); sfx('err'); return; }
+  FD.pee = true; FD.puddle = null;
+}
+// the stream: drops thrown forward from the hips, falling under gravity; where they land a puddle grows
+const PEE_N = 220, peePos = new Float32Array(PEE_N*3).fill(-999), peeGeo = new THREE.BufferGeometry();
+peeGeo.setAttribute('position', new THREE.BufferAttribute(peePos, 3));
+let peePts = null;     // made on the first frame: the soft dot texture is defined further down
+const PUDDLE_GEO = new THREE.CircleGeometry(1, 22); PUDDLE_GEO.rotateX(-HALF_PI);
+function peeLand(x, y, z){
+  const p = FD.puddle;
+  if(p && Math.hypot(p.m.position.x - x, p.m.position.z - z) < Math.max(.5, p.r)){ p.r = Math.min(.75, p.r + .0022); p.m.scale.set(p.r, 1, p.r*.85); p.t = 0; return; }
+  const m = new THREE.Mesh(PUDDLE_GEO, new THREE.MeshBasicMaterial({color:0xe6c430, transparent:true, opacity:.6, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-3, polygonOffsetUnits:-3}));
+  m.position.set(x, markY(x, z, y) + .065, z); m.rotation.y = rr(0, 6.28); m.renderOrder = 1; m.scale.set(.15, 1, .13); scene.add(m);
+  FD.puddle = {m, r:.15, t:0}; FD.puddles.push(FD.puddle);
+  while(FD.puddles.length > 14){ const o = FD.puddles.shift(); scene.remove(o.m); o.m.material.dispose(); }
+}
+function foodFx(dt){
+  if(!peePts){ peePts = new THREE.Points(peeGeo, new THREE.PointsMaterial({color:0xf3d23a, size:.075, map:DOT, transparent:true, opacity:.95, depthWrite:false})); peePts.frustumCulled = false; scene.add(peePts); }
+  if(P.fast > 0) P.fast = Math.max(0, P.fast - dt);
+  if(FD.pee && (P.dead > 0 || DRIVE || PILOT || !P.onGround)) FD.pee = false;
+  if(FD.pee && state === 'play'){
+    P.bl = Math.max(0, (P.bl || 0) - dt/4.5);
+    if(P.bl <= 0){ FD.pee = false; toast('Полегшало 😌'); }
+    if((FD.sndT -= dt) <= 0){ FD.sndT = .3; sfx('pee', .6); }
+    FD.acc += dt*75;
+    const fx = Math.sin(P.face), fz = Math.cos(P.face), sc = rig.h/1.85, sp = rr(2.1, 2.5);
+    while(FD.acc >= 1 && FD.drops.length < PEE_N){ FD.acc--;
+      FD.drops.push({x:P.pos.x + fx*.2*sc - fz*.02, y:P.pos.y + .9*sc, z:P.pos.z + fz*.2*sc + fx*.02, vx:fx*sp + rr(-.15, .15), vy:rr(.5, .9), vz:fz*sp + rr(-.15, .15)}); }
+    FD.acc = Math.min(FD.acc, 3);
+  }
+  for(let i = FD.drops.length - 1; i >= 0; i--){
+    const d = FD.drops[i]; d.vy -= 9.8*dt; d.x += d.vx*dt; d.y += d.vy*dt; d.z += d.vz*dt;
+    const g = groundAt(d);
+    if(d.y <= g){ peeLand(d.x, g, d.z); FD.drops.splice(i, 1); }
+  }
+  for(let i = 0; i < PEE_N; i++){ const d = FD.drops[i], j = i*3; if(d){ peePos[j] = d.x; peePos[j + 1] = d.y; peePos[j + 2] = d.z; } else peePos[j + 1] = -999; }
+  peeGeo.attributes.position.needsUpdate = true;
+  // puddles soak into the snow over about 40 seconds
+  for(let i = FD.puddles.length - 1; i >= 0; i--){ const p = FD.puddles[i]; p.t += dt; if(p.t > 25) p.m.material.opacity = .6*Math.max(0, 1 - (p.t - 25)/15);
+    if(p.t > 40){ scene.remove(p.m); p.m.material.dispose(); FD.puddles.splice(i, 1); if(FD.puddle === p) FD.puddle = null; } }
+  const bl = Math.round((P.bl || 0)*100), show = bl >= 5;
+  if(FD.blShow !== show){ FD.blShow = show; $('invBl').hidden = !show; if(TOUCH) $('tPee').hidden = !show; }
+  if(show){ setT('invBlN', bl + '%'); setT('invBlSub', FD.pee ? 'пісяє… L — зупинити' : 'L — пописати'); if(TOUCH){ const t = FD.pee ? 'Стоп' : 'Пописати'; if($('tPee').firstChild.textContent !== t) $('tPee').firstChild.textContent = t; } }
+}
+function foodUI(){
+  foodSelFix();
+  const total = FOODS.reduce((n, f) => n + foodN(f.id), 0), f = FOODS[FD.sel], n = foodN(f.id);
+  $('invFoodIc').textContent = n ? f.icon : '🍲'; $('invFoodName').textContent = n ? f.name : 'Їжа та напої';
+  $('invFoodSub').textContent = n ? `J — ${foodVerb(f)} · H — інше` : 'купіть у меню'; $('invFood').textContent = String(n);
+  $('foodTile').textContent = total ? `у запасі: ${total}` : 'хрумки, борщ, живчик';
+  if(TOUCH){ $('tFoodN').textContent = n ? `${f.icon} ${n}` : '—'; }
+}
+function renderFood(){
+  $('foodMc').textContent = Math.floor(ECO.mc).toLocaleString('uk-UA');
+  const box = $('foodBody'); box.textContent = '';
+  for(const f of FOODS){
+    const n = foodN(f.id), c = mk('div', 'sitem fitem');
+    c.append(mk('i', 'ficon', f.icon), mk('b', '', f.name), mk('small', '', f.desc), mk('small', 'feff', foodEff(f)), mk('small', 'fown', n ? `У запасі: ${n}` : 'Немає в запасі'));
+    const row = mk('div', 'row');
+    row.append(shopBtn(`Купити · ${fmtMc(f.price)}`, () => foodBuy(f, 1), 'primary', ECO.mc < f.price), shopBtn(`×5 · ${fmtMc(f.price*5)}`, () => foodBuy(f, 5), '', ECO.mc < f.price*5));
+    c.append(row); box.appendChild(c);
+  }
+}
+function foodBuy(f, k){ if(!buy(f.price*k, k > 1 ? `${f.name} ×${k}` : f.name)) return; ECO.food[f.id] = foodN(f.id) + k; ecoSave(); foodSelFix(); foodUI(); renderFood(); }
+$('bFood').onclick = () => { sfx('ui'); renderFood(); showPanel('pFood'); };
+foodUI();
+
 // ---------- the flying suit can be taken off: it stays standing where you left it; E next to it (or K) — put it back on ----------
 const SUIT_I = CHARS.findIndex(c => c.fly);
 function dropSuitSlot(i){
@@ -3973,6 +4120,9 @@ function keyAction(code){
     else { const a = null, w = nearWreck(), h = w ? null : nearHatch(); if(w){ toast(`Починить робота: F (⚙ ${repairCost(w)})`); } else if(h) toggleHatch(h);
       else { const n = nearSlot(); if(n){ setCharacter(n.i, true); sfx('stomp'); toast(`Вы управляете: ${CHARS[n.i].name}`); } else { const vh = nearVeh(); if(vh) vehEnter(vh); else pickItem(nearItem()); } } }
   }
+  else if(e.code === 'KeyJ') foodUse();
+  else if(e.code === 'KeyH') foodNext();
+  else if(e.code === 'KeyL') peeToggle();
   else if(e.code === 'KeyG') toggleAllyMode();
   else if((e.code === 'KeyP' || e.code === 'KeyN') && !e.repeat) buddyToggle();
   else if(e.code === 'KeyQ') toggleDrone();
@@ -4860,7 +5010,7 @@ function itemRemote(m, from){
 }
 
 function updateFx(dt){
-  stepParticles(SPARK, dt); stepParticles(PUFF, dt); stepParticles(SNOWP, dt); FOOT.update(dt); TYRE.update(dt); RING.update(dt); SKID.update(dt); updateDebris(dt); updateItems(dt); SNOWF.update(dt, camera.position);
+  stepParticles(SPARK, dt); stepParticles(PUFF, dt); stepParticles(SNOWP, dt); FOOT.update(dt); TYRE.update(dt); RING.update(dt); SKID.update(dt); updateDebris(dt); updateItems(dt); SNOWF.update(dt, camera.position); foodFx(dt);
   for(const t of TRACERS) if(t.life > 0){ t.life -= dt; t.l.material.opacity = Math.max(0, t.life/0.09); }
   boomLight.intensity = Math.max(0, boomLight.intensity - dt*8);
 }
@@ -5807,6 +5957,9 @@ function sfx(kind, vol = 1){
     else if(kind === 'step'){ noise(0.06, 500, 0.12); }
     else if(kind === 'stomp'){ tone(70, 32, 0.3, 0.4); noise(0.15, 350, 0.28); }
     else if(kind === 'crash'){ noise(0.5, 1400, 0.45); tone(130, 40, 0.4, 0.35, 'sawtooth'); }
+    else if(kind === 'crunch'){ noise(0.09, 3200, 0.4); noise(0.16, 1800, 0.25); tone(240, 120, 0.05, 0.05, 'square'); }
+    else if(kind === 'gulp'){ tone(420, 210, 0.13, 0.2); tone(300, 170, 0.18, 0.12, 'triangle'); }
+    else if(kind === 'pee'){ noise(0.32, 2200, 0.14); }
     else if(kind === 'weld'){ noise(0.14, 6000, 0.1); tone(2400, 1800, 0.08, 0.03, 'square'); }
     else if(kind === 'shot'){ noise(0.09, 3200, 0.32); tone(170, 60, 0.08, 0.25); }
     else if(kind === 'gat'){ noise(0.05, 2600, 0.22); tone(140, 70, 0.05, 0.15); }
@@ -5848,7 +6001,7 @@ $('bNet').onclick = () => { sfx('ui'); if(!$('nickDlg').hidden) return; if(NET.o
 $('bNetOff').onclick = () => { sfx('ui'); if(NET.hub) netLeave(); else enterHub(); };
 $('mapList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; if(b.dataset.map === MAP){ sfx('ui'); showPanel('pMain'); return; } pickMap(b.dataset.map); };
 if(BUNKER_ON) $('lede').textContent = 'У вас 5 минут, чтобы укрепить базу и бункер стенами и колючей проволокой. Потом роботы пойдут с юга на базу и по радиоактивной улице к бункеру: ворота на восток ведут к нему. Не наступайте в зелёные лужи — там радиация.';
-function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
+function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
 function openMenu(){
   document.documentElement.classList.remove('playing');
   if(NET.joining) NET.paused = true;
@@ -6990,7 +7143,7 @@ function updatePlayer(dt){
   }
   const moving = move.lengthSq() > 0;
   const run = (keys.ShiftLeft || keys.ShiftRight || (JOY.on && JOY.m > 0.92)) && !build;
-  let speed = moving ? (run ? rig.run : rig.walk) : 0;
+  let speed = moving ? (run ? rig.run : rig.walk)*(P.fast > 0 ? 1.35 : 1) : 0;
   if(HOLD && rig.h < 3) speed *= HOLD.K.m > 1.5 ? .72 : .88;
   // barbed wire: the soldier and light robots get caught and cut, heavy machines crush it
   const wUnder = wireAt(P.pos.x, P.pos.z, P.r*0.7, P.pos.y);
