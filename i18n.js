@@ -3,14 +3,15 @@
 // (buttons, hints, messages, dialogs) is looked up in lang/<code>.js and replaced. Chat and player-written text is never touched.
 'use strict';
 const LANGS = [
-  ['ru', 'Русский'], ['uk', 'Українська'], ['en', 'English'], ['es', 'Español (México)'], ['fr', 'Français'],
+  ['uk', 'Українська'], ['en', 'English'], ['es', 'Español (México)'], ['fr', 'Français'],
   ['it', 'Italiano'], ['de', 'Deutsch'], ['pl', 'Polski'], ['bg', 'Български'], ['pt', 'Português (Brasil)'],
   ['tr', 'Türkçe'], ['ja', '日本語'], ['zh', '中文'], ['ko', '한국어']
 ];
 const LOCALE = {ru:'ru-RU', uk:'uk-UA', en:'en-GB', es:'es-MX', fr:'fr-FR', it:'it-IT', de:'de-DE', pl:'pl-PL', bg:'bg-BG', pt:'pt-BR', tr:'tr-TR', ja:'ja-JP', zh:'zh-CN', ko:'ko-KR'};
 const I18N = (() => {
-  let lang = 'ru';
-  try { const s = JSON.parse(localStorage.getItem('forpost.settings')); if(s && LOCALE[s.lang]) lang = s.lang; } catch(e){}
+  // the game is shown in Ukrainian; Russian is only the language the code is written in, never shown
+  let lang = 'uk';
+  try { const s = JSON.parse(localStorage.getItem('forpost.settings')); if(s && LOCALE[s.lang] && s.lang !== 'ru') lang = s.lang; } catch(e){}
   const CYR = /[А-Яа-яЁё]/;
   const RICH = /^(B|KBD|A|I|BR|EM|STRONG|SPAN|SMALL|CODE|U)$/;
   const ATTRS = ['placeholder', 'aria-label', 'title'];
@@ -139,16 +140,18 @@ const I18N = (() => {
     for(let c = root.firstChild; c; c = c.nextSibling) undo(c);
   }
   function set(code, done){
-    if(!LOCALE[code] || code === lang){ if(done) done(); return; }
-    if(obs) obs.disconnect();
-    undo(document.body);
-    document.title = 'Робот против людей';
-    lang = code; cache = new Map();
-    if(code === 'ru'){ D = null; start(); if(done) done(); return; }
-    const sc = document.createElement('script');
+    if(!LOCALE[code] || code === lang || code === 'ru'){ if(done) done(); return; }
+    // the new dictionary is loaded first: if it can't be, the page keeps the language it has
+    const prev = window.LANG_DICT, sc = document.createElement('script');
     sc.src = 'lang/' + code + '.js';
-    sc.onload = () => { use(window.LANG_DICT || {}); start(); if(done) done(); };
-    sc.onerror = () => { if(done) done('err'); };
+    sc.onload = () => {
+      if(obs) obs.disconnect();
+      undo(document.body);
+      document.title = 'Робот против людей';
+      lang = code; cache = new Map();
+      use(window.LANG_DICT || {}); start(); if(done) done();
+    };
+    sc.onerror = () => { window.LANG_DICT = prev; if(done) done('err'); };
     document.head.appendChild(sc);
   }
   // the dictionary of the saved language is loaded before the game builds, so 3D signs come out translated too
