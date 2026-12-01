@@ -238,6 +238,32 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .dtx small{font:500 12px var(--f-body);color:var(--muted);white-space:nowrap}
 .cardacts{display:grid;gap:8px}
 .cardacts .btn{justify-content:center}
+.ic.mc{color:#ffd23a;font-weight:700}
+.mcbal{float:right;font:600 15px var(--f-body);color:#ffd23a}
+.stabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.stabs .mini.on{background:var(--accent);border-color:var(--accent);color:#1a1606}
+.stabs i{font-style:normal;color:#ff7a5a;font-weight:700}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;max-height:min(56vh,520px);overflow:auto;margin-bottom:10px}
+.sgrid>.note{grid-column:1/-1;margin:0}
+.sitem{display:grid;gap:6px;align-content:start;padding:10px 11px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.sitem.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.skinpic{display:block;width:100%;max-width:150px;aspect-ratio:4/5;justify-self:center;border-radius:8px;background:#2a2f26}
+.chr.lock{opacity:.7}
+.sitem>b{font:600 14px var(--f-body);display:flex;align-items:center}
+.sitem>small{font:400 11.5px/1.35 var(--f-body);color:var(--muted)}
+.sitem .btn{justify-content:center;padding:7px 10px;font-size:13px}
+.sitem .btn:disabled{opacity:.45;cursor:default}
+.pbar{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.pbar em{display:block;height:100%;background:linear-gradient(90deg,#7dff6a,#ffd23a,#ff5a3a)}
+.uprow{display:flex;align-items:center;gap:8px;justify-content:space-between;font:500 12px var(--f-body)}
+.uprow .dots{color:#ffd23a;letter-spacing:1px;margin-left:auto}
+.uprow .mini:disabled{opacity:.4;cursor:default}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:7px;flex:none;border:1px solid rgba(255,255,255,.25)}
+.prof{display:grid;gap:5px;margin:4px 0 12px}
+.prow{display:flex;justify-content:space-between;gap:12px;font:400 13px var(--f-body);color:var(--muted)}
+.prow b{color:var(--fg);font-weight:600;text-align:right;display:flex;align-items:center;justify-content:flex-end}
+.trform{display:grid;gap:7px;margin-top:8px;padding:10px;border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.trform select{width:100%}
 .pbtn{font:500 12px var(--f-body);color:var(--fg);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:999px;padding:3px 10px;cursor:pointer}
 .pbtn:hover{border-color:var(--accent);color:var(--accent)}
 .peerhint{position:absolute;left:50%;top:calc(50% + 44px);transform:translateX(-50%);background:rgba(10,30,40,.85);border:1px solid #3fd6ff;border-radius:999px;padding:4px 12px;font:600 12px var(--f-body);white-space:nowrap}
@@ -283,8 +309,28 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .nick{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(8,10,6,.82);backdrop-filter:blur(4px);padding:16px}
 .nickcard{width:min(420px,100%);display:grid;gap:12px;background:var(--panel);border:1px solid var(--accent);border-radius:16px;padding:22px}
 .nickcard h2{margin:0}
+.qdlg{z-index:90;overflow:auto;place-items:start center}
+.qcard{width:min(760px,100%);margin:auto 0}
+.qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.qopt{display:grid;gap:4px;text-align:left;padding:8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+.qopt:hover,.qopt:focus-visible{border-color:var(--accent);background:rgba(255,255,255,.08);outline:none}
+.qopt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.qopt canvas,.qopt .qph{display:block;width:100%;aspect-ratio:16/9;border-radius:8px;background:#20241c}
+.qopt b{font:600 15px var(--f-body);display:flex;gap:8px;align-items:center}
+.qopt b em{font:600 10.5px var(--f-body);font-style:normal;color:#1a1606;background:var(--accent);border-radius:5px;padding:2px 6px}
+.qopt small{font:400 12px/1.35 var(--f-body);color:var(--muted)}
+.qset{display:grid;gap:7px}
+.qseg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.qseg .mini{padding:7px 4px;text-align:center}
+.qseg .mini.on{background:var(--accent);border-color:var(--accent);color:#1a1606}
+#bQual{justify-content:center}
+@media (max-width:520px){.qgrid{gap:8px}.qopt{padding:6px}.qopt small{display:none}}
 .nickcard .txt{font-size:18px;padding:12px 14px}
 .nickmsg{margin:0;min-height:1.3em;font:600 13px var(--f-body)}
+.accdlg{z-index:85}
+.accin{justify-content:center;background:transparent}
+.accshow{font-size:13px}
+.accstat{margin:2px 0 0;font:500 12.5px var(--f-body);color:var(--muted)}
 .nickmsg.bad{color:#ff9a8a}
 .nickmsg.ok{color:var(--ok)}
 .namerow{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -569,6 +615,7 @@ nav{gap:12px}
   <div class="inv" id="inv">
     <div class="inv-h"><b>Инвентарь</b><kbd>I</kbd></div>
     <div class="it"><i class="ic parts">⚙</i><span>Запчасти<small>чинить роботов</small></span><b id="invParts">30</b></div>
+    <div class="it"><i class="ic mc">Ⓜ</i><span>Мегакоины<small>за волны · магазин в меню</small></span><b id="invMc">0</b></div>
     <div class="it"><i class="ic res">◆</i><span>Ресурсы<small>строить и чинить стены</small></span><b id="invRes">1500</b></div>
     <div class="it drone"><i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="6" ry="3.4" fill="#d9a62a"/><circle cx="12" cy="13" r="1.3" fill="#7dff6a"/><path d="M3 8h5M16 8h5M5.5 8v3M18.5 8v3M12 16.4v3.6" stroke="#cfd3d4" stroke-width="1.4"/></svg></i>
       <span>Ремонтный робот<small id="invDrone">в инвентаре · Q — выпустить</small></span></div>
@@ -604,12 +651,18 @@ nav{gap:12px}
       <button class="tb" data-a="KeyV"><b>Вид</b><small>1-е / 3-е лицо</small></button>
       <button class="tb" data-a="KeyT"><b>Волна</b><small>сейчас</small></button>
       <button class="tb" data-a="KeyP"><b>Напарник</b><small>позвать / убрать</small></button>
-      <button class="tb" data-a="KeyK" id="tSuit" hidden><b>Костюм</b><small>снять / надеть</small></button>
     </div>
   </div>
 </div>
 <div class="callbox" id="callBox" hidden role="dialog" aria-label="Звонок"><b id="callText"></b>
   <div class="row"><button class="btn primary" id="bCallOk" hidden>Ответить</button><button class="btn" id="bCallMute" hidden></button><button class="btn danger" id="bCallEnd">Завершить</button></div></div>
+<div class="nick qdlg" id="qDlg" hidden role="dialog" aria-modal="true" aria-labelledby="qTitle">
+  <div class="nickcard qcard">
+    <h2 id="qTitle">С каким качеством играть?</h2>
+    <p class="note">Это один и тот же кадр из игры. Выберите, как он должен выглядеть. Потом можно поменять: Настройки → «Качество графики».</p>
+    <div class="qgrid" id="qGrid"></div>
+  </div>
+</div>
 <div class="nick" id="nickDlg" hidden role="dialog" aria-modal="true" aria-labelledby="nickTitle">
   <div class="nickcard">
     <h2 id="nickTitle">Придумайте никнейм</h2>
@@ -617,6 +670,19 @@ nav{gap:12px}
     <input class="txt" id="nickIn" maxlength="18" autocomplete="nickname" spellcheck="false" aria-label="Никнейм" placeholder="Например: Волк_77">
     <p class="nickmsg" id="nickMsg" aria-live="polite"></p>
     <div class="row"><button class="btn primary" id="bNickOk">Готово</button><button class="btn" id="bNickCancel" hidden>Отмена</button></div>
+    <button class="btn accin" id="bNickLogin" type="button">У меня уже есть аккаунт — войти</button>
+  </div>
+</div>
+<div class="nick accdlg" id="accDlg" hidden role="dialog" aria-modal="true" aria-labelledby="accTitle">
+  <div class="nickcard">
+    <h2 id="accTitle">Вход в аккаунт</h2>
+    <p class="note" id="accNote"></p>
+    <input class="txt" id="accNick" maxlength="18" autocomplete="username" spellcheck="false" aria-label="Ник" placeholder="Ник">
+    <input class="txt" id="accPass" type="password" maxlength="64" autocomplete="current-password" aria-label="Пароль" placeholder="Пароль">
+    <input class="txt" id="accPass2" type="password" maxlength="64" autocomplete="new-password" aria-label="Повторите пароль" placeholder="Повторите пароль">
+    <label class="chk accshow">Показать пароль <input type="checkbox" id="accShow"></label>
+    <p class="nickmsg" id="accMsg" aria-live="polite"></p>
+    <div class="row"><button class="btn primary" id="bAccOk">Войти</button><button class="btn" id="bAccCancel">Отмена</button></div>
   </div>
 </div>
 <div class="upd" id="updBar" hidden role="status"><span>Вышло обновление игры</span><button class="mini ok" id="bUpd">Обновить</button></div>
@@ -727,11 +793,12 @@ nav{gap:12px}
         <button class="btn tile" id="bFriends"><i aria-hidden="true">💬</i><span>Друзья и чаты</span><small id="frBadge" class="frb">0</small></button>
         <button class="btn tile" id="bVideos"><i aria-hidden="true">🎬</i><span>Видео</span><small id="vidCount">лента</small></button>
         <button class="btn tile" id="bControls"><i aria-hidden="true">🎮</i><span>Управление</span><small>клавиши</small></button>
+        <button class="btn tile" id="bShop"><i aria-hidden="true">🛒</i><span>Магазин</span><small id="shopTile">Ⓜ</small></button>
+        <button class="btn tile" id="bAcc"><i aria-hidden="true">👤</i><span>Мой аккаунт</span><small>профиль и оружие</small></button>
         <button class="btn tile" id="bSettings"><i aria-hidden="true">⚙</i><span>Настройки</span><small>шапки, снег, звук</small></button>
       </div>
       <a class="tgch" href="https://t.me/novosti_igru" target="_blank" rel="noopener"><i aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M21.9 4.6 18.8 19.3c-.2 1-.8 1.3-1.7.8l-4.6-3.4-2.2 2.1c-.3.3-.5.5-1 .5l.3-4.7 8.6-7.8c.4-.3-.1-.5-.6-.2L6.9 13.3 2.4 11.9c-1-.3-1-1 .2-1.5l17.8-6.9c.8-.3 1.6.2 1.5 1.1z"/></svg></i><span><b>Telegram-канал</b><small>@novosti_igru · новости игры</small></span><em aria-hidden="true">↗</em></a>
       <div class="mfoot">
-        <div class="joinrow codes"><input class="txt" id="codeIn" type="password" inputmode="text" autocomplete="off" spellcheck="false" maxlength="24" placeholder="Код" aria-label="Код"><button class="btn" id="bCode">Ввести код</button></div>
       </div>
     </nav>
 
@@ -759,7 +826,6 @@ nav{gap:12px}
         <kbd>I</kbd><span>свернуть / развернуть инвентарь</span>
         <kbd>G</kbd><span>союзники: за мной / держать позицию</span>
         <kbd>P</kbd><span>позвать / убрать бота-напарника</span>
-        <kbd>K</kbd><span>снять / надеть костюм «Сокол» (он остаётся стоять на месте)</span>
         <kbd>E</kbd><span>взять / поставить предмет (ЛКМ — бросить)</span>
         <span class="sep">Строительство</span>
         <kbd>B</kbd><span>строительство / оружие</span>
@@ -771,8 +837,6 @@ nav{gap:12px}
         <kbd>ПКМ / X</kbd><span>разобрать (половина ресурсов назад)</span>
         <kbd>F</kbd><span>починить стену под прицелом</span>
         <span class="sep">Прочее</span>
-        <kbd>E</kbd><span>на площадке техники — пересесть в другого персонажа</span>
-        <kbd>E</kbd><span>у своего починенного (синего) робота — залезть в него и управлять; ещё раз E — вылезти. В подбитого сначала почините (F)</span>
         <kbd>F</kbd><span>у подбитого робота — починить за запчасти ⚙, он станет союзником</span>
         <kbd>Esc</kbd><span>меню и пауза</span>
       </div>
@@ -785,14 +849,17 @@ nav{gap:12px}
       <label class="set"><span class="top">Чувствительность мыши <output id="oSens"></output></span><input type="range" id="sSens" min="0.3" max="2.5" step="0.1"></label>
       <label class="set"><span class="top">Поле зрения <output id="oFov"></output></span><input type="range" id="sFov" min="55" max="95" step="1"></label>
       <label class="chk">Вид от первого лица <input type="checkbox" id="sFp"></label>
+      <div class="set qset"><span class="top">Качество графики <output id="qNow"></output></span>
+        <div class="qseg" id="qSeg" role="radiogroup" aria-label="Качество графики"><button type="button" class="mini" data-q="low">Низкое</button><button type="button" class="mini" data-q="mid">Среднее</button><button type="button" class="mini" data-q="high">Высокое</button><button type="button" class="mini" data-q="ultra">Ультра</button></div>
+        <button class="btn" id="bQual" type="button">Сравнить по картинкам</button></div>
       <label class="chk">Тени <input type="checkbox" id="sShadows"></label>
       <label class="chk">Высокое разрешение <input type="checkbox" id="sHq"></label>
       <label class="set"><span class="top">Резкость <output id="oSharp"></output></span><input type="range" id="sSharp" min="1" max="3" step="0.25"></label>
       <label class="chk">Звук <input type="checkbox" id="sSound"></label>
       <label class="chk">Музыка: Jingle Bells <input type="checkbox" id="sMusic"></label>
       <label class="set"><span class="top">Громкость музыки <output id="oMvol"></output></span><input type="range" id="sMvol" min="0" max="1" step="0.05"></label>
-      <label class="set"><span class="top">Шапка на моём персонаже</span><select id="sHat" class="sel">
-        <option value="santa">Деда Мороза (красная)</option><option value="elf">Эльфа (зелёная)</option><option value="snow">Снегурочки (голубая)</option><option value="none">Без шапки</option></select></label>
+      <label class="set"><span class="top">Шапка на моём персонаже <small>(купить — в «Магазине»)</small></span><select id="sHat" class="sel">
+        <option value="none">Без шапки</option></select></label>
       <label class="chk">Шапки Деда Мороза на роботах <input type="checkbox" id="sRhat"></label>
       <label class="chk">Снегопад <input type="checkbox" id="sSnow"></label>
       <div class="row"><button class="btn" id="bDefaults">По умолчанию</button><button class="btn back">Назад</button></div>
@@ -882,7 +949,16 @@ nav{gap:12px}
     <section class="panel" id="pCard" hidden>
       <h2 id="cardName">Игрок</h2>
       <p class="note" id="cardInfo"></p>
+      <div class="prof" id="cardProf"></div>
       <div class="cardacts" id="cardActs"></div>
+      <button class="btn back">Назад</button>
+    </section>
+
+    <section class="panel" id="pShop" hidden>
+      <h2>Магазин <span class="mcbal"><b id="shopMc">0</b> Ⓜ</span></h2>
+      <p class="note">Мегакоины (Ⓜ) дают за каждую отбитую волну: чем дальше волна, тем больше.</p>
+      <div class="stabs" id="shopTabs"><button class="mini" data-t="guns">Оружие</button><button class="mini" data-t="ups">Прокачка</button><button class="mini" data-t="skins">Скины</button><button class="mini" data-t="hats">Шапки</button><button class="mini" data-t="wsk">Скины оружия</button><button class="mini" data-t="trade">Обмены<i id="trBadge"></i></button></div>
+      <div class="sgrid" id="shopBody"></div>
       <button class="btn back">Назад</button>
     </section>
 
@@ -906,7 +982,7 @@ nav{gap:12px}
     <section class="panel" id="pChar" hidden>
       <h2>Персонаж</h2>
       <div class="chars" id="charList"></div>
-      <p class="note">Остальные стоят на площадке техники у ворот. Подойдите к любому и нажмите <kbd>E</kbd>.</p>
+      <p class="note">Скины только меняют внешний вид. Новые покупаются за мегакоины в «Магазине».</p>
       <button class="btn back">Назад</button>
     </section>
 
@@ -930,7 +1006,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-11-29s';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-01d';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -942,8 +1018,16 @@ const rr = (a, b) => a + rnd()*(b - a);
 const HALF_PI = Math.PI/2;
 
 // ---------- settings (saved in the browser) ----------
-const DEF = {sens:1, fov:70, shadows:true, hq:true, sound:true, sharp:TOUCH ? 1.25 : 1.25, fp:false, hat:'santa', rhat:true, snow:true, music:true, mvol:.5};
+const DEF = {sens:1, fov:70, shadows:true, hq:true, sound:true, sharp:TOUCH ? 1.25 : 1.25, fp:false, hat:'none', rhat:true, snow:true, music:true, mvol:.5};
 const S = {...DEF};
+// graphics presets, picked by pictures on the first start (see openQuality at the end)
+const QUALS = [
+  {id:'low', name:'Низкое', desc:'Без теней и падающего снега, картинка мягче. Для слабых телефонов: игра идёт плавнее всего.', set:{shadows:false, hq:false, lowres:true, snow:false}},
+  {id:'mid', name:'Среднее', desc:'Тени и снег, обычная чёткость. Хороший выбор для телефона.', set:{shadows:true, hq:false, lowres:false, snow:true}},
+  {id:'high', name:'Высокое', desc:'Всё включено, чёткая картинка.', set:{shadows:true, hq:true, lowres:false, sharp:1.25, snow:true}},
+  {id:'ultra', name:'Ультра', desc:'Самая чёткая картинка и подробные тени. Для мощных компьютеров.', set:{shadows:true, hq:true, lowres:false, sharp:2, snow:true}}
+];
+const Q_REC = TOUCH ? 'mid' : 'high';
 const store = {
   get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -1007,9 +1091,10 @@ function snowLayer(root){
   return u;
 }
 const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.1, 850);
+const prFor = () => S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, TOUCH ? 2 : 3) : S.lowres ? .7 : 1;
 function resize(){
   // «Резкость»: how many real pixels per screen point. Above the screen's own density the picture is supersampled (smoother, crisper edges)
-  renderer.setPixelRatio(S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, TOUCH ? 2 : 3) : 1);
+  renderer.setPixelRatio(prFor());
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
 }
@@ -1607,7 +1692,7 @@ function vehEnter(v){
   if(TOUCH){ toast(v.D.heli ? 'Вертолёт: «Вверх» и «Вниз» — держать, джойстик — лететь, палец по экрану — куда, «Огонь» — пулемёт'
     : `${v.D.name}: стрелки ◀ ▶ слева — поворот, ▲ ▼ справа — вперёд и назад. Можно давить роботов`); return; }
   toast(v.D.heli ? 'Вертолёт: Пробел — вверх, Shift — вниз, W A S D — лететь, мышь — куда, ЛКМ — пулемёт, E — выйти (на земле)'
-    : `${v.D.name}: W — газ, S — тормоз и назад, A D — руль, Пробел — ручник, E — выйти. Можно давить роботов`);
+    : `${v.D.name}: W — газ, S — тормоз и назад, A D — руль, Пробел — ручник (на скорости с рулём — дрифт), E — выйти. Можно давить роботов`);
 }
 function vehExit(force){
   const v = DRIVE; if(!v) return;
@@ -1655,18 +1740,34 @@ function vehDrive(v, dt){
       if(JOY.on && JOY.m > .12){ st += -clamp(JOY.x*1.4, -1, 1); if(!TPED.gas && !TPED.brake && Math.abs(JOY.y) > Math.abs(JOY.x)*.8) th += -JOY.y; }
       th = clamp(th, -1, 1); st = clamp(st, -1, 1); }
     const s0 = v.spd, hb = inp && keys.Space;
+    if(v.lat === undefined){ v.lat = 0; v.drift = false; }
     if(th > 0) v.spd += (v.spd < 0 ? 22 : D.acc*(1 - Math.max(0, v.spd)/D.max))*th*dt;
     else if(th < 0) v.spd += (v.spd > 0 ? 22 : D.acc*.7*(1 - Math.max(0, -v.spd)/6))*th*dt;
     else v.spd *= Math.max(0, 1 - .9*dt);
-    if(hb) v.spd *= Math.max(0, 1 - 4*dt);
+    if(hb) v.spd *= Math.max(0, 1 - (v.drift ? .7 : 2.2)*dt);   // the handbrake locks the rear wheels: at speed the car slides on instead of stopping
     v.spd = clamp(v.spd, -6, D.max);
-    const sw = st*D.steer/(1 + Math.abs(v.spd)*.05); v.steer += clamp(sw - v.steer, -3*dt, 3*dt);
-    const yawRate = v.spd*Math.tan(v.steer)/D.wb*(hb ? 1.5 : 1), ny = v.yaw + yawRate*dt;
-    const nx = v.p.x + Math.sin(ny)*v.spd*dt, nz = v.p.z + Math.cos(ny)*v.spd*dt;
+    // drift: the car has a sideways speed (v.lat) as well as its speed along the nose. Turning swings the nose, not where the car is
+    // going, and the tyres' grip pulls the two back together; the handbrake or full gas and full lock at speed break the grip,
+    // so the tail swings out and the car slides until the player straightens it (counter-steer) or lets go
+    if(Math.abs(v.spd) > 7 && Math.abs(st) > .2 && (hb || (th > 0 && Math.abs(st) > .8 && v.spd > D.max*.7))) v.drift = true;
+    if(v.drift && !hb && Math.abs(v.lat) < 1.2) v.drift = false;
+    const sw = st*D.steer/(1 + Math.abs(v.spd)*(v.drift ? .015 : .05)); v.steer += clamp(sw - v.steer, -(v.drift ? 5 : 3)*dt, (v.drift ? 5 : 3)*dt);
+    const yawRate = v.spd*Math.tan(v.steer)/D.wb*(hb ? 1.9 : v.drift ? 1.45 : 1), dy = yawRate*dt, ny = v.yaw + dy;
+    { const F = v.spd, L = v.lat, cs = Math.cos(dy), sn = Math.sin(dy);
+      v.spd = F*cs + L*sn; v.lat = L*cs - F*sn;
+      const grip = hb ? 1.6 : v.drift ? 3 : 14, keep = Math.exp(-grip*dt), lost = Math.abs(v.lat)*(1 - keep);
+      v.lat *= keep; if(v.drift && th > 0) v.spd += Math.sign(v.spd || 1)*lost*.35; }
+    const dfx = Math.sin(ny), dfz = Math.cos(ny);
+    const nx = v.p.x + (dfx*v.spd + dfz*v.lat)*dt, nz = v.p.z + (dfz*v.spd - dfx*v.lat)*dt;
     const c = vehHit(v, nx, nz, ny, v.p.y + .45, v.p.y + D.h);
     if(c && c.wire && c.wall){ hitWall(c.wall, 400*dt, null); v.spd *= .97; v.p.x = nx; v.p.z = nz; v.yaw = ny; }        // barbed wire gets crushed
-    else if(c){ if(Math.abs(v.spd) > 6){ sfxAt('crash', v.p); shakeAt(v.p, .5); emit(SPARK, v.p.x + Math.sin(v.yaw)*D.len/2, 1, v.p.z + Math.cos(v.yaw)*D.len/2, 16, 0xffd080, 5, .4); } v.spd *= -.25; }
+    else if(c){ if(Math.hypot(v.spd, v.lat) > 6){ sfxAt('crash', v.p); shakeAt(v.p, .5); emit(SPARK, v.p.x + Math.sin(v.yaw)*D.len/2, 1, v.p.z + Math.cos(v.yaw)*D.len/2, 16, 0xffd080, 5, .4); } v.spd *= -.25; v.lat = 0; v.drift = false; }
     else { v.p.x = clamp(nx, -315, 315); v.p.z = clamp(nz, -315, 315); v.yaw = ny; }
+    // sliding: tyre smoke from the rear wheels and a screech
+    const slide = Math.abs(v.lat);
+    if(slide > 2){ const bx = Math.sin(v.yaw), bz = Math.cos(v.yaw), half = D.wid/2 - .3;
+      if(Math.random() < dt*Math.min(40, slide*5)) for(const sd of [-1, 1]) emit(PUFF, v.p.x - bx*D.len*.3 + bz*half*sd, .35, v.p.z - bz*D.len*.3 - bx*half*sd, 1, 0xdcdad4, 1.2, 1.4, -0.25, .6); }
+    screechSet(slide > 2 ? Math.min(.11, (slide - 2)*.018) : 0);
     // running robots over (the truck hits harder), pushing allies and loose things aside
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
     for(const e of enemies){
@@ -1686,7 +1787,7 @@ function vehDrive(v, dt){
     const acc = (v.spd - s0)/Math.max(dt, 1e-3);
     v.pit += (clamp(-acc*.006, -.06, .06) - v.pit)*Math.min(1, 6*dt); v.rol += (clamp(-v.spd*yawRate*.012, -.08, .08) - v.rol)*Math.min(1, 6*dt);
     if(Math.abs(v.spd) > 10 && Math.random() < dt*6) emit(PUFF, v.p.x - fx*D.len/2, .3, v.p.z - fz*D.len/2, 1, 0x9a8f78, 1.5, 1, -0.3, .5);
-    engineSet(true, 32 + Math.abs(v.spd)*3.2 + Math.abs(th)*8, .045, 0);
+    engineSet(true, 32 + Math.abs(v.spd)*3.2 + Math.abs(th)*8 + (v.drift && th > 0 ? 14 : 0), .045, 0);
     // the camera comes round behind the car by itself, a moment after the player stops turning it by hand
     if(time - lookT > .9 && Math.abs(v.spd) > 1){
       let d = v.yaw + Math.PI - yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -1749,20 +1850,30 @@ function vehMarks(v, dt){
     if(dd > 4 || v.p.y > .5){ v.mx = v.p.x; v.mz = v.p.z; return; }       // jumped (reset, respawn) or up on something: no strip across
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), half = D.wid/2 - .3, back = -D.len*.3, tw = D.wid > 2.3 ? .46 : .36, yaw = Math.atan2(dx, dz);
     const cx = (v.p.x + v.mx)/2 + fx*back, cz = (v.p.z + v.mz)/2 + fz*back;
-    for(const sd of [-1, 1]) TYRE.put(cx + fz*half*sd, v.p.y, cz - fx*half*sd, yaw, tw, dd + .12);
+    const k = Math.abs(v.lat || 0) > 2 ? Math.min(1.9, 1 + Math.abs(v.lat)*.08) : 1, w2 = k > 1 ? tw*1.25 : tw;   // a slide leaves wider, darker smears
+    for(const sd of [-1, 1]) TYRE.put(cx + fz*half*sd, v.p.y, cz - fx*half*sd, yaw, w2, dd + .12, k);
     v.mx = v.p.x; v.mz = v.p.z;
   } else {
     v.ringT = (v.ringT || 0) - dt;
     const g = vehGround(v), h = v.p.y - g;
+    // skids: pressed into the snow once on each landing
+    if(h < .15 && !v.landed){ v.landed = true; const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw);
+      for(const sd of [-1, 1]) SKID.put(v.p.x + fz*1.15*sd + fx*.1, g, v.p.z - fx*1.15*sd + fz*.1, v.yaw, .26, 4.1); }
+    else if(h > .6) v.landed = false;
     if(v.rs < .6 || h > 9 || v.ringT > 0) return;
-    if(dd < 1.6 && v.rung) return;
-    v.ringT = .3; v.rung = true; v.mx = v.p.x; v.mz = v.p.z;
-    const r = 4.2 + h*.35; RING.put(v.p.x, g, v.p.z, rnd()*6.3, r, r, clamp(1.1 - h/9, .2, 1));
+    // the wash: the lower and slower, the stronger. Moving, a new one every ~1/3 of its radius so they join into a swept track;
+    // hovering, a few more on the same spot dig it deeper
+    const r = 4.2 + h*.35, sp = Math.hypot(v.vel.x, v.vel.z), base = clamp(1.1 - h/9, .2, 1);
+    if(dd < r*.33){ if(!v.rung || (v.ringN || 0) >= 4) return; v.ringT = 1.1; v.ringN = (v.ringN || 0) + 1; }
+    else { v.ringT = .12; v.ringN = 1; v.mx = v.p.x; v.mz = v.p.z; }
+    v.rung = true;
+    RING.put(v.p.x, g, v.p.z, sp > 2 ? Math.atan2(v.vel.x, v.vel.z) + rr(-.3, .3) : rnd()*6.3, r*rr(.95, 1.08), r*rr(.95, 1.08) + Math.min(2, sp*.08), base*(sp > 4 ? .55 : .8));
   }
 }
 // every frame: rotors, wheels, lights; vehicles driven by other players follow what they send; an empty helicopter in the air comes down
 function updateVehicles(dt){
   if(!DRIVE || state !== 'play') engineSet(false);
+  if(!DRIVE || DRIVE.D.heli || state !== 'play') screechSet(0);
   const blink = Math.sin(time*6) > .6 ? 1.4 : .1; VM.beacon.emissiveIntensity = blink;
   for(const v of VEH){
     vehSnow(v, dt); vehMarks(v, dt);
@@ -1770,7 +1881,7 @@ function updateVehicles(dt){
       v.pit = n[5]; v.rol = n[6]; v.steer = n[7]; v.spd = n[8]; v.rs = n[9]; vehPlace(v); }
     else if(v.driver !== 'me'){
       if(v.D.heli){ v.rs = Math.max(0, v.rs - dt*.25); const g = vehGround(v); if(v.p.y > g){ v.p.y = Math.max(g, v.p.y - dt*4); v.pit *= .95; v.rol *= .95; vehPlace(v); } }
-      else if(Math.abs(v.spd) > .05){ v.spd *= Math.max(0, 1 - 2*dt); const nx = v.p.x + Math.sin(v.yaw)*v.spd*dt, nz = v.p.z + Math.cos(v.yaw)*v.spd*dt; if(!vehHit(v, nx, nz, v.yaw, .45, v.D.h)){ v.p.x = nx; v.p.z = nz; } v.pit *= .9; v.rol *= .9; vehPlace(v); }
+      else if(Math.abs(v.spd) > .05){ v.lat = 0; v.drift = false; v.spd *= Math.max(0, 1 - 2*dt); const nx = v.p.x + Math.sin(v.yaw)*v.spd*dt, nz = v.p.z + Math.cos(v.yaw)*v.spd*dt; if(!vehHit(v, nx, nz, v.yaw, .45, v.D.h)){ v.p.x = nx; v.p.z = nz; } v.pit *= .9; v.rol *= .9; vehPlace(v); }
     }
     for(const w of v.wheels){ w.spin.rotation.x += v.spd/w.r*dt; if(w.front) w.steer.rotation.y = v.steer; }
     if(v.rotor){ v.rotor.rotation.y += dt*v.rs*22; v.trotor.rotation.x += dt*v.rs*40; v.disc.visible = v.rs > .5; v.discM.opacity = Math.max(0, v.rs - .5)*.35; }
@@ -1778,7 +1889,7 @@ function updateVehicles(dt){
 }
 function vehReset(){
   if(DRIVE) vehExit(true);
-  for(const v of VEH){ v.p.set(v.home[0], v.home[1], v.home[2]); v.yaw = v.home[3]; v.spd = 0; v.vel.set(0, 0, 0); v.rs = 0; v.pit = v.rol = 0; v.net = null; vehPlace(v); }
+  for(const v of VEH){ v.p.set(v.home[0], v.home[1], v.home[2]); v.yaw = v.home[3]; v.spd = 0; v.lat = 0; v.drift = false; v.vel.set(0, 0, 0); v.rs = 0; v.pit = v.rol = 0; v.net = null; vehPlace(v); }
 }
 // engine (and rotor) sound: one sawtooth through a low-pass filter, with a throb for the rotor
 const ENG = {};
@@ -1791,6 +1902,18 @@ function engineSet(on, freq = 40, vol = .04, throb = 0){
     if(!ENG.osc) return; const t = AC.currentTime;
     ENG.osc.frequency.setTargetAtTime(freq, t, .08); ENG.g.gain.setTargetAtTime(on ? vol : 0, t, .12);
     ENG.lfo.frequency.setTargetAtTime(Math.max(1, throb), t, .1); ENG.lg.gain.setTargetAtTime(throb ? .3 : 0, t, .1);
+  } catch(e){}
+}
+// tyre screech while the car slides: looped noise through a narrow band-pass, its loudness follows the sideways speed
+const SCR = {};
+function screechSet(vol){
+  if(!S.sound) vol = 0;
+  try {
+    if(vol > 0 && !SCR.src){ const ac = audioCtx(), b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for(let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+      SCR.src = ac.createBufferSource(); SCR.src.buffer = b; SCR.src.loop = true; SCR.f = ac.createBiquadFilter(); SCR.f.type = 'bandpass'; SCR.f.frequency.value = 1900; SCR.f.Q.value = 9;
+      SCR.g = ac.createGain(); SCR.g.gain.value = 0; SCR.src.connect(SCR.f).connect(SCR.g).connect(ac.destination); SCR.src.start(); }
+    if(!SCR.src) return; const t = AC.currentTime;
+    SCR.g.gain.setTargetAtTime(vol, t, .06); SCR.f.frequency.setTargetAtTime(1700 + vol*3000 + Math.random()*200, t, .05);
   } catch(e){}
 }
 function slab(w, d, x, z, mat, y){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -HALF_PI; m.position.set(x + WOX, y, z + WOZ); m.receiveShadow = true; scene.add(m); return m; }
@@ -2572,11 +2695,12 @@ function updateRadiation(dt){
 }
 
 // ---------- the soldier: helmet, gas mask with red lenses, chest rig, knee pads ----------
-function makeSoldier(){
+// pal (people skins): colours of the uniform, the head (gas mask, or a face with a hat), a red cross for the medic
+function makeSoldier(pal = {}){
   const root = new THREE.Group();
   const m = (c, r = .85, me = 0) => std(c, r, me);
-  const cloth = m(0x3d4044), clothD = m(0x2d3033), vest = m(0x2a2c2e, .8), olive = m(0x535c3a), rubber = m(0x1b1c1d, .55), boot = m(0x131415, .5), metal = m(0x5c6063, .4, .6);
-  const lens = new THREE.MeshStandardMaterial({color:0xff3a26, emissive:0xff1a0a, emissiveIntensity:1.4, roughness:.15, metalness:.2});
+  const cloth = m(pal.cloth ?? 0x3d4044), clothD = m(pal.clothD ?? 0x2d3033), vest = m(pal.vest ?? 0x2a2c2e, .8), olive = m(pal.olive ?? 0x535c3a), rubber = m(pal.rubber ?? 0x1b1c1d, .55), boot = m(pal.boot ?? 0x131415, .5), metal = m(0x5c6063, .4, .6);
+  const lens = new THREE.MeshStandardMaterial({color:pal.lens ?? 0xff3a26, emissive:pal.lens ?? 0xff1a0a, emissiveIntensity:1.4, roughness:.15, metalness:.2});
   const add = (geo, mat, x, y, z, parent, rx = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; parent.add(o); return o; };
   const B = (w, h, d, mat, x, y, z, p) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z, p);
   const Sp = (r, mat, x, y, z, p, sx = 1, sy = 1, sz = 1) => { const o = add(new THREE.SphereGeometry(r, 14, 10), mat, x, y, z, p); o.scale.set(sx, sy, sz); return o; };
@@ -2620,8 +2744,11 @@ function makeSoldier(){
     arms.push({sh, el, s});
   }
   const head = new THREE.Group(); head.position.set(0, 1.72, 0); root.add(head);
+  if(pal.cross){ const red = m(0xc8202a, .6); for(const z of [.131, -.226]){ B(.13, .04, .012, red, 0, 1.53, z, root); B(.04, .13, .012, red, 0, 1.53, z, root); } }
+  if(pal.face){ personHead(pal, head, m, add, B, Sp, Cy); }
+  else {
   Sp(0.125, rubber, 0, 0.06, -0.01, head, 1, 1.1, 1);                       // hood
-  const helmet = add(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI*2, 0, Math.PI*0.56), m(0x222426, .45, .25), 0, 0.115, -0.01, head);
+  const helmet = add(new THREE.SphereGeometry(0.17, 20, 12, 0, Math.PI*2, 0, Math.PI*0.56), m(pal.hatC ?? 0x222426, .45, .25), 0, 0.115, -0.01, head);
   helmet.scale.set(1, 0.95, 1.08);
   add(new THREE.TorusGeometry(0.168, 0.012, 6, 24), m(0x1a1b1c, .5), 0, 0.09, -0.01, head, HALF_PI).scale.set(1, 1.08, 1);
   Sp(0.115, rubber, 0, 0.02, 0.05, head, 0.98, 1.05, 0.85);                 // mask
@@ -2633,6 +2760,7 @@ function makeSoldier(){
   Cy(0.04, 0.055, 0.08, rubber, 0, -0.03, 0.15, head, HALF_PI + 0.3);     // snout
   Cy(0.058, 0.058, 0.08, rubber, 0, -0.08, 0.2, head, HALF_PI + 0.7);     // filter
   Cy(0.06, 0.06, 0.015, metal, 0, -0.1, 0.23, head, HALF_PI + 0.7);
+  }
   // assault rifle held across the chest; the arms are posed onto it in animateRig
   const rifle = new THREE.Group(); rifle.position.set(-0.2, 1.24, 0.2); root.add(rifle);
   const gunM = m(0x1c1d1e, .5, .5);
@@ -2749,10 +2877,45 @@ function rigKeep(R){
 }
 // ---------- New Year hats: Ded Moroz (red), elf (green), Snegurochka (blue) ----------
 const HAT_MAT = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.85}); HAT_MAT.defines = {NOSNOW:''};
-const HAT_STYLES = {santa:[0xc4202b, 0xf3f1ea], elf:[0x2c8a3c, 0xf3f1ea], snow:[0x3b86d6, 0xf3f1ea]};
+const HAT_STYLES = {santa:[0xc4202b, 0xf3f1ea], elf:[0x2c8a3c, 0xf3f1ea], snow:[0x3b86d6, 0xf3f1ea], goblin:1, crown:1, viking:1, cowboy:1, party:1};
 const HAT_GEO = {}, HATS = [];
+// hats sold in the shop (the three New Year ones keep the classic shape; the rest are built below). All sit on a base about 0.84 wide
+const HAT_SHOP = [
+  {id:'party', name:'Праздничный колпак', price:100}, {id:'santa', name:'Шапка Деда Мороза', price:150}, {id:'snow', name:'Шапка Снегурочки', price:150},
+  {id:'elf', name:'Шапка Эльфа', price:200}, {id:'goblin', name:'Колпак Гоблина (с ушами)', price:300}, {id:'cowboy', name:'Ковбойская шляпа', price:400},
+  {id:'viking', name:'Шлем викинга', price:600}, {id:'crown', name:'Корона', price:1000}];
+const HAT_BUILD = {
+  goblin(){ const p = [], g = 0x4f8a2a;
+    const band = new THREE.CylinderGeometry(.4, .42, .12, 18); band.translate(0, .06, 0); p.push([band, 0x6b4a2a]);
+    const c1 = new THREE.CylinderGeometry(.22, .38, .4, 16); c1.translate(0, .32, 0); p.push([c1, g]);
+    const c2 = new THREE.CylinderGeometry(.03, .22, .5, 14); c2.translate(0, .25, 0); c2.rotateZ(-.55); c2.translate(.02, .5, 0); p.push([c2, g]);
+    for(const s_ of [-1, 1]){ const e = new THREE.ConeGeometry(.11, .44, 8); e.scale(1, 1, .35); e.rotateZ(-s_*HALF_PI*.8); e.translate(s_*.52, -.12, 0); p.push([e, 0x7fb24a]); }
+    return mergeParts(p); },
+  crown(){ const p = [], gold = 0xe0b030;
+    const ring = new THREE.CylinderGeometry(.36, .36, .2, 20); ring.translate(0, .1, 0); p.push([ring, gold]);
+    for(let i = 0; i < 6; i++){ const a = i/6*Math.PI*2, c = new THREE.ConeGeometry(.07, .2, 6); c.translate(Math.sin(a)*.32, .3, Math.cos(a)*.32); p.push([c, gold]);
+      const g = new THREE.SphereGeometry(.045, 8, 6); g.translate(Math.sin(a + .52)*.365, .1, Math.cos(a + .52)*.365); p.push([g, i % 2 ? 0x2a6ad8 : 0xd82a2a]); }
+    return mergeParts(p); },
+  viking(){ const p = [];
+    const dome = new THREE.SphereGeometry(.4, 18, 10, 0, Math.PI*2, 0, HALF_PI); p.push([dome, 0x8a8f96]);
+    const band = new THREE.CylinderGeometry(.41, .41, .07, 20); band.translate(0, .03, 0); p.push([band, 0x6b4a2a]);
+    const ridge = new THREE.BoxGeometry(.06, .06, .8); ridge.translate(0, .37, 0); p.push([ridge, 0x6b6f76]);
+    for(const s_ of [-1, 1]){ const h = new THREE.ConeGeometry(.08, .42, 10); h.rotateZ(-s_*1.0); h.translate(s_*.48, .3, 0); p.push([h, 0xeee6cc]); }
+    return mergeParts(p); },
+  cowboy(){ const p = [];
+    const brim = new THREE.CylinderGeometry(.68, .68, .035, 26); brim.scale(1, 1, .85); brim.translate(0, .02, 0); p.push([brim, 0x7a4e2a]);
+    const top = new THREE.CylinderGeometry(.28, .33, .34, 18); top.translate(0, .2, 0); p.push([top, 0x7a4e2a]);
+    const band = new THREE.CylinderGeometry(.335, .335, .06, 18); band.translate(0, .07, 0); p.push([band, 0x2a1a10]);
+    return mergeParts(p); },
+  party(){ const p = [];
+    const cone = new THREE.CylinderGeometry(.02, .36, .62, 16); cone.translate(0, .31, 0); p.push([cone, 0xff4fa0]);
+    for(const y of [.18, .38]){ const r = .36 - y*.55, b = new THREE.CylinderGeometry(r - .005, r + .02, .06, 16); b.translate(0, y, 0); p.push([b, 0xffd23a]); }
+    const pom = new THREE.SphereGeometry(.08, 10, 8); pom.translate(0, .64, 0); p.push([pom, 0x6fe8ff]);
+    return mergeParts(p); }
+};
 function hatGeo(style){
   if(HAT_GEO[style]) return HAT_GEO[style];
+  if(HAT_BUILD[style]) return HAT_GEO[style] = HAT_BUILD[style]();
   const [red, white] = HAT_STYLES[style], parts = [];
   const brim = new THREE.TorusGeometry(.42, .1, 8, 22); brim.rotateX(HALF_PI); brim.translate(0, .07, 0); parts.push([brim, white]);
   const low = new THREE.CylinderGeometry(.27, .41, .4, 18); low.translate(0, .3, 0); parts.push([low, red]);
@@ -2795,10 +2958,11 @@ function addHat(R){
   m.visible = !!S.rhat; host.add(m); R.hat = m; HATS.push(m);
 }
 // the player's own characters wear the hat chosen in the settings; all other robots one by «Шапки на роботах»
+const hatOwned = st => st === 'none' || (typeof ECO === 'object' && ECO.hats.includes(st));
 function applyHats(){
   const mine = new Set(RIGS.map(R => R.hat));
   for(const h of HATS){
-    const st = mine.has(h) ? S.hat : (S.rhat ? 'santa' : 'none');
+    const st = mine.has(h) ? (hatOwned(S.hat) ? S.hat : 'none') : h.userData.peerHat !== undefined ? h.userData.peerHat : (S.rhat ? 'santa' : 'none');
     h.visible = st !== 'none' && !!HAT_STYLES[st];
     if(h.visible) h.geometry = hatGeo(st);
   }
@@ -2819,8 +2983,31 @@ function finish(R, st){
   R.root.traverse(o => { if(!o.isMesh) return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if(o.geometry.boundingSphere.radius < R.h*.07) o.castShadow = false; });
   return R;
 }
-function mkSoldier(){
-  const s = makeSoldier();     // the red lenses glow on their own: no light per soldier, so big waves stay fast
+// a person's face and what they wear on the head
+function personHead(pal, head, m, add, B, Sp, Cy){
+  const skin = m(pal.skin ?? 0xe0b48e, .7), hc = m(pal.hatC ?? 0x222426, .6), dark = m(0x161616, .4);
+  if(pal.face === 'hood'){                                   // ninja: a hood with an eye slit and a red band
+    Sp(.125, hc, 0, .055, -.005, head, 1, 1.12, 1.05); B(.15, .035, .03, skin, 0, .075, .11, head);
+    for(const s of [-1, 1]) Sp(.016, dark, .04*s, .075, .125, head);
+    add(new THREE.TorusGeometry(.128, .016, 6, 24), m(0xc01818, .6), 0, .12, -.005, head, HALF_PI);
+    return;
+  }
+  Sp(.115, skin, 0, .05, .01, head, .95, 1.1, 1);
+  for(const s of [-1, 1]) Sp(.017, dark, .042*s, .075, .113, head);
+  B(.045, .012, .01, m(0x7a3e32, .6), 0, .005, .121, head);
+  const h = pal.hat;
+  if(h === 'helmet'){ add(new THREE.SphereGeometry(.16, 20, 12, 0, Math.PI*2, 0, Math.PI*.55), hc, 0, .1, -.005, head).scale.set(1, .95, 1.08);
+    if(pal.visor) B(.17, .05, .03, m(0x101418, .15, .6), 0, .085, .132, head); }
+  else if(h === 'cap'){ Sp(.124, hc, 0, .13, 0, head, 1, .5, 1.05); Cy(.124, .124, .05, hc, 0, .12, 0, head); B(.15, .014, .1, hc, 0, .1, .13, head); }
+  else if(h === 'beret'){ Sp(.135, hc, .02, .155, -.01, head, 1.1, .38, 1.08).rotation.z = -.25; }
+  else if(h === 'boonie'){ Cy(.115, .124, .09, hc, 0, .155, 0, head); Cy(.21, .21, .014, hc, 0, .115, 0, head); }
+  else if(h === 'space'){ const glass = new THREE.MeshStandardMaterial({color:0xcfe8ff, transparent:true, opacity:.22, roughness:.05, metalness:.1, depthWrite:false});
+    add(new THREE.SphereGeometry(.2, 20, 14), glass, 0, .06, 0, head);
+    add(new THREE.SphereGeometry(.205, 20, 10, -1.1, 2.2, .55, 1.2), m(0xd8a93a, .2, .9), 0, .06, 0, head);
+    Cy(.15, .15, .05, m(0xd5d5d0, .5), 0, -.11, 0, head); }
+}
+function mkSoldier(pal){
+  const s = makeSoldier(pal);     // the red lenses glow on their own: no light per soldier, so big waves stay fast
   return finish(s, {h:1.85, r:.33, hipY:.98, legSwing:.75, kneeBend:1.1, armSwing:.6, elBase:-.25, armOut:.1, walk:4.4, run:8.5, jump:7.2, camH:1.65, camDist:5.5, step:.45, gunPose:true});
 }
 // «Сокол»: an armoured flying suit — layered plates, a helmet with a faceplate, a chest core,
@@ -3206,9 +3393,313 @@ const CHARS = [
   {name:'Разведчик', desc:'винтовка', make:mkScout, hp:130, w:{dmg:26, rate:7, mag:24, reload:1.8, spread:.01, wallF:.15, snd:'shot', col:0x9fe3ff}}
 ,
   // opened with a secret code: flies (hold Space) and shoots energy bolts from the palms
-  {name:'Сокол', desc:'летающий экзокостюм', make:mkFalcon, hp:450, secret:true, fly:true, w:{dmg:42, rate:6, mag:60, reload:1.4, spread:.006, wallF:.3, snd:'laser', col:0x6fe8ff, splash:1.2}}
+  {name:'Сокол', desc:'летающий экзокостюм', make:mkFalcon, hp:450, secret:true, gone:true, fly:true, w:{dmg:42, rate:6, mag:60, reload:1.4, spread:.006, wallF:.3, snd:'laser', col:0x6fe8ff, splash:1.2}}
 ];
+// people skins: the soldier in other clothes; looks only, same health and rifle. Bought with megacoins
+CHARS[0].human = true; CHARS[0].skin = 'soldier'; CHARS[0].price = 0;
+for(const [skin, name, price, pal] of [
+  ['medic', 'Медик', 200, {cloth:0xe8e8e4, clothD:0xc9c9c4, vest:0xd8d8d2, olive:0xb02020, face:1, hat:'cap', hatC:0xf0f0ec, cross:1}],
+  ['police', 'Полицейский', 300, {cloth:0x1f2b4a, clothD:0x18213a, vest:0x101626, olive:0x2a3a66, face:1, hat:'cap', hatC:0x101626}],
+  ['sniper', 'Снайпер', 400, {cloth:0x4f5a34, clothD:0x3e4728, vest:0x5d6b3a, olive:0x6e6a3a, face:1, skin:0x8a7a52, hat:'boonie', hatC:0x4f5a34}],
+  ['arctic', 'Арктика', 500, {cloth:0xdfe5ea, clothD:0xc8d0d6, vest:0xb8c2ca, olive:0x9aa6ae, rubber:0x8f9aa2, boot:0x6c747a, hatC:0xeef2f4, lens:0x5ab8ff}],
+  ['fire', 'Пожарный', 600, {cloth:0x3a3226, clothD:0x2a241a, vest:0xc8a030, olive:0xe0d040, face:1, hat:'helmet', hatC:0xb8221a}],
+  ['pilot', 'Пилот', 800, {cloth:0x5a5e3a, clothD:0x484b2e, vest:0x3a3d26, olive:0x8a6a2a, face:1, hat:'helmet', hatC:0xe8e8e8, visor:1}],
+  ['ninja', 'Ниндзя', 1000, {cloth:0x17171a, clothD:0x101012, vest:0x1d1d21, olive:0x7a1414, rubber:0x0c0c0e, boot:0x0a0a0a, face:'hood', hatC:0x141416}],
+  ['commander', 'Командир', 1200, {cloth:0x2e3a2a, clothD:0x243022, vest:0x243022, olive:0xc8a040, face:1, hat:'beret', hatC:0x8a1a1a}],
+  ['cosmo', 'Космонавт', 1500, {cloth:0xeeeeea, clothD:0xd5d5d0, vest:0xcfcfca, olive:0x2a5ad8, rubber:0xbdbdb8, boot:0x9a9a96, face:1, hat:'space'}]
+]) CHARS.push({name, desc:'автомат', make:() => mkSoldier(pal), hp:CHARS[0].hp, w:CHARS[0].w, human:true, skin, price});
+const HUMANS = CHARS.map((c, i) => c.human ? i : -1).filter(i => i >= 0);
+const ECO_OWN = () => ECO.skins;   // ECO is declared just below; this is only called later
+const ownsChar = i => !!CHARS[i] && CHARS[i].human && (!CHARS[i].price || ECO_OWN().includes(CHARS[i].skin));
 const RIGS = CHARS.map(c => c.make());
+// ---------- Мегакоины (Ⓜ): the account's own money, kept on this device. Earned for every robot destroyed and every wave held.
+// Spent in the shop on skins for the player's characters (looks only), weapons (the stronger, the dearer), upgrades for every
+// weapon and colours for the shots; bought weapons can be swapped with other players by a request sent through the DM mailbox ----------
+const MCS = 'Ⓜ';
+const GUNS = [
+  {id:'osa',    name:'Пистолет «Оса»',          desc:'лёгкий и быстрый',               price:150,   w:{dmg:18,  rate:5,   mag:15,  reload:1.1, spread:.01,   wallF:.1,  snd:'shot',   col:0xffe08a}},
+  {id:'bear',   name:'Дробовик «Медведь»',      desc:'8 дробин за выстрел, вблизи',     price:400,   w:{dmg:14,  rate:1.4, mag:6,   reload:2.2, spread:.06,   wallF:.2,  snd:'cannon', col:0xffd080, pel:8}},
+  {id:'vihr',   name:'Автомат «Вихрь»',         desc:'надёжный автомат',                price:700,   w:{dmg:30,  rate:10,  mag:35,  reload:1.8, spread:.011,  wallF:.15, snd:'shot',   col:0xffe08a}},
+  {id:'igla',   name:'Снайперка «Игла»',        desc:'точный и мощный выстрел',         price:1100,  w:{dmg:150, rate:1.1, mag:6,   reload:2.4, spread:.0008, wallF:.3,  snd:'cannon', col:0xfff2c0}},
+  {id:'shkval', name:'Пулемёт «Шквал»',         desc:'огромный магазин',                price:1800,  w:{dmg:24,  rate:16,  mag:150, reload:3.6, spread:.026,  wallF:.2,  snd:'gat',    col:0xffd070}},
+  {id:'grom',   name:'Гранатомёт «Гром»',       desc:'взрыв по площади',                price:3000,  w:{dmg:200, rate:1.3, mag:6,   reload:3,   spread:.008,  wallF:.8,  snd:'rocket', col:0xff9a40, splash:4.5}},
+  {id:'avrora', name:'Плазмаган «Аврора»',      desc:'плазма с малым взрывом',          price:4500,  w:{dmg:55,  rate:7,   mag:45,  reload:1.8, spread:.006,  wallF:.35, snd:'laser',  col:0x6fe8ff, splash:1.3}},
+  {id:'molot',  name:'Рельсотрон «Молот»',      desc:'пробивает всё',                   price:7000,  w:{dmg:520, rate:.75, mag:4,   reload:3,   spread:.0008, wallF:1,   snd:'cannon', col:0x9fd8ff, splash:2.5}},
+  {id:'mega',   name:'Аннигилятор «Мега»',      desc:'самое сильное оружие',            price:15000, w:{dmg:110, rate:11,  mag:90,  reload:2,   spread:.008,  wallF:.6,  snd:'laser',  col:0xff5af0, splash:2}}
+];
+const GUN = Object.fromEntries(GUNS.map(g => [g.id, g]));
+const UPS = [{k:'dmg', name:'Урон', step:.12}, {k:'rate', name:'Скорострельность', step:.08}, {k:'mag', name:'Магазин', step:.15}, {k:'reload', name:'Перезарядка', step:-.08}];
+const UP_MAX = 5, CH_PRICE = 400;
+const PSKINS = [{id:'', name:'Обычный', price:0}];
+const PSKIN = Object.fromEntries(PSKINS.map(s => [s.id, s]));
+const WSKINS = [
+  {id:'', name:'Стандарт', price:0},
+  {id:'ice', name:'Лёд', price:120, col:0x9fe8ff},
+  {id:'toxic', name:'Токсик', price:180, col:0x7dff6a},
+  {id:'blood', name:'Кровь', price:180, col:0xff3a2a},
+  {id:'violet', name:'Аметист', price:250, col:0xc070ff},
+  {id:'white', name:'Белая вспышка', price:300, col:0xffffff},
+  {id:'gold', name:'Золото', price:400, col:0xffd23a},
+  {id:'rainbow', name:'Радуга', price:900, rainbow:true}
+];
+const WSKIN = Object.fromEntries(WSKINS.map(s => [s.id, s]));
+const ECO = (() => {
+  const s = store.get('forpost.eco'), e = s && typeof s === 'object' ? s : {}, o = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, a = x => Array.isArray(x) ? x : [];
+  return {mc:Number.isFinite(e.mc) ? e.mc : 300, kills:e.kills | 0, skins:a(e.skins), skin:typeof e.skin === 'string' ? e.skin : '', own:o(e.own), gun:typeof e.gun === 'string' ? e.gun : '',
+    waves:e.waves | 0, hats:a(e.hats), lv:o(e.lv), wsk:a(e.wsk), wsel:o(e.wsel), tin:o(e.tin), tout:o(e.tout), tdone:o(e.tdone), ver:0};
+})();
+const lvOf = key => ECO.lv[key] || {};
+const lvSum = key => UPS.reduce((n, u) => n + (lvOf(key)[u.k] | 0), 0);
+const cleanLv = lv => { const r = {}; for(const u of UPS){ const n = clamp((lv && lv[u.k]) | 0, 0, UP_MAX); if(n) r[u.k] = n; } return r; };
+const gunName = id => GUN[id] ? GUN[id].name : id && id.startsWith('ch') && CHARS[+id.slice(2)] ? CHARS[+id.slice(2)].desc + ' (' + CHARS[+id.slice(2)].name + ')' : '—';
+const fmtMc = n => Math.floor(n).toLocaleString('ru-RU') + ' ' + MCS;
+let ecoPubT = 0;
+function ecoSave(){
+  const {ver, ...keep} = ECO; store.set('forpost.eco', keep); ECO.ver++;
+  ecoUI(); clearTimeout(ecoPubT); ecoPubT = setTimeout(() => { try { siteHello(); } catch(e){} }, 2500);
+}
+function ecoUI(){
+  const t = fmtMc(ECO.mc);
+  if($('invMc')) $('invMc').textContent = Math.floor(ECO.mc).toLocaleString('ru-RU');
+  if($('shopTile')) $('shopTile').textContent = t;
+  const n = Object.keys(ECO.tin).length; if($('trBadge')) $('trBadge').textContent = n ? ' ' + n : '';
+  if($('shopTile') && n) $('shopTile').textContent = t + ' · обмен: ' + n;
+}
+function ecoEarn(n, why){
+  n = Math.max(0, Math.min(2000, Math.round(n))); if(!n) return;
+  ECO.mc += n; if(why === 'wave') ECO.waves = (ECO.waves | 0) + 1;
+  ecoSave(); if(why === 'wave') toast(`+${n} ${MCS} мегакоинов за волну`);
+}
+const killMc = T => Math.max(1, Math.round((T.reward || 6)/6));
+const waveMc = w => 50 + w*25;
+// the stats of a weapon (a bought one by its id, a character's own by «ch» + its number) with its upgrades and shot colour
+function wEff(key){
+  const ch = key.startsWith('ch') ? CHARS[+key.slice(2)] : null, b = ch ? ch.w : GUN[key] ? GUN[key].w : CHARS[0].w, lv = lvOf(key), w = {...b};
+  w.dmg = b.dmg*(1 + (lv.dmg | 0)*.12); w.rate = b.rate*(1 + (lv.rate | 0)*.08); w.mag = Math.round(b.mag*(1 + (lv.mag | 0)*.15)); w.reload = b.reload*(1 - (lv.reload | 0)*.08);
+  w.name = ch ? ch.desc : GUN[key] ? GUN[key].name : ''; w.key = key;
+  const sk = WSKIN[ECO.wsel[key] || '']; if(sk && sk.id){ w.sk = sk.id; if(sk.col !== undefined) w.col = sk.col; if(sk.rainbow) w.rainbow = true; }
+  return w;
+}
+const weaponKey = () => ECO.gun && ECO.own[ECO.gun] ? ECO.gun : 'ch' + cur;
+let WCACHE = null, WCKEY = '';
+function ecoWeapon(){ const k = weaponKey() + '|' + ECO.ver; if(k !== WCKEY){ WCKEY = k; WCACHE = wEff(weaponKey()); } return WCACHE; }
+const dpsOf = w => w.dmg*w.rate*(w.pel || 1)*(1 + (w.splash ? w.splash*.25 : 0));
+const DPS_MAX = Math.max(...GUNS.map(g => dpsOf(g.w)), ...CHARS.map(c => dpsOf(c.w)));
+// a skin: the character's own materials (copied once, so other robots of that kind keep theirs) pulled towards the skin's colour
+const _skc = new THREE.Color();
+function skinRig(R, id){
+  if(!R || !R.root) return;
+  if(!R.skm){
+    R.skm = []; const keep = new Set(R.glow || []), seen = new Map();
+    for(const v of Object.values(R)){ if(v && v.isMaterial) keep.add(v); else if(Array.isArray(v)) for(const x of v) if(x && x.isMaterial) keep.add(x); }
+    R.root.traverse(o => {
+      if(!o.isMesh || !o.material || Array.isArray(o.material) || o.name === 'hat' || o.material === HAT_MAT || keep.has(o.material) || !o.material.isMeshStandardMaterial) return;
+      if((o.material.emissiveIntensity || 0) > .4 && o.material.emissive && o.material.emissive.getHex()) return;   // lights and glowing parts stay as they are
+      let c = seen.get(o.material);
+      if(!c){ c = o.material.clone(); c.userData = {...c.userData, c0:c.color.clone(), m0:c.metalness, r0:c.roughness, e0:c.emissive.clone(), ei0:c.emissiveIntensity}; seen.set(o.material, c); R.skm.push(c); }
+      o.material = c;
+    });
+  }
+  const s = PSKIN[id] || PSKIN[''];
+  for(const m of R.skm){ const u = m.userData;
+    m.color.copy(u.c0); if(s.c !== undefined) m.color.lerp(_skc.setHex(s.c), s.mix);
+    m.metalness = s.metal !== undefined ? s.metal : u.m0; m.roughness = s.rough !== undefined ? s.rough : u.r0;
+    if(s.em !== undefined){ m.emissive.setHex(s.em); m.emissiveIntensity = s.ei; } else { m.emissive.copy(u.e0); m.emissiveIntensity = u.ei0; } }
+  R.skin = id;
+}
+// what other players see on the account card (published with the name in the list of everyone)
+function ecoProfile(){
+  return {mc:Math.floor(ECO.mc), k:ECO.waves | 0, sk:CHARS[cur] && CHARS[cur].human ? CHARS[cur].skin : 'soldier', w:ECO.gun && ECO.own[ECO.gun] ? ECO.gun : '', g:Object.keys(ECO.own).filter(id => GUN[id]).map(id => [id, lvSum(id), ECO.wsel[id] || ''])};
+}
+function weaponReset(){ WCKEY = ''; if(typeof P !== 'undefined'){ P.ammo = curW().mag; P.reload = 0; } }
+function gunAdd(id, lv){
+  if(!GUN[id]) return; const old = lvOf(id), nw = cleanLv(lv), r = {};
+  for(const u of UPS){ const n = Math.max(old[u.k] | 0, nw[u.k] | 0); if(n) r[u.k] = n; }
+  ECO.own[id] = 1; ECO.lv[id] = r;
+}
+function gunRemove(id){ delete ECO.own[id]; delete ECO.lv[id]; delete ECO.wsel[id]; if(ECO.gun === id){ ECO.gun = ''; weaponReset(); } }
+const lockedGuns = () => new Set(Object.values(ECO.tout).map(o => o.give));
+function buy(price, what){
+  if(ECO.mc < price){ toast(`Не хватает мегакоинов: нужно ${fmtMc(price)}, есть ${fmtMc(ECO.mc)}`, true); sfx('err'); return false; }
+  ECO.mc -= price; sfx('ui'); toast(`Куплено: ${what}`); return true;
+}
+const upCost = (key, k) => { const base = GUN[key] ? GUN[key].price : CH_PRICE; return Math.max(50, Math.round(base*.2*((lvOf(key)[k] | 0) + 1))); };
+
+// ---- a portrait of each people skin for the shop, drawn once (front, a little from the side)
+const SKINPIC = new Map();
+function skinPic(ci, cv, hat){
+  const pk = ci + '|' + (hat || ''); let img = SKINPIC.get(pk);
+  if(!img){
+    try {
+      const R = RIGS[ci], sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, .8, .1, 20), was = R.root.parent, keepPos = R.root.position.clone(), keepRot = R.root.rotation.clone();
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x445040, 1.1)); const l = new THREE.DirectionalLight(0xffffff, 1.2); l.position.set(2, 3, 4); sc.add(l);
+      const hv = R.hat ? R.hat.visible : false, hg = R.hat ? R.hat.geometry : null;
+      if(R.hat){ R.hat.visible = !!hat; if(hat) R.hat.geometry = hatGeo(hat); }
+      sc.add(R.root); R.root.position.set(0, 0, 0); R.root.rotation.set(0, .45, 0); R.root.traverse(o => o.layers.set(0)); animateRig(R, 0, 0, 0, 0, false, 0);
+      cam.position.set(0, 1.05, 5.2); cam.lookAt(0, .95, 0);
+      const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+      renderer.setPixelRatio(1); renderer.setSize(160, 200, false); renderer.setClearColor(0x2a2f26, 1); renderer.render(sc, cam);
+      img = document.createElement('canvas'); img.width = 160; img.height = 200; img.getContext('2d').drawImage(renderer.domElement, 0, 0, 160, 200, 0, 0, 160, 200);
+      if(R.hat){ R.hat.visible = hv; R.hat.geometry = hg; }
+      sc.remove(R.root); R.root.position.copy(keepPos); R.root.rotation.copy(keepRot); if(was) was.add(R.root);
+      renderer.setClearColor(cc, ca); renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); resize();
+      SKINPIC.set(pk, img);
+    } catch(e){ return; }
+  }
+  cv.getContext('2d').drawImage(img, 0, 0);
+}
+// ---- the shop panel
+let SHOP_TAB = 'guns';
+const mk = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; };
+function shopBtn(text, fn, cls = '', off = false){ const b = mk('button', 'btn ' + cls, text); b.disabled = off; b.onclick = () => { fn(); }; return b; }
+function statLine(w){ return `урон ${Math.round(w.dmg)}${w.pel ? '×' + w.pel : ''} · ${+w.rate.toFixed(1)}/с · магазин ${w.mag} · перезарядка ${w.reload.toFixed(1)} с${w.splash ? ' · взрыв ' + w.splash + ' м' : ''}`; }
+function powerBar(w){ const b = mk('i', 'pbar'), f = mk('em'); f.style.width = Math.max(4, Math.round(Math.min(1, dpsOf(w)/DPS_MAX)*100)) + '%'; b.appendChild(f); return b; }
+function openShop(tab){ if(tab) SHOP_TAB = tab; if(state === 'play') openMenu(); renderShop(); showPanel('pShop'); }
+function renderShop(){
+  if(!$('pShop')) return;
+  $('shopMc').textContent = Math.floor(ECO.mc).toLocaleString('ru-RU');
+  for(const b of $('shopTabs').querySelectorAll('button')) b.classList.toggle('on', b.dataset.t === SHOP_TAB);
+  const box = $('shopBody'); box.textContent = ''; const lock = lockedGuns(), key = weaponKey();
+  const card = (title, sub, on) => { const c = mk('div', 'sitem' + (on ? ' on' : '')); c.append(mk('b', '', title)); if(sub) c.append(mk('small', '', sub)); box.appendChild(c); return c; };
+  if(SHOP_TAB === 'guns'){
+    const own = card('Своё оружие персонажа', `${CHARS[cur].name}: ${CHARS[cur].desc}. ${statLine(wEff('ch' + cur))}`, !ECO.gun);
+    own.append(powerBar(wEff('ch' + cur)), shopBtn(!ECO.gun ? 'В руках ✓' : 'Взять своё', () => { ECO.gun = ''; ecoSave(); weaponReset(); renderShop(); }, !ECO.gun ? '' : 'primary', !ECO.gun));
+    for(const g of GUNS){
+      const has = !!ECO.own[g.id], w = wEff(g.id), on = ECO.gun === g.id && has;
+      const c = card(g.name, `${g.desc}. ${statLine(w)}`, on); c.append(powerBar(w));
+      if(!has) c.append(shopBtn(`Купить за ${fmtMc(g.price)}`, () => { if(buy(g.price, g.name)){ gunAdd(g.id, {}); ECO.gun = g.id; ecoSave(); weaponReset(); renderShop(); } }, 'primary', ECO.mc < g.price));
+      else if(lock.has(g.id)) c.append(mk('small', 'note', 'Предложено в обмене — ждём ответа'));
+      else c.append(shopBtn(on ? 'В руках ✓' : 'Взять в руки', () => { ECO.gun = g.id; ecoSave(); weaponReset(); renderShop(); }, on ? '' : 'primary', on));
+    }
+  } else if(SHOP_TAB === 'ups'){
+    const keys = ['ch' + cur, ...GUNS.filter(g => ECO.own[g.id]).map(g => g.id)];
+    for(const k of keys){
+      const c = card(gunName(k) + (k === key ? ' · в руках' : ''), statLine(wEff(k)), k === key);
+      for(const u of UPS){
+        const n = lvOf(k)[u.k] | 0, row = mk('div', 'uprow'), cost = upCost(k, u.k);
+        row.append(mk('span', '', u.name), mk('span', 'dots', '●'.repeat(n) + '○'.repeat(UP_MAX - n)));
+        if(n >= UP_MAX) row.append(mk('span', 'when', 'макс.'));
+        else { const b = mk('button', 'mini', `+ ${fmtMc(cost)}`); b.disabled = ECO.mc < cost || lock.has(k);
+          b.onclick = () => { if(buy(cost, `${u.name} ${n + 1} ур. — ${gunName(k)}`)){ ECO.lv[k] = {...lvOf(k), [u.k]:n + 1}; ecoSave(); weaponReset(); renderShop(); } }; row.append(b); }
+        c.append(row);
+      }
+    }
+    box.append(mk('p', 'note', 'Каждое улучшение: урон +12%, скорострельность +8%, магазин +15%, перезарядка −8%. До 5 уровней каждого. Купленное оружие можно прокачать, когда оно у вас есть.'));
+  } else if(SHOP_TAB === 'skins'){
+    for(const ci of HUMANS){
+      const c = CHARS[ci], has = ownsChar(ci), on = cur === ci, it = card(c.name, has ? (on ? 'надет' : 'куплен') : 'человек в своей форме', on);
+      const view = mk('canvas', 'skinpic'); view.width = 160; view.height = 200; it.insertBefore(view, it.firstChild); skinPic(ci, view);
+      if(!has) it.append(shopBtn(`Купить за ${fmtMc(c.price)}`, () => { if(buy(c.price, 'скин «' + c.name + '»')){ ECO.skins.push(c.skin); ecoSave(); pilotOut(false); setCharacter(ci); renderShop(); } }, 'primary', ECO.mc < c.price));
+      else it.append(shopBtn(on ? 'Надет ✓' : 'Надеть', () => { pilotOut(false); setCharacter(ci); renderShop(); }, on ? '' : 'primary', on));
+    }
+    box.append(mk('p', 'note', 'Скины только украшают: здоровье и оружие у всех одинаковые. Другие игроки видят ваш скин.'));
+  } else if(SHOP_TAB === 'hats'){
+    const none = card('Без шапки', '', S.hat === 'none' || !hatOwned(S.hat));
+    none.append(shopBtn(S.hat === 'none' ? 'Сейчас ✓' : 'Снять шапку', () => { S.hat = 'none'; applySettings(); applyHats(); renderShop(); }, '', S.hat === 'none'));
+    for(const h of HAT_SHOP){
+      const has = hatOwned(h.id), on = S.hat === h.id && has, it = card(h.name, has ? (on ? 'надета' : 'куплена') : 'украшение', on);
+      const view = mk('canvas', 'skinpic'); view.width = 160; view.height = 200; it.insertBefore(view, it.firstChild); skinPic(cur, view, h.id);
+      if(!has) it.append(shopBtn(`Купить за ${fmtMc(h.price)}`, () => { if(buy(h.price, h.name)){ ECO.hats.push(h.id); ecoSave(); S.hat = h.id; applySettings(); applyHats(); renderShop(); } }, 'primary', ECO.mc < h.price));
+      else it.append(shopBtn(on ? 'Надета ✓' : 'Надеть', () => { S.hat = h.id; applySettings(); applyHats(); renderShop(); }, on ? '' : 'primary', on));
+    }
+    box.append(mk('p', 'note', 'Шапки только украшают. Их видят другие игроки на сервере.'));
+  } else if(SHOP_TAB === 'wsk'){
+    box.append(mk('p', 'note', `Цвет выстрелов для оружия в руках: ${gunName(key)}. Купленный цвет можно поставить на любое ваше оружие.`));
+    for(const s of WSKINS){
+      const has = !s.id || ECO.wsk.includes(s.id), on = (ECO.wsel[key] || '') === s.id;
+      const c = card('', s.id ? 'трассеры и вспышки' : 'родной цвет оружия', on), sw = mk('i', 'sw');
+      sw.style.background = s.rainbow ? 'linear-gradient(90deg,#f33,#fd3,#3f6,#3cf,#c4f)' : s.col !== undefined ? '#' + s.col.toString(16).padStart(6, '0') : '#ffe08a';
+      c.firstChild.append(sw, document.createTextNode(s.name));
+      if(!has) c.append(shopBtn(`Купить за ${fmtMc(s.price)}`, () => { if(buy(s.price, 'скин оружия «' + s.name + '»')){ ECO.wsk.push(s.id); ECO.wsel[key] = s.id; ecoSave(); weaponReset(); renderShop(); } }, 'primary', ECO.mc < s.price));
+      else c.append(shopBtn(on ? 'Стоит ✓' : 'Поставить на ' + (GUN[key] ? GUN[key].name : 'своё оружие'), () => { if(s.id) ECO.wsel[key] = s.id; else delete ECO.wsel[key]; ecoSave(); weaponReset(); renderShop(); }, on ? '' : 'primary', on));
+    }
+  } else if(SHOP_TAB === 'trade'){
+    const tin = Object.entries(ECO.tin), tout = Object.entries(ECO.tout);
+    box.append(mk('p', 'note', 'Чтобы предложить обмен, откройте профиль игрока: наведитесь на него и нажмите Y (или «Все игроки» → 👤) → «Предложить обмен». Меняться можно купленным оружием, вместе с его прокачкой.'));
+    if(!tin.length && !tout.length) box.append(mk('p', 'note', 'Пока нет обменов.'));
+    for(const [tid, r] of tin){
+      const c = card(`🔁 ${r.n} предлагает`, `Отдаёт: ${gunName(r.give)} (★${Object.values(cleanLv(r.glv)).reduce((a, b) => a + b, 0)}) · Просит: ${r.want ? gunName(r.want) : 'ничего — это подарок'}`);
+      const row = mk('div', 'uprow'); row.append(shopBtn('Принять', () => tradeAccept(tid), 'primary'), shopBtn('Отклонить', () => tradeDecline(tid))); c.append(row);
+    }
+    for(const [tid, o] of tout){
+      const c = card(`⏳ Ваше предложение: ${o.n}`, `Вы отдаёте: ${gunName(o.give)} · Просите: ${o.want ? gunName(o.want) : 'ничего (подарок)'}`);
+      c.append(shopBtn('Отменить', () => tradeCancel(tid)));
+    }
+  }
+}
+
+// ---- trades: A offers one of their bought weapons (with its upgrades) for one of B's, or as a gift. A's weapon is held back
+// until B answers; B accepting swaps on B's side at once and tells A, who swaps on theirs. If A had cancelled meanwhile, A asks B to undo
+async function tradeAsk(d, give, want){
+  if(!ECO.own[give] || !GUN[give]){ toast('Выберите своё купленное оружие', true); return; }
+  if(lockedGuns().has(give)){ toast('Это оружие уже предложено в другом обмене', true); sfx('err'); return; }
+  if(want && ECO.own[want]){ toast('Такое оружие у вас уже есть', true); sfx('err'); return; }
+  const tid = rid(10);
+  if(await dmSend(d, {t:'trq', tid, n:myName(), give, glv:lvOf(give), want:want || ''})){
+    ECO.tout[tid] = {d, n:frName(d), give, want:want || '', ts:Date.now()}; ecoSave(); sfx('ui');
+    toast(`Предложение обмена отправлено: ${frName(d)}`); renderCard();
+  }
+}
+function tradeAccept(tid){
+  const r = ECO.tin[tid]; if(!r) return;
+  if(ECO.own[r.give]){ toast(`У вас уже есть ${gunName(r.give)} — обмен невозможен`, true); sfx('err'); return; }
+  if(r.want && !ECO.own[r.want]){ toast(`У вас больше нет ${gunName(r.want)}`, true); sfx('err'); return; }
+  if(r.want && lockedGuns().has(r.want)){ toast('Это оружие сейчас в другом вашем предложении — сначала отмените его', true); sfx('err'); return; }
+  let wlv = {};
+  if(r.want){ wlv = lvOf(r.want); gunRemove(r.want); }
+  gunAdd(r.give, r.glv);
+  ECO.tdone[tid] = {give:r.give, want:r.want, wlv, ts:Date.now()}; delete ECO.tin[tid];
+  for(const [k, t] of Object.entries(ECO.tdone)) if(Date.now() - t.ts > 30*864e5) delete ECO.tdone[k];
+  ecoSave(); dmSend(r.d, {t:'tracc', tid, n:myName(), got:r.want, glv:wlv});
+  toast(`Обмен состоялся: у вас ${gunName(r.give)}`); sfx('ui'); renderShop();
+}
+function tradeDecline(tid){ const r = ECO.tin[tid]; if(!r) return; delete ECO.tin[tid]; ecoSave(); dmSend(r.d, {t:'trno', tid}); sfx('ui'); renderShop(); }
+function tradeCancel(tid){ const o = ECO.tout[tid]; if(!o) return; delete ECO.tout[tid]; ecoSave(); dmSend(o.d, {t:'trcan', tid}); sfx('ui'); renderShop(); }
+function tradeDm(d, name, m){
+  const tid = typeof m.tid === 'string' ? m.tid.slice(0, 20) : ''; if(!tid) return;
+  switch(m.t){
+    case 'trq':
+      if(!GUN[m.give] || (m.want && !GUN[m.want])) return;
+      ECO.tin[tid] = {d, n:name, give:m.give, glv:cleanLv(m.glv), want:m.want || '', ts:m.ts || Date.now()}; ecoSave(); sfx('ui');
+      toast(`🔁 ${name} предлагает обмен: ${gunName(m.give)} за ${m.want ? gunName(m.want) : 'ничего (подарок)'}. Меню → Магазин → Обмены`);
+      try { localNotify('🔁 ' + name, 'Предложение обмена оружием'); } catch(e){}
+      break;
+    case 'tracc': {
+      const o = ECO.tout[tid];
+      if(!o || o.d !== d || !ECO.own[o.give]){ if(o){ delete ECO.tout[tid]; ecoSave(); } dmSend(d, {t:'trundo', tid}); return; }
+      gunRemove(o.give); if(o.want && GUN[o.want]) gunAdd(o.want, m.glv);
+      delete ECO.tout[tid]; ecoSave(); sfx('ui');
+      toast(o.want ? `Обмен состоялся: ${name} отдал вам ${gunName(o.want)}` : `${name} принял ваш подарок: ${gunName(o.give)}`);
+      break; }
+    case 'trno': if(ECO.tout[tid] && ECO.tout[tid].d === d){ delete ECO.tout[tid]; ecoSave(); toast(`${name} отклонил обмен`, true); } break;
+    case 'trcan': if(ECO.tin[tid] && ECO.tin[tid].d === d){ delete ECO.tin[tid]; ecoSave(); } break;
+    case 'trundo': { const t = ECO.tdone[tid]; if(!t) return; gunRemove(t.give); if(t.want) gunAdd(t.want, t.wlv); delete ECO.tdone[tid]; ecoSave(); toast('Обмен отменён другим игроком: ваше оружие вернулось', true); break; }
+  }
+  if(!$('pShop').hidden) renderShop(); if(!$('pCard').hidden) renderCard();
+}
+// ---- the account part of a player's card: money, kills, skin, weapons; and the trade form
+function renderProfile(d){
+  const box = $('cardProf'); if(!box) return; box.textContent = '';
+  const p = d === DEV ? ecoProfile() : userOf(d).p;
+  if(!p || typeof p !== 'object'){ box.append(mk('p', 'note', 'Аккаунт этого игрока появится, когда он обновит игру.')); return; }
+  const row = (a, b) => { const r = mk('div', 'prow'); r.append(mk('span', '', a), b instanceof Node ? b : mk('b', '', b)); box.append(r); };
+  row('Мегакоины', fmtMc(+p.mc || 0)); row('Отбито волн', String(p.k | 0));
+  const hs = CHARS.find(c => c.human && c.skin === p.sk); row('Скин', hs ? hs.name : 'Солдат');
+  row('В руках', p.w && GUN[p.w] ? GUN[p.w].name : 'своё оружие персонажа');
+  const g = Array.isArray(p.g) ? p.g.filter(x => Array.isArray(x) && GUN[x[0]]) : [];
+  row('Оружие', g.length ? g.map(x => GUN[x[0]].name + (x[1] ? ' ★' + x[1] : '') + (WSKIN[x[2]] && x[2] ? ' · ' + WSKIN[x[2]].name : '')).join(', ') : 'только своё');
+  if(d === DEV || !d) return;
+  const mine = Object.keys(ECO.own).filter(id => GUN[id] && !lockedGuns().has(id) && !g.some(x => x[0] === id)), theirs = g.filter(x => !ECO.own[x[0]]);
+  const f = mk('div', 'trform'); f.append(mk('b', '', '🔁 Обмен оружием'));
+  if(!mine.length){ f.append(mk('small', 'note', Object.keys(ECO.own).length ? 'Всё ваше купленное оружие уже есть у этого игрока или стоит в другом обмене.' : 'Чтобы меняться, купите оружие в магазине.')); box.append(f); return; }
+  const s1 = mk('select', 'txt'), s2 = mk('select', 'txt');
+  for(const id of mine) s1.append(Object.assign(mk('option', '', 'Отдать: ' + GUN[id].name + (lvSum(id) ? ' ★' + lvSum(id) : '')), {value:id}));
+  for(const x of theirs) s2.append(Object.assign(mk('option', '', 'Взамен: ' + GUN[x[0]].name + (x[1] ? ' ★' + x[1] : '')), {value:x[0]}));
+  s2.append(Object.assign(mk('option', '', 'Взамен ничего — подарить'), {value:''}));
+  f.append(s1, s2, shopBtn('Предложить обмен', () => tradeAsk(d, s1.value, s2.value), 'primary'));
+  box.append(f);
+}
+ECO.skin = '';
 const heroGroup = new THREE.Group(); scene.add(heroGroup);
 
 // vehicle bay near the gate: every character you are not playing stands on its own pad
@@ -3218,7 +3709,7 @@ const padTex = canvasTex(128, 128, (g, w, h) => { g.strokeStyle = '#d9b93e'; g.l
 const padMat = new THREE.MeshStandardMaterial({map:padTex, transparent:true, depthWrite:false, roughness:.9});
 // no robots standing on pads by the spawn any more: a robot is chosen in the menu («Персонаж»)
 const NO_PADS = true;
-const slots = RIGS.map((R, i) => { if(CHARS[i].secret || NO_PADS) return null;
+const slots = RIGS.map((R, i) => { if(true) return null;   // players are people now: no robots to take over on a pad
   const row = i < 5 ? 0 : 1, base = true;
   const x = base ? (row ? 17.5 + (i - 5)*7 : 14 + i*7) : (row ? -15 - (i - 5)*7 : 15 + i*7), z = base ? (row ? 58 : 41) : -24, ry = base && row ? Math.PI : 0;
   slab(6, 6, x, z, padMat, 0.035);
@@ -3267,7 +3758,7 @@ function setCharacter(i, board){
   heroGroup.add(rig.root); rig.root.position.set(0, 0, 0); rig.root.rotation.set(0, 0, 0);
   P.r = rig.r; P.h = rig.h; P.step = rig.step; dist = distWant = rig.camDist;
   const frac = P.maxHp ? P.hp/P.maxHp : 1; P.maxHp = CHARS[i].hp; P.hp = Math.max(1, Math.round(P.maxHp*frac));
-  P.ammo = CHARS[i].w.mag; P.reload = 0; P.fireCD = 0;
+  P.ammo = curW().mag; P.reload = 0; P.fireCD = 0;
   if(board && slots[i]){ const s = slots[i]; P.pos.set(s.x, s.y || 0, s.z); P.vel.set(0, 0, 0); P.face = s.ry; yaw = s.ry + Math.PI; heroGroup.position.copy(P.pos); heroGroup.rotation.y = P.face; }
   if(slots[i] && slots[i].dyn) dropSuitSlot(i);
   collideXZ(P.pos);
@@ -3291,8 +3782,8 @@ function suitToggle(){
     return;
   }
   if(HOLD){ toast('Сначала положите предмет', true); return; }
-  if(!P.onGround){ toast('Сначала приземлитесь', true); sfx('err'); return; }
-  const x = P.pos.x, z = P.pos.z, y = P.pos.y, ry = P.face;
+  // in the air the empty suit drops straight down and stands where it lands; the pilot falls out of it
+  const air = !P.onGround, x = P.pos.x, z = P.pos.z, y = air ? groundAt(P.pos) : P.pos.y, ry = P.face;
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
   const draw = (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = 'rgba(16,19,13,.78)'; c.fillRect(0, 0, w, h); c.strokeStyle = '#6fe8ff'; c.lineWidth = 3; c.strokeRect(1.5, 1.5, w - 3, h - 3);
     c.fillStyle = '#ece6d2'; c.font = '400 30px "Russo One", Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tr('E — надеть'), w/2, h/2 + 2); };
@@ -3302,7 +3793,8 @@ function suitToggle(){
   setCharacter(0);
   // step out of the suit backwards
   P.pos.x = x - Math.sin(ry)*1.5; P.pos.z = z - Math.cos(ry)*1.5; P.vel.set(0, 0, 0); collideXZ(P.pos); heroGroup.position.copy(P.pos);
-  syncStatues(); sfx('stomp'); toast('Костюм снят. Чтобы надеть — подойдите к нему и нажмите E');
+  if(air){ P.vel.set(0, -2, 0); P.onGround = false; heroGroup.position.copy(P.pos); shakeAt(_c.set(x, y, z), .3); emit(PUFF, x, y + .2, z, 10, 0xe8eef2, 3, 1, -0.3, .6); }
+  syncStatues(); sfx('stomp'); toast('Костюм снят. Чтобы надеть — подойдите к нему и нажмите E (или K)');
 }
 function nearSlot(){
   let best = null, bd = 2.5;
@@ -3442,12 +3934,11 @@ function keyAction(code){
     else if(DRIVE) vehExit(false);
     else if(PILOT) pilotOut(false);
     else if(HOLD) dropItem(false);
-    else { const a = nearAlly(), w = a ? null : nearWreck(), h = w || a ? null : nearHatch(); if(a) pilotIn(a); else if(w){ toast(`Сначала почините робота: F (⚙ ${repairCost(w)}). Залезть можно только в починенного`, true); sfx('err'); } else if(h) toggleHatch(h);
+    else { const a = null, w = nearWreck(), h = w ? null : nearHatch(); if(w){ toast(`Починить робота: F (⚙ ${repairCost(w)})`); } else if(h) toggleHatch(h);
       else { const n = nearSlot(); if(n){ setCharacter(n.i, true); sfx('stomp'); toast(`Вы управляете: ${CHARS[n.i].name}`); } else { const vh = nearVeh(); if(vh) vehEnter(vh); else pickItem(nearItem()); } } }
   }
   else if(e.code === 'KeyG') toggleAllyMode();
   else if((e.code === 'KeyP' || e.code === 'KeyN') && !e.repeat) buddyToggle();
-  else if(e.code === 'KeyK' && !e.repeat) suitToggle();
   else if(e.code === 'KeyQ') toggleDrone();
   else if(e.code === 'KeyI'){ $('inv').classList.toggle('min'); sfx('tick'); }
   else if(e.code === 'KeyV') setView(!S.fp);
@@ -3618,7 +4109,7 @@ if(TOUCH){
       else if(DRIVE) use = 'Выйти';
       else if(PILOT) use = 'Вылезти';
       else if(HOLD) use = 'Положить';
-      else { const a = nearAlly(), w = a ? null : nearWreck(), h = w || a ? null : nearHatch(), n = w || a || h ? null : nearSlot(), vh = w || a || h || n ? null : nearVeh(), it = w || a || h || n || vh ? null : nearItem();
+      else { const a = null, w = nearWreck(), h = w ? null : nearHatch(), n = w || h ? null : nearSlot(), vh = w || a || h || n ? null : nearVeh(), it = w || a || h || n || vh ? null : nearItem();
         use = a ? 'Залезть' : h ? (h.open ? 'Закрыть люк' : 'Открыть люк') : n ? (n.dyn ? 'Надеть' : 'Пересесть') : vh ? 'Сесть' : it ? 'Взять' : ''; fix = w ? (allies.length >= ALLY_MAX ? 'предел' : '⚙ ' + repairCost(w)) : ''; }
     }
     const down = !!(DRIVE && DRIVE.D.heli && state === 'play');
@@ -3649,7 +4140,7 @@ function autoQuality(dt){
   if(state !== 'play' || document.hidden) return;
   AQ.t += dt; AQ.n++; if(AQ.t < 2) return;
   const ms = AQ.t/AQ.n*1000; AQ.t = 0; AQ.n = 0;
-  const pr = renderer.getPixelRatio(), top = S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, 2) : 1;
+  const pr = renderer.getPixelRatio(), top = Math.min(prFor(), 2);
   if(top !== AQ.top){ AQ.top = top; AQ.cap = 9; }                 // the settings changed: start over
   if(time > AQ.capT) AQ.cap = 9;                                   // try higher again after a long while
   AQ.slow = ms > 20 ? AQ.slow + 1 : 0; AQ.fast = ms < 17.5 ? AQ.fast + 1 : 0;
@@ -3657,7 +4148,7 @@ function autoQuality(dt){
   if(AQ.slow >= 1 && pr <= 0.61){ if(SHADOW_N < 4) SHADOW_N++; AQ.slow = 0; }   // already as low as it goes: draw the shadows less often
   else if(AQ.fast >= 4 && SHADOW_N > 2){ SHADOW_N--; AQ.fast = 0; }             // room again: shadows first, then sharpness
   else if(AQ.slow >= 1){
-    next = Math.max(0.6, pr - (ms > 40 ? 0.3 : 0.15));
+    next = Math.max(Math.min(0.6, top), pr - (ms > 40 ? 0.3 : 0.15));
     if(time - AQ.raisedT < 12){ AQ.cap = next; AQ.capT = time + 180; }   // we just raised it and it got slow: stay below that
     AQ.slow = 0;
   } else if(AQ.fast >= 4 && time - AQ.lastT > 10 && pr < Math.min(top, AQ.cap) - 0.01){
@@ -3861,7 +4352,7 @@ function updateGhost(){
     if(state === 'play'){
       if(P.repair) t = `Ремонт: ${tname(P.repair.w.T)} ${Math.floor(P.repair.t/P.repair.total*100)}% · E — отменить`;
       else if(PILOT) t = '';
-      else { const a = nearAlly(), w = a ? null : nearWreck(), h = w || a ? null : nearHatch(), n = w || a || h ? null : nearSlot();
+      else { const a = null, w = nearWreck(), h = w ? null : nearHatch(), n = w || h ? null : nearSlot();
         t = h ? (h.open ? 'E — закрыть люк' + (onLadder(P.pos) ? ' · вперёд или пробел — лезть' : '') : 'E — открыть люк') : a ? `E — залезть в робота: ${tname(a.T)}` : w ? (allies.length >= ALLY_MAX ? `${tname(w.T)}: починить нельзя — союзников уже ${allies.length}, это предел` : `F — починить: ${tname(w.T)} (⚙ ${repairCost(w)}) — потом в него можно залезть`) : n ? (n.dyn ? `E — надеть костюм: ${CHARS[n.i].name}` : `E — пересесть: ${CHARS[n.i].name}`) : ''; }
     }
     if(TOUCH && !P.repair) t = '';     // on a phone the yellow buttons say it
@@ -3960,7 +4451,7 @@ function makeParticles(n, size, glow){
 }
 const SPARK = makeParticles(600, 0.16, true), PUFF = makeParticles(300, 0.75), SNOWP = makeParticles(400, 0.24), tc = new THREE.Color();
 // marks in the snow: footprints, tyre tracks, the rings a low helicopter's rotor blows. Each kind is one instanced mesh holding its
-// newest N marks; the shape is drawn in the shader and every mark fades by itself (only a clock uniform changes per frame; a mark's
+// newest N marks (life 0: a mark never fades, only the oldest is reused once N are down); the shape is drawn in the shader (only a clock uniform changes per frame; a mark's
 // matrix and birth time are written once, when it is made). aK is how strong the mark is.
 function makeMarks(N, w, l, life, shape){
   const geo = new THREE.PlaneGeometry(w, l); geo.rotateX(-HALF_PI);
@@ -3969,7 +4460,7 @@ function makeMarks(N, w, l, life, shape){
   const mat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2,
     uniforms:{uT:{value:0}},
     vertexShader:`attribute float aBirth; attribute float aK; uniform float uT; varying vec2 vUv; varying float vA;
-      void main(){ vUv = uv; float age = uT - aBirth; vA = aK*clamp(age*6.0, 0.0, 1.0)*(1.0 - smoothstep(${(life*.7).toFixed(1)}, ${life.toFixed(1)}, age));
+      void main(){ vUv = uv; float age = uT - aBirth; vA = aK*clamp(age*6.0, 0.0, 1.0)${life > 0 ? `*(1.0 - smoothstep(${(life*.7).toFixed(1)}, ${life.toFixed(1)}, age))` : ''};
         gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.0); }`,
     fragmentShader:`varying vec2 vUv; varying float vA;
       void main(){ float k; ${shape} if(k*vA < .01) discard; gl_FragColor = vec4(.26, .31, .4, k*vA); }`});
@@ -3984,19 +4475,29 @@ function makeMarks(N, w, l, life, shape){
     }};
 }
 // a boot: the sole and the heel
-const FOOT = makeMarks(160, .3, .5, 26, `vec2 a = (vUv - vec2(.5, .66))/vec2(.46, .32), b = (vUv - vec2(.5, .2))/vec2(.38, .19);
+const FOOT = makeMarks(1500, .3, .5, 0, `vec2 a = (vUv - vec2(.5, .66))/vec2(.46, .32), b = (vUv - vec2(.5, .2))/vec2(.38, .19);
   k = .62*max(1.0 - smoothstep(.75, 1.0, dot(a, a)), 1.0 - smoothstep(.75, 1.0, dot(b, b)));`);
 const PRINTS = {update: FOOT.update, add(x, y, z, face, side, size){
   const fx = Math.sin(face), fz = Math.cos(face), o = .13*size*side;
   FOOT.put(x + fz*o, y, z - fx*o, face + Math.PI + side*.08, size, size);
 }};
 // a tyre: a soft-edged strip with a tread pattern across it
-const TYRE = makeMarks(420, 1, 1, 32, `float e = 1.0 - smoothstep(.3, .5, abs(vUv.x - .5));
+const TYRE = makeMarks(6000, 1, 1, 0, `float e = 1.0 - smoothstep(.3, .5, abs(vUv.x - .5));
   k = e*(.38 + .14*step(.5, fract(vUv.y*3.0 + (vUv.x > .5 ? .25 : 0.0))));`);
 // the rotor's ring: snow blown out of a circle, piled at its rim, with swirls
-const RING = makeMarks(48, 2, 2, 28, `vec2 q = vUv*2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
-  float rim = smoothstep(.66, .84, r)*(1.0 - smoothstep(.9, 1.0, r)), sw = smoothstep(.25, .8, r)*(1.0 - smoothstep(.8, .95, r))*(.5 + .5*sin(a*12.0 + r*14.0));
-  k = .55*rim + .2*sw + .08*(1.0 - smoothstep(.6, .8, r));`);
+// the rotor's wash: snow scoured out of a ragged circle in streaks running out from the middle (curved a little by the
+// spinning blades), a ridge of piled snow at the uneven edge, and a spray of flung clumps beyond it. Each mark is turned at random
+const RING = makeMarks(400, 2, 2, 0, `vec2 q = vUv*2.0 - 1.0; float r = length(q), a = atan(q.y, q.x);
+  float n = .5 + .22*sin(a*5.0 + 1.3) + .16*sin(a*11.0 + 2.1) + .12*sin(a*23.0 + .7), edge = .7 + .12*n;
+  float st = pow(abs(sin(a*26.0 + r*5.0 + sin(a*3.0)*2.0)), 5.0), st2 = pow(abs(sin(a*61.0 - r*9.0)), 9.0);
+  float inside = 1.0 - smoothstep(edge - .04, edge, r);
+  float scour = inside*(.07 + smoothstep(.12, .6, r)*(.22*st + .14*st2));
+  float ridge = smoothstep(edge - .05, edge, r)*(1.0 - smoothstep(edge, edge + .1, r))*(.35 + .25*n);
+  float spray = smoothstep(edge, edge + .05, r)*(1.0 - smoothstep(edge + .05, 1.0, r))*pow(abs(sin(a*37.0 + r*21.0)*sin(a*17.0 - r*13.0)), 6.0)*.5;
+  k = scour + ridge + spray + .12*(1.0 - smoothstep(.0, .14, r));`);
+// a landing skid pressed into the snow: a smooth groove, deeper at the middle, soft at the ends
+const SKID = makeMarks(200, 1, 1, 0, `float e = 1.0 - smoothstep(.2, .5, abs(vUv.x - .5)), l = smoothstep(0.0, .08, vUv.y)*(1.0 - smoothstep(.9, 1.0, vUv.y));
+  k = .62*e*l*(.85 + .15*(1.0 - abs(vUv.x - .5)*4.0));`);
 function emit(ps, x, y, z, n, color, speed, life, grav = 9.8, up = 0){
   tc.setHex(color);
   for(let k = 0; k < n; k++){
@@ -4322,7 +4823,7 @@ function itemRemote(m, from){
 }
 
 function updateFx(dt){
-  stepParticles(SPARK, dt); stepParticles(PUFF, dt); stepParticles(SNOWP, dt); FOOT.update(dt); TYRE.update(dt); RING.update(dt); updateDebris(dt); updateItems(dt); SNOWF.update(dt, camera.position);
+  stepParticles(SPARK, dt); stepParticles(PUFF, dt); stepParticles(SNOWP, dt); FOOT.update(dt); TYRE.update(dt); RING.update(dt); SKID.update(dt); updateDebris(dt); updateItems(dt); SNOWF.update(dt, camera.position);
   for(const t of TRACERS) if(t.life > 0){ t.life -= dt; t.l.material.opacity = Math.max(0, t.life/0.09); }
   boomLight.intensity = Math.max(0, boomLight.intensity - dt*8);
 }
@@ -4590,7 +5091,7 @@ function explode(pt, rad, dmg, src){
   boomLight.position.copy(pt); boomLight.intensity = 3; sfxAt('boom', pt);
   if(NET.host && src !== 'player') netFx(1, pt);
   // the player's blasts hurt walls a little, allies' blasts spare them, enemies' blasts hit everything of ours
-  const wf = src === 'player' ? CHARS[cur].w.wallF : src === 'ally' ? 0 : 1;
+  const wf = src === 'player' ? curW().wallF : src === 'ally' ? 0 : 1;
   if(wf > 0) for(const b of built.slice()){ if(b.dead) continue; const d = distToBox3(pt, b.col); if(d < rad) hitWall(b, dmg*(1 - d/rad)*wf, null); }
   if(src !== 'enemy'){ for(const e of enemies.slice()){ const d = Math.max(0, Math.hypot(e.p.x - pt.x, e.p.z - pt.z) - e.R.r); if(d < rad) damageEnemy(e, dmg*(1 - d/rad), src); } }
   else {
@@ -4651,7 +5152,7 @@ function hitMark(kill){ hitT = kill ? 0.3 : 0.12; $('cross').classList.add('hit'
 
 // ---------- the player's weapon ----------
 let firing = false;
-const curW = () => CHARS[cur].w;
+const curW = () => PILOT ? CHARS[cur].w : ecoWeapon();
 function startReload(){ if(P.reload > 0 || P.ammo >= curW().mag || P.dead > 0) return; P.reload = curW().reload; sfx('reload'); }
 function playerFire(){
   if(NET.hub) return;
@@ -4659,28 +5160,32 @@ function playerFire(){
   if(P.dead > 0 || P.reload > 0 || P.fireCD > 0) return;
   if(P.ammo <= 0){ startReload(); return; }
   P.ammo--; P.fireCD = 1/W.rate; P.aimT = 0.8; P.recoil = 1;
-  const k = W.spread/Math.tan(camera.fov*Math.PI/360);
-  _v2.set(rr(-1, 1)*k, rr(-1, 1)*k);
-  raycaster.setFromCamera(_v2, camera);
-  raycaster.near = Math.max(0, camera.position.distanceTo(tgt) - 0.3); raycaster.far = 220;
-  const h = raycaster.intersectObjects(hitTargets.concat(rayTargets, ITEM_HITS), false)[0];
-  raycaster.near = 0;
-  const end = h ? _b.copy(h.point) : _b.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 220);
-  const from = muzzleOf(rig, P.face, _a);
-  tracer(from, end, W.col); if(boomLight.intensity < .9){ boomLight.position.copy(from); boomLight.intensity = .9; }
-  emit(SPARK, from.x, from.y, from.z, 3, 0xffd080, 2, .08, 0);
+  const col = W.rainbow ? tc.setHSL((time*.35) % 1, 1, .62).getHex() : W.col, from = muzzleOf(rig, P.face, FIRE_FROM);
+  if(boomLight.intensity < .9){ boomLight.position.copy(from); boomLight.intensity = .9; }
+  emit(SPARK, from.x, from.y, from.z, 3, W.sk ? col : 0xffd080, 2, .08, 0);
   sfx(W.snd);
-  if(h){
-    const e = h.object.userData.enemy, b = h.object.userData.built;
-    if(e){ damageEnemy(e, W.dmg); if(!e.dead) hitMark(false); emit(SPARK, end.x, end.y, end.z, 6, 0xffc060, 4, .35); }
-    else if(h.object.userData.item){ itemShot(h.object.userData.item, W.dmg, raycaster.ray.direction); emit(SPARK, end.x, end.y, end.z, 5, 0xffc060, 3, .3); }
-    else if(b) hitWall(b, W.dmg*W.wallF, end);
-    else emit(SPARK, end.x, end.y, end.z, 4, 0xc8bea8, 2.5, .3);
+  const k = W.spread/Math.tan(camera.fov*Math.PI/360);
+  for(let n = W.pel || 1; n > 0; n--){      // a shotgun fires several pellets, each its own ray
+    _v2.set(rr(-1, 1)*k, rr(-1, 1)*k);
+    raycaster.setFromCamera(_v2, camera);
+    raycaster.near = Math.max(0, camera.position.distanceTo(tgt) - 0.3); raycaster.far = 220;
+    const h = raycaster.intersectObjects(hitTargets.concat(rayTargets, ITEM_HITS), false)[0];
+    raycaster.near = 0;
+    const end = h ? FIRE_END.copy(h.point) : FIRE_END.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 220);
+    tracer(from, end, col);
+    if(h){
+      const e = h.object.userData.enemy, b = h.object.userData.built;
+      if(e){ damageEnemy(e, W.dmg); if(!e.dead) hitMark(false); emit(SPARK, end.x, end.y, end.z, 6, W.sk ? col : 0xffc060, 4, .35); }
+      else if(h.object.userData.item){ itemShot(h.object.userData.item, W.dmg, raycaster.ray.direction); emit(SPARK, end.x, end.y, end.z, 5, 0xffc060, 3, .3); }
+      else if(b) hitWall(b, W.dmg*W.wallF, end);
+      else emit(SPARK, end.x, end.y, end.z, 4, W.sk ? col : 0xc8bea8, 2.5, .3);
+    }
+    if(W.splash) explode(end, W.splash, W.dmg*.7, 'player');
+    if(NET.peer && NET.shots.length < 12) NET.shots.push([r2(from.x), r2(from.y), r2(from.z), r2(end.x), r2(end.y), r2(end.z), col, n === (W.pel || 1) ? W.snd : '', W.splash ? 1 : 0]);
   }
-  if(W.splash) explode(end, W.splash, W.dmg*.7, 'player');
-  if(NET.peer && NET.shots.length < 12) NET.shots.push([r2(from.x), r2(from.y), r2(from.z), r2(end.x), r2(end.y), r2(end.z), W.col, W.snd, W.splash ? 1 : 0]);
   if(P.ammo <= 0) startReload();
 }
+const FIRE_FROM = new THREE.Vector3(), FIRE_END = new THREE.Vector3();
 
 // ---------- wrecks, repairs and allied robots ----------
 const ALLY_MAX = 20, WRECK_MAX = 25;
@@ -5069,6 +5574,7 @@ function startWave(){
 function endWave(){
   const bonus = 150 + G.wave*50, pb = 10 + G.wave*5; G.res += bonus; G.parts += pb; G.best = Math.max(G.best, G.wave); G.phase = 'build'; G.timer = BUILD_NEXT;
   banner('Волна отбита', `+${bonus} ◆ и +${pb} ⚙. Следующая через 1:30`); saveWalls(); saveGame();
+  ecoEarn(waveMc(G.wave), 'wave'); if(NET.host) netSend({t:'mc', n:waveMc(G.wave)});
   netSend({t:'banner', a:'Волна отбита', b:`+${bonus} ◆ и +${pb} ⚙. Следующая через 1:30`});
 }
 function respawn(){
@@ -5095,7 +5601,7 @@ function deathReady(){
   if(state === 'play') openMenu();
   $('menu').hidden = true; $('deathScr').classList.add('btns');
 }
-function deathHide(){ if(!deathOn) return; deathOn = false; $('deathScr').classList.remove('on', 'btns'); clearTimeout(DEATH_T); clearTimeout(DEATH_T2); MUSIC.duck(false); }
+function deathHide(){ if(!deathOn) return; deathOn = false; try { DEATH_MP3.pause(); } catch(e){} $('deathScr').classList.remove('on', 'btns'); clearTimeout(DEATH_T); clearTimeout(DEATH_T2); MUSIC.duck(false); }
 // back in the game (respawned, new game): the screen goes away by itself
 function deathPicTick(){ if(deathOn && state === 'play' && P.dead <= 0) deathHide(); }
 // «Заново»: alone a new round from the first wave; online back on your feet at the HQ, in the same round
@@ -5103,8 +5609,17 @@ $('bDAgain').onclick = () => { sfx('ui'); deathHide(); if(NET.on){ P.dead = 0; r
 // «В лобби»: to the shared lobby
 $('bDMenu').onclick = () => { sfx('ui'); deathHide(); P.dead = 0; P.hp = P.maxHp; $('menu').hidden = false; enterHub(); };
 // the sound: a rising rush, then a deep hit, a dark brass chord and a gong ringing out in a big hall
+// the death sound: the recorded file sfx/death.mp3; if it is missing or cannot play, the synthesized hit below
+const DEATH_MP3 = new Audio('sfx/death.mp3'); DEATH_MP3.preload = 'auto';
+let deathMp3Ok = true; DEATH_MP3.addEventListener('error', () => { deathMp3Ok = false; });
 function deathSound(){
   if(!S.sound) return;
+  if(deathMp3Ok){
+    try { DEATH_MP3.currentTime = 0; DEATH_MP3.volume = 1; const pr = DEATH_MP3.play(); if(pr) pr.catch(() => deathSynth()); return; } catch(e){}
+  }
+  deathSynth();
+}
+function deathSynth(){
   try {
     const ac = audioCtx(), t = ac.currentTime, T = t + .5;
     const out = ac.createGain(); out.gain.value = .9; out.connect(ac.destination);
@@ -5190,7 +5705,7 @@ function updateHud(){
   else { setT('phaseTitle', `ВОЛНА ${G.wave}`); setT('phaseTime', String(enemies.length + G.queue.length)); setT('phaseSub', 'роботов осталось'); }
   if(_txt.alarm !== wave){ _txt.alarm = wave; $('phase').classList.toggle('alarm', wave); }
   setW('hqFill', G.hq/G.hqMax); setW('hpFill', P.hp/P.maxHp); setT('hpText', String(Math.ceil(P.hp)));
-  setT('ammo', P.reload > 0 ? '—' : String(P.ammo)); setT('ammoSub', P.reload > 0 ? 'перезарядка' : `/ ${curW().mag}`); setT('wname', CHARS[cur].desc);
+  setT('ammo', P.reload > 0 ? '—' : String(P.ammo)); setT('ammoSub', P.reload > 0 ? 'перезарядка' : `/ ${curW().mag}`); setT('wname', curW().name || CHARS[cur].desc);
   setT('res', `◆ ${Math.floor(G.res)}`);
   setT('invParts', String(Math.floor(G.parts))); setT('invRes', String(Math.floor(G.res))); setT('invDrone', droneStatus());
   if(_txt.droneOn !== !DR.inv){ _txt.droneOn = !DR.inv; document.querySelector('.it.drone').classList.toggle('on', !DR.inv); }
@@ -5220,7 +5735,7 @@ function setBuild(on){
   $('bar').classList.toggle('dim', !on);
   $('hint').innerHTML = on
     ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить<br><kbd>R</kbd> повернуть · <kbd>1–9</kbd> тип · <kbd>B</kbd> к оружию'
-    : '<kbd>ЛКМ</kbd> огонь · <kbd>R</kbd> перезарядка · <kbd>B</kbd> строить<br><kbd>E</kbd> залезть в робота · <kbd>F</kbd> починить его<br><kbd>Q</kbd> ремонтный робот · <kbd>G</kbd> союзники · <kbd>P</kbd> напарник';
+    : '<kbd>ЛКМ</kbd> огонь · <kbd>R</kbd> перезарядка · <kbd>B</kbd> строить<br><kbd>F</kbd> починить робота<br><kbd>Q</kbd> ремонтный робот · <kbd>G</kbd> союзники · <kbd>P</kbd> напарник';
   if(!on){ ghost.visible = false; $('tip').textContent = ''; }
   renderBar(); touchLabels();
 }
@@ -5270,11 +5785,16 @@ function sfx(kind, vol = 1){
 
 // ---------- menu ----------
 function updateCharUI(){
-  $('charName').textContent = CHARS[cur].name; $('tSuit').hidden = !store.get('forpost.suit');
-  $('charList').innerHTML = CHARS.map((c, i) => c.secret && !store.get('forpost.suit') ? '' : `<button class="chr${i === cur ? ' on' : ''}" data-i="${i}"><b>${c.name}</b><small>${c.desc} · ${RIGS[i].h.toFixed(1).replace('.', ',')} м</small></button>`).join('');
+  $('charName').textContent = CHARS[cur].name;
+  $('charList').innerHTML = HUMANS.map(i => { const c = CHARS[i], own = ownsChar(i);
+    return `<button class="chr${i === cur ? ' on' : ''}${own ? '' : ' lock'}" data-i="${i}"><b>${c.name}</b><small>${own ? (i === cur ? 'надет' : 'надеть') : '🔒 ' + c.price + ' Ⓜ — купить в магазине'}</small></button>`; }).join('');
 }
-$('charList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; pilotOut(false); setCharacter(+b.dataset.i); sfx('ui'); };
+$('charList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; const i = +b.dataset.i; if(!ownsChar(i)){ sfx('ui'); openShop('skins'); return; } pilotOut(false); setCharacter(i); sfx('ui'); };
 $('bChar').onclick = () => { sfx('ui'); showPanel('pChar'); };
+$('bShop').onclick = () => { sfx('ui'); openShop(); };
+$('bAcc').onclick = () => { sfx('ui'); openCard(DEV, myName()); };
+$('shopTabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; sfx('tick'); SHOP_TAB = b.dataset.t; renderShop(); };
+ecoUI();
 $('bBuddy').onclick = () => { sfx('ui'); buddyToggle(); };
 buddyUI();
 document.querySelectorAll('#mapList .chr').forEach(b => b.classList.toggle('on', b.dataset.map === MAP));
@@ -5289,7 +5809,7 @@ $('bNet').onclick = () => { sfx('ui'); if(!$('nickDlg').hidden) return; if(NET.o
 $('bNetOff').onclick = () => { sfx('ui'); if(NET.hub) netLeave(); else enterHub(); };
 $('mapList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; if(b.dataset.map === MAP){ sfx('ui'); showPanel('pMain'); return; } pickMap(b.dataset.map); };
 if(BUNKER_ON) $('lede').textContent = 'У вас 5 минут, чтобы укрепить базу и бункер стенами и колючей проволокой. Потом роботы пойдут с юга на базу и по радиоактивной улице к бункеру: ворота на восток ведут к нему. Не наступайте в зелёные лужи — там радиация.';
-function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
+function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
 function openMenu(){
   document.documentElement.classList.remove('playing');
   if(NET.joining) NET.paused = true;
@@ -5350,8 +5870,11 @@ document.querySelectorAll('.back').forEach(b => b.onclick = () => { sfx('ui'); s
 function syncSettings(){
   $('sSens').value = S.sens; $('oSens').textContent = (+S.sens).toFixed(1); $('sFov').value = S.fov; $('oFov').textContent = S.fov + '°';
   $('sMusic').checked = !!S.music; $('sMvol').value = S.mvol; $('oMvol').textContent = Math.round(S.mvol*100) + '%'; $('sMvol').disabled = !S.music;
-  $('sHat').value = HAT_STYLES[S.hat] ? S.hat : 'none'; $('sRhat').checked = !!S.rhat; $('sSnow').checked = !!S.snow;
+  { const sel = $('sHat'); sel.textContent = ''; for(const h of [{id:'none', name:'Без шапки'}, ...HAT_SHOP.filter(h => hatOwned(h.id))]) sel.append(Object.assign(document.createElement('option'), {value:h.id, textContent:h.name})); }
+  $('sHat').value = hatOwned(S.hat) && HAT_STYLES[S.hat] ? S.hat : 'none'; $('sRhat').checked = !!S.rhat; $('sSnow').checked = !!S.snow;
   $('sFp').checked = !!S.fp; $('sShadows').checked = S.shadows; $('sHq').checked = S.hq; $('sSound').checked = S.sound;
+  $('qNow').textContent = (QUALS.find(q => q.id === S.q) || {name:'своё'}).name;
+  for(const b of $('qSeg').querySelectorAll('button')){ b.classList.toggle('on', b.dataset.q === S.q); b.setAttribute('aria-checked', b.dataset.q === S.q); b.setAttribute('role', 'radio'); }
   $('sSharp').value = S.sharp; $('oSharp').textContent = '×' + (+S.sharp).toFixed(2).replace(/0$/, ''); $('sSharp').disabled = !S.hq;
 }
 function applySettings(){
@@ -5361,16 +5884,16 @@ function applySettings(){
 }
 $('sSens').oninput = e => { S.sens = +e.target.value; applySettings(); };
 $('sFov').oninput = e => { S.fov = +e.target.value; applySettings(); };
-$('sShadows').onchange = e => { S.shadows = e.target.checked; applySettings(); };
+$('sShadows').onchange = e => { S.shadows = e.target.checked; S.q = 'custom'; S.lowres = false; applySettings(); };
 $('sFp').onchange = e => { S.fp = e.target.checked; if(!S.fp) pitch = clamp(pitch, -0.45, 1.25); applySettings(); };
-$('sHq').onchange = e => { S.hq = e.target.checked; applySettings(); };
-$('sSharp').oninput = e => { S.sharp = +e.target.value; applySettings(); };
+$('sHq').onchange = e => { S.hq = e.target.checked; S.q = 'custom'; S.lowres = false; applySettings(); };
+$('sSharp').oninput = e => { S.sharp = +e.target.value; S.q = 'custom'; S.lowres = false; applySettings(); };
 $('sSound').onchange = e => { S.sound = e.target.checked; applySettings(); MUSIC.sync(); };
 $('sMusic').onchange = e => { S.music = e.target.checked; applySettings(); MUSIC.sync(); };
 $('sMvol').oninput = e => { S.mvol = +e.target.value; applySettings(); MUSIC.sync(); };
 $('sHat').onchange = e => { S.hat = e.target.value; applySettings(); applyHats(); sfx('ui'); };
 $('sRhat').onchange = e => { S.rhat = e.target.checked; applySettings(); applyHats(); };
-$('sSnow').onchange = e => { S.snow = e.target.checked; applySettings(); };
+$('sSnow').onchange = e => { S.snow = e.target.checked; S.q = 'custom'; S.lowres = false; applySettings(); };
 $('bDefaults').onclick = () => { const l = S.lang; Object.assign(S, DEF); S.lang = l; applySettings(); applyHats(); MUSIC.sync(); sfx('ui'); };
 // interface language: switched right away, without reloading
 LANGS.forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; $('sLang').appendChild(o); });
@@ -5600,6 +6123,7 @@ function netOnMessage(m, from){
     case 'walls': if(NET.guest) netApplyWalls(m.w); break;
     case 'banner': banner(m.a, m.b); if(m.s) sfx(m.s); break;
     case 'toast': toast(m.m, !!m.bad); if(m.bad) sfx('err'); break;
+    case 'mc': if(!NET.host) ecoEarn(Math.min(500, +m.n || 0), m.k ? 'kill' : 'wave'); break;
     case 'feed': if(m.k === NET.myId){ feed(m.x, 'вы', 'player'); hitMark(true); } else feed(m.x, m.w, 'ally'); break;
     case 'hurt': damagePlayer(m.d); break;
     case 'pilotok': if(NET.guest && !pilotStart(m)) netSend({...m, t:'unpilot', d:0}); break;
@@ -5669,10 +6193,12 @@ function netOnPeer(id, m){
     if(q.R) q.g.remove(q.R.root);
     // every player gets their own copy of the model (several players can pick the same robot)
     q.i = m.c; q.R = CHARS[m.c].make(); q.g.add(q.R.root);
-    q.p.copy(q.t); q.face = q.tface;
+    q.p.copy(q.t); q.face = q.tface; q.sk = null; q.ht = null;
   }
+  if(q.R && q.R.hat && (m.ht || 'none') !== q.ht){ q.ht = HAT_STYLES[m.ht] ? m.ht : 'none'; const h = q.R.hat; h.userData.peerHat = q.ht; h.visible = q.ht !== 'none'; if(h.visible) h.geometry = hatGeo(q.ht); }
+  if(q.R && (m.sk || '') !== q.sk){ q.sk = m.sk || ''; skinRig(q.R, PSKIN[q.sk] ? q.sk : ''); }
   for(const s of m.s || []){   // their shots: [from xyz, to xyz, colour, sound, splash]
-    _a.set(s[0], s[1], s[2]); _b.set(s[3], s[4], s[5]); tracer(_a, _b, s[6]); sfxAt(s[7], _a);
+    _a.set(s[0], s[1], s[2]); _b.set(s[3], s[4], s[5]); tracer(_a, _b, s[6]); if(s[7]) sfxAt(s[7], _a);
     if(s[8]){ burst(_b.x, _b.y, _b.z, 24, 0xff9a3a, 8, .9); boomLight.position.copy(_b); boomLight.intensity = 3; sfxAt('boom', _b); }
   }
 }
@@ -5772,7 +6298,7 @@ function netTick(dt){
   if(NET.pT <= 0){
     NET.pT = 1/8;
     pub('p/' + NET.myId, {t:'p', x:r2(P.pos.x), y:r2(P.pos.y), z:r2(P.pos.z), f:r2(P.face), w:r2(P.walk), a:r2(Math.min(1, P.speed/rig.walk)), air:P.onGround ? 0 : 1,
-      b:build ? 1 : 0, pi:r2(pitch), pl:r2(P.place), c:cur, d:P.dead > 0 ? 1 : 0, s:NET.shots.splice(0), v:VOICE.on ? 1 : 0,
+      b:build ? 1 : 0, pi:r2(pitch), pl:r2(P.place), c:cur, sk:ECO.skin, ht:hatOwned(S.hat) ? S.hat : 'none', d:P.dead > 0 ? 1 : 0, s:NET.shots.splice(0), v:VOICE.on ? 1 : 0,
       vh:DRIVE ? [DRIVE.i, r2(DRIVE.p.x), r2(DRIVE.p.y), r2(DRIVE.p.z), r2(DRIVE.yaw), r2(DRIVE.pit), r2(DRIVE.rol), r2(DRIVE.steer), r2(DRIVE.spd), r2(DRIVE.rs)] : 0});
   }
   NET.presT -= dt; if(NET.presT <= 0) announce();
@@ -6568,7 +7094,7 @@ function frame(now){
 }
 
 loadGame();
-{ const c = store.get('forpost.char'); setCharacter(Number.isInteger(c) && RIGS[c] && (!CHARS[c].secret || store.get('forpost.suit')) ? c : 0); }
+{ const c = store.get('forpost.char'); setCharacter(Number.isInteger(c) && ownsChar(c) ? c : 0); }
 loadWalls(); setBuild(false); syncSettings(); openMenu(); netUpdateFlags();
 // ---------- the dial on the main screen: playing now, on the site now, ever visited ----------
 // Every visitor says «I am here» with a retained message that the broker removes when they leave (topic «site/pr/…»);
@@ -6580,6 +7106,7 @@ const DEV = store.get('forpost.dev') || (() => { const d = rid(12); store.set('f
 function siteRaw(topic, text, c){
   const parts = topic.slice(NET_ROOT.length).split('/'), room = parts[0];
   if(room === 'dm'){ dmReceive(topic, text, c); return; }
+  if(room === 'acc'){ accRaw(topic, text); return; }
   if(room === 'videos' || room === 'vok' || room === 'vlike' || room === 'vrep'){ vidRaw(parts, text); return; }
   if(room === 'site' && parts[1] === 'nick'){ if(!text) NICK.claims.delete(parts[2]); else try { NICK.claims.set(parts[2], JSON.parse(text).d); } catch(e){} return; }
   if(room === 'ca'){ callAudio(text); return; }
@@ -6587,7 +7114,7 @@ function siteRaw(topic, text, c){
   if(room === 'site' && parts[1] === 'u'){
     const d = parts[2]; if(!text){ SITE.users.delete(d); return; }
     try { const u = JSON.parse(text), old = SITE.users.get(d);
-      SITE.users.set(d, {n:String(u.n || 'Игрок').slice(0, 18), f:Math.min(+u.f || Date.now(), old ? old.f : Infinity), l:Math.max(+u.l || 0, old ? old.l : 0), k:typeof u.k === 'string' ? u.k : (old ? old.k : '')}); } catch(e){}
+      SITE.users.set(d, {n:String(u.n || 'Игрок').slice(0, 18), f:Math.min(+u.f || Date.now(), old ? old.f : Infinity), l:Math.max(+u.l || 0, old ? old.l : 0), k:typeof u.k === 'string' ? u.k : (old ? old.k : ''), p:u.p && typeof u.p === 'object' ? u.p : (old ? old.p : null)}); } catch(e){}
     clearTimeout(SITE.rt); SITE.rt = setTimeout(renderDial, 300); return;
   }
   if(parts[1] !== 'pr') return;
@@ -6618,7 +7145,7 @@ function renderDial(){
 }
 // this device in the list of everyone: name, first and last visit (kept on the broker for good)
 function siteHello(c){
-  const u = JSON.stringify({n:myName(), f:store.get('forpost.first') || Date.now(), l:Date.now(), k:KEYS.pub || undefined});
+  const u = JSON.stringify({n:myName(), f:store.get('forpost.first') || Date.now(), l:Date.now(), k:KEYS.pub || undefined, p:ecoProfile()});
   for(const x of c ? [c] : SITE.cs || []) if(x.connected) x.publish(NET_ROOT + 'site/u/' + DEV, u, {qos:0, retain:true});
 }
 function ago(t){
@@ -6639,6 +7166,7 @@ function renderAll(){
     sm.textContent = 'впервые: ' + new Date(u.f).toLocaleDateString(I18N.locale); info.append(nm, sm);
     const w = document.createElement('span'); w.className = 'when'; w.textContent = here.has(d) ? 'в сети' : ago(u.l);
     const act = document.createElement('span');
+    act.appendChild(smallBtn('👤', () => openCard(d, u.n)));
     if(d !== DEV) act.appendChild(FR.friends[d] ? Object.assign(document.createElement('span'), {className:'when', textContent:'друг ✓'}) : FR.out[d] ? Object.assign(document.createElement('span'), {className:'when', textContent:'запрос отправлен'}) : smallBtn('В друзья', () => askFriend(d), 'ok'));
     if(d !== DEV){ el.style.cursor = 'pointer'; el.onclick = () => { sfx('ui'); openCard(d, u.n); }; }
     el.append(info, act, w); box.appendChild(el);
@@ -6758,6 +7286,7 @@ async function dmReceive(topic, text, c){
 }
 function dmHandle(d, pub, m){
   const name = String(m.n || frName(d)).slice(0, 18);
+  if(/^tr(q|acc|no|can|undo)$/.test(m.t)){ tradeDm(d, name, m); return; }
   switch(m.t){
     case 'freq':
       if(FR.friends[d]){ dmSend(d, {t:'facc', n:myName()}); break; }
@@ -7106,9 +7635,17 @@ const CARD = {d:'', n:''};
 function renderCard(){
   const d = CARD.d, box = $('cardActs'); box.textContent = '';
   $('cardName').textContent = CARD.n;
+  renderProfile(d);
   const btn = (text, fn, cls = '') => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = text; b.onclick = () => { sfx('ui'); fn(); }; box.appendChild(b); };
   if(!d){ $('cardInfo').textContent = 'Этот игрок пока не обновил игру, поэтому добавить его в друзья нельзя.'; return; }
-  if(d === DEV){ $('cardInfo').textContent = 'Это вы.'; return; }
+  if(d === DEV){
+    const a = store.get('forpost.acc');
+    $('cardInfo').textContent = a ? `Это вы. Аккаунт защищён паролем${ACC.saved ? ' · сохранён в сети ' + new Date(ACC.saved).toLocaleTimeString(I18N.locale, {hour:'2-digit', minute:'2-digit'}) : ''}.` : 'Это вы. У аккаунта нет пароля: без него войти в него с другого устройства (или после выхода) нельзя.';
+    btn(a ? '🔑 Сменить пароль' : '🔑 Придумать пароль', () => accOpen('pass'), a ? '' : 'primary');
+    btn('🚪 Выйти из аккаунта', () => accLogout(), 'danger');
+    btn('Войти в другой аккаунт', () => accOpen('login'));
+    return;
+  }
   const w = whereIs(d), u = userOf(d);
   $('cardInfo').textContent = (w.label ? w.label[0].toUpperCase() + w.label.slice(1) : '') + (u.f ? ` · в игре с ${new Date(u.f).toLocaleDateString(I18N.locale)}` : '');
   if(FR.friends[d]){
@@ -7211,8 +7748,6 @@ async function codeTry(){
     toast('Код принят: открыт летающий экзокостюм «Сокол» (Персонаж → Сокол)');
   } else { toast('Неверный код', true); sfx('err'); }
 }
-$('bCode').onclick = () => codeTry();
-$('codeIn').addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Enter') codeTry(); });
 
 // ---------- videos: a TikTok-like feed of YouTube / TikTok links shared by players ----------
 // Only the links travel (retained «videos/<id>»); the videos themselves play from YouTube or TikTok, which also check them.
@@ -7433,7 +7968,7 @@ async function nickSave(){
       if(now && now !== DEV){ say(`Ник «${s}» только что занял другой игрок. Придумайте другой.`); sfx('err'); return; }
       store.set('forpost.nickKey', key);
     }
-    store.set('forpost.name', s); store.set('forpost.nickOk', online ? 1 : 0);
+    store.set('forpost.name', s); store.set('forpost.nickOk', online ? 1 : 0); accNickMoved();
     siteHello(); if(NET.on) announce();
     $('nickDlg').hidden = true; NICK.must = false; setTimeout(phoneAskOpen, 600);
     toast(online ? `Ваш ник: ${s}` : `Ваш ник: ${s}. Проверим, что он свободен, когда появится интернет`); sfx('ui');
@@ -7457,6 +7992,146 @@ setTimeout(function recheck(){
   }
 }, 8000);
 
+// ---------- the account: a password locks this player's data (name, keys, megacoins, purchases, friends, text chats) into a sealed
+// parcel kept on the brokers under the nickname. With the nickname and the password it opens on any device; logging out saves it
+// and clears this device. The password never leaves the device: it only makes the key (PBKDF2, 250 000 rounds) ----------
+const ACC_KEYS = ['forpost.dev', 'forpost.first', 'forpost.key', 'forpost.name', 'forpost.nickKey', 'forpost.nickOk', 'forpost.eco', 'forpost.char',
+  'forpost.friends', 'forpost.freqIn', 'forpost.freqOut', 'forpost.unread', 'forpost.ct', 'forpost.buddy'];
+const ACC = {key:null, last:'', saved:0, wait:null, busy:false, mode:'login'};
+async function accDerive(pass, salt){
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:250000, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, true, ['encrypt', 'decrypt']);
+}
+async function accKey(){
+  const a = store.get('forpost.acc'); if(!a) return null;
+  if(!ACC.key) ACC.key = await crypto.subtle.importKey('jwk', a.key, {name:'AES-GCM'}, false, ['encrypt', 'decrypt']);
+  return ACC.key;
+}
+function accData(withChats = true){
+  const d = {}; for(const k of ACC_KEYS){ const v = store.get(k); if(v !== null && v !== undefined) d[k] = v; }
+  if(withChats){ const ch = {}; for(const f of Object.keys(FR.friends)){ const l = chatOf(f).filter(m => m.t === 'msg').slice(-60); if(l.length) ch[f] = l; } d.chats = ch; }
+  return d;
+}
+const accPub = (c, topic, text) => new Promise(r => { try { c.publish(topic, text, {qos:1, retain:true}, e => r(!e)); } catch(e){ r(false); } setTimeout(() => r(false), 6000); });
+// seal and publish; resolves true when at least one broker took it
+async function accUpload(force){
+  const a = store.get('forpost.acc'); if(!a || !SITE.cs || !anyUp(SITE.cs)) return false;
+  let data = accData(), json = JSON.stringify(data); if(json.length > 120000){ data = accData(false); json = JSON.stringify(data); }
+  if(!force && json === ACC.last) return true;
+  try {
+    const key = await accKey(), iv = crypto.getRandomValues(new Uint8Array(12));
+    const c = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(json)));
+    const env = JSON.stringify({v:1, s:a.salt, iv:b64e(iv), c:b64e(c), t:Date.now(), d:store.get('forpost.dev')});
+    const ok = (await Promise.all(SITE.cs.filter(x => x.connected).map(x => accPub(x, NET_ROOT + 'acc/' + a.nk, env)))).some(Boolean);
+    if(ok){ ACC.last = json; ACC.saved = Date.now(); }
+    return ok;
+  } catch(e){ return false; }
+}
+setInterval(() => { if(store.get('forpost.acc')) accUpload(false); }, 30000);
+// ask the brokers for the parcel of a nickname: the newest one that comes within a few seconds
+function accRaw(topic, text){ if(ACC.wait && topic === ACC.wait.topic && text) try { ACC.wait.got.push(JSON.parse(text)); } catch(e){} }
+function accFetch(nk){
+  return new Promise(res => {
+    const topic = NET_ROOT + 'acc/' + nk; ACC.wait = {topic, got:[]};
+    for(const c of SITE.cs || []) if(c.connected) c.subscribe(topic, {qos:0});
+    setTimeout(() => { const got = ACC.wait ? ACC.wait.got : []; ACC.wait = null; for(const c of SITE.cs || []) if(c.connected) c.unsubscribe(topic);
+      res(got.filter(g => g && g.c && g.iv && g.s).sort((x, y) => (y.t || 0) - (x.t || 0))[0] || null); }, 3500);
+  });
+}
+function accClear(){
+  for(const k of ACC_KEYS) try { localStorage.removeItem(k); } catch(e){}
+  try { for(let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if(k && k.startsWith('forpost.chat.')) localStorage.removeItem(k); } } catch(e){}
+  try { localStorage.removeItem('forpost.acc'); } catch(e){}
+}
+// ---- the dialog: «login» (nickname + password) or «pass» (make up / change the password of this account)
+function accOpen(mode){
+  ACC.mode = mode; const login = mode === 'login', a = store.get('forpost.acc');
+  $('accTitle').textContent = login ? 'Вход в аккаунт' : a ? 'Сменить пароль' : 'Придумайте пароль';
+  $('accNote').textContent = login ? 'Введите ник и пароль аккаунта, которые вы придумали в игре. Мегакоины, покупки, друзья и ник перейдут на это устройство.'
+    : `Пароль для аккаунта «${myName()}». С ним можно войти в этот аккаунт на любом устройстве. Не меньше 6 символов. Запишите его: восстановить пароль нельзя.`;
+  $('accNick').hidden = !login; $('accNick').value = ''; $('accPass').value = ''; $('accPass2').value = ''; $('accPass2').hidden = login;
+  $('accPass').autocomplete = login ? 'current-password' : 'new-password'; $('accShow').checked = false; accShow();
+  $('bAccOk').textContent = login ? 'Войти' : 'Сохранить пароль';
+  $('accMsg').textContent = ''; $('accMsg').className = 'nickmsg';
+  $('accDlg').hidden = false; if(document.pointerLockElement) document.exitPointerLock();
+  setTimeout(() => (login ? $('accNick') : $('accPass')).focus(), 50);
+}
+function accShow(){ const t = $('accShow').checked ? 'text' : 'password'; $('accPass').type = t; $('accPass2').type = t; }
+const accSay = (t, ok) => { $('accMsg').textContent = t; $('accMsg').className = 'nickmsg ' + (ok ? 'ok' : 'bad'); };
+async function accOk(){
+  if(ACC.busy) return;
+  if(!(window.crypto && crypto.subtle)){ accSay('Этот браузер не умеет шифровать. Откройте игру по ссылке https://kirspeek.github.io/robot/ в Chrome или Safari'); return; }
+  ACC.busy = true; $('bAccOk').disabled = true;
+  try { if(ACC.mode === 'login') await accLogin(); else await accSetPass(); }
+  finally { ACC.busy = false; $('bAccOk').disabled = false; }
+}
+async function accWaitNet(){ for(let i = 0; i < 20 && !anyUp(SITE.cs); i++) await new Promise(r => setTimeout(r, 400)); return anyUp(SITE.cs); }
+async function accSetPass(){
+  const p1 = $('accPass').value, p2 = $('accPass2').value;
+  if(p1.length < 6){ accSay('Пароль слишком короткий: нужно хотя бы 6 символов'); sfx('err'); return; }
+  if(p1 !== p2){ accSay('Пароли не совпадают'); sfx('err'); return; }
+  const name = store.get('forpost.name'), nk = store.get('forpost.nickKey');
+  if(!name || !nk || !store.get('forpost.nickOk')){ accSay('Сначала нужен ник, проверенный в сети: «Сменить ник» в меню'); sfx('err'); return; }
+  accSay('Сохраняю…', true);
+  if(!await accWaitNet()){ accSay('Нет связи с сервером. Попробуйте, когда появится интернет'); sfx('err'); return; }
+  const owner = NICK.claims.get(nk); if(owner && owner !== DEV){ accSay('Этот ник занят другим игроком. Смените ник'); sfx('err'); return; }
+  const had = store.get('forpost.acc'), old = await accFetch(nk);
+  if(old && old.d && old.d !== DEV && !had){ accSay('У этого ника уже есть аккаунт с паролем. Чтобы войти в него — «Войти в другой аккаунт»'); sfx('err'); return; }
+  const salt = crypto.getRandomValues(new Uint8Array(16)), key = await accDerive(p1, salt);
+  store.set('forpost.acc', {nk, salt:b64e(salt), key:await crypto.subtle.exportKey('jwk', key)}); ACC.key = null;
+  if(!await accUpload(true)){ if(had) store.set('forpost.acc', had); else localStorage.removeItem('forpost.acc'); ACC.key = null; accSay('Не удалось сохранить аккаунт в сети. Попробуйте ещё раз'); sfx('err'); return; }
+  $('accDlg').hidden = true; sfx('ui'); toast(had ? 'Пароль изменён' : 'Пароль сохранён: теперь в этот аккаунт можно войти на любом устройстве'); if(!$('pCard').hidden) renderCard();
+}
+async function accLogin(){
+  const {s:nick, err} = nickCheck($('accNick').value), pass = $('accPass').value;
+  if(err || !pass){ accSay(err ? 'Проверьте ник: ' + err.toLowerCase() : 'Введите пароль'); sfx('err'); return; }
+  accSay('Ищу аккаунт…', true);
+  if(!await accWaitNet()){ accSay('Нет связи с сервером. Попробуйте, когда появится интернет'); sfx('err'); return; }
+  const nk = await nickKey(nick), env = await accFetch(nk);
+  if(!env){ accSay(`Аккаунт «${nick}» не найден. Проверьте ник — или у этого аккаунта ещё нет пароля`); sfx('err'); return; }
+  accSay('Проверяю пароль…', true);
+  let data, key;
+  try { key = await accDerive(pass, b64d(env.s)); data = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:b64d(env.iv)}, key, b64d(env.c)))); }
+  catch(e){ accSay('Неверный пароль'); sfx('err'); return; }
+  if(!data || !data['forpost.dev'] || !data['forpost.key']){ accSay('Аккаунт повреждён, войти не получилось'); sfx('err'); return; }
+  const mine = store.get('forpost.acc');
+  if(data['forpost.dev'] !== DEV){
+    if(mine) await accUpload(true);       // the account we leave is saved first
+    else if(store.get('forpost.name') && !confirm('У текущего аккаунта нет пароля. Если войти в другой, текущий (ник, мегакоины, покупки, друзья) будет потерян. Продолжить?')){ accSay(''); return; }
+  }
+  accClear();
+  for(const [k, v] of Object.entries(data)) if(ACC_KEYS.includes(k)) store.set(k, v);
+  for(const [f, l] of Object.entries(data.chats || {})) if(Array.isArray(l)) store.set('forpost.chat.' + f, l);
+  store.set('forpost.nickOk', 1);
+  store.set('forpost.acc', {nk, salt:env.s, key:await crypto.subtle.exportKey('jwk', key)});
+  accSay(`Вход выполнен: ${data['forpost.name'] || nick}. Перезагружаю игру…`, true); sfx('ui');
+  setTimeout(() => location.reload(), 900);
+}
+async function accLogout(){
+  const a = store.get('forpost.acc');
+  if(!a){
+    if(!confirm('У аккаунта нет пароля. После выхода войти в него будет нельзя: ник, мегакоины, покупки и друзья пропадут. Сначала придумайте пароль (Отмена) — или всё равно выйти (ОК)?')){ accOpen('pass'); return; }
+  } else {
+    if(!confirm(`Выйти из аккаунта «${myName()}»? Войти обратно можно с ником и паролем.`)) return;
+    toast('Сохраняю аккаунт…');
+    if(!await accWaitNet() || !await accUpload(true)){ toast('Не удалось сохранить аккаунт в сети: проверьте интернет и попробуйте ещё раз', true); sfx('err'); return; }
+  }
+  try { if(NET.on) netLeave(); } catch(e){}
+  accClear(); toast('Вы вышли из аккаунта'); setTimeout(() => location.reload(), 600);
+}
+// a new nickname: the parcel moves to the new name
+async function accNickMoved(){
+  const a = store.get('forpost.acc'), nk = store.get('forpost.nickKey'); if(!a || !nk || a.nk === nk) return;
+  const old = a.nk; a.nk = nk; store.set('forpost.acc', a);
+  if(await accUpload(true)) for(const c of SITE.cs || []) if(c.connected) c.publish(NET_ROOT + 'acc/' + old, '', {qos:0, retain:true});
+}
+$('bAccOk').onclick = () => accOk();
+$('bAccCancel').onclick = () => { $('accDlg').hidden = true; };
+$('accShow').onchange = accShow;
+for(const id of ['accNick', 'accPass', 'accPass2']) $(id).addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Enter') accOk(); else if(e.key === 'Escape') $('accDlg').hidden = true; });
+$('bNickLogin').onclick = () => { sfx('ui'); accOpen('login'); };
+addEventListener('pagehide', () => { if(store.get('forpost.acc')) accUpload(false); });
+
 if(navigator.onLine !== false) siteCount(); else renderDial();
 setTimeout(renderFriends, 0);
 try { const ch = new URLSearchParams(location.search).get('chat'); if(ch && /^[A-Z0-9]{12}$/.test(ch)) setTimeout(() => { if(FR.friends[ch]){ FR.open = ch; delete FR.unread[ch]; frSave(); showPanel('pFriends'); renderFriends(); } }, 600); } catch(e){}
@@ -7475,6 +8150,50 @@ async function checkUpdate(){
 $('bUpd').onclick = () => location.reload();
 setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
 try { const q = new URLSearchParams(location.search); if(q.get('join')) netJoin(q.get('join')); else if(q.get('server')) netPlayWorld(); } catch(e){}
+// ---------- the quality question: on the first start (and from the settings) the same frame of the game is drawn four times,
+// once with each preset, and the player picks the one they want ----------
+function shadowRes(){
+  const n = S.q === 'ultra' ? (TOUCH ? 2048 : 4096) : (TOUCH ? 1024 : 2048);
+  if(sun.shadow.mapSize.x !== n){ sun.shadow.mapSize.set(n, n); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } }
+}
+function setShadows(on){ if(renderer.shadowMap.enabled !== on){ renderer.shadowMap.enabled = on; scene.traverse(o => { if(o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); } }
+function qualityShots(){
+  const keep = {...S}, W = 320, H = 180, out = {};
+  try {
+    camera.aspect = W/H; camera.updateProjectionMatrix();
+    for(const q of QUALS){
+      Object.assign(S, q.set, {q:q.id}); shadowRes(); setShadows(S.shadows);
+      const pr = prFor(); renderer.setPixelRatio(pr); renderer.setSize(W, H, false);
+      SNOWF.update(0, camera.position);
+      renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+      const c = document.createElement('canvas'); c.width = Math.round(W*pr); c.height = Math.round(H*pr);
+      c.getContext('2d').drawImage(renderer.domElement, 0, 0, renderer.domElement.width, renderer.domElement.height, 0, 0, c.width, c.height);
+      out[q.id] = c;
+    }
+  } catch(e){}
+  for(const k of Object.keys(S)) if(!(k in keep)) delete S[k];
+  Object.assign(S, keep); shadowRes(); setShadows(S.shadows); resize(); SNOWF.update(0, camera.position); renderer.shadowMap.needsUpdate = true;
+  return out;
+}
+function openQuality(){
+  const grid = $('qGrid'); grid.textContent = ''; $('qDlg').hidden = false;
+  const shots = qualityShots(), cur_ = S.q || Q_REC;
+  for(const q of QUALS){
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'qopt' + (q.id === cur_ ? ' on' : '');
+    b.append(shots[q.id] || Object.assign(document.createElement('i'), {className:'qph'}));
+    const t = document.createElement('b'); t.textContent = q.name; if(q.id === Q_REC){ const r = document.createElement('em'); r.textContent = 'рекомендуем'; t.append(r); }
+    const d = document.createElement('small'); d.textContent = q.desc; b.append(t, d);
+    b.onclick = () => { Object.assign(S, q.set, {q:q.id}); shadowRes(); applySettings(); $('qDlg').hidden = true; sfx('ui'); toast(`Качество графики: ${q.name}`); };
+    grid.appendChild(b);
+  }
+  const f = grid.querySelector('.qopt.on'); if(f) f.focus({preventScroll:true});
+}
+$('bQual').onclick = () => { sfx('ui'); openQuality(); };
+$('qSeg').onclick = e => { const b = e.target.closest('button'), q = b && QUALS.find(x => x.id === b.dataset.q); if(!q) return;
+  Object.assign(S, q.set, {q:q.id}); shadowRes(); applySettings(); sfx('ui'); toast(`Качество графики: ${q.name}`); };
+shadowRes();
+// the first time: once the world has been drawn a few times (so the frame behind the menu is a real one)
+if(!S.q) setTimeout(openQuality, 1500);
 requestAnimationFrame(frame);
 </script>
 </body>
