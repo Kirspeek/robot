@@ -771,7 +771,7 @@ nav{gap:12px}
 <div class="deathscr" id="deathScr" role="alertdialog" aria-label="Смерть">
   <div class="dbox"><img class="dpic" id="deathPic" src="img/death.jpg" alt="Смерть"></div>
   <p class="dtext" id="deathText"></p>
-  <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">↻ Заново</button><button class="btn" id="bDMenu">⌂ В лобби</button></div>
+  <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">↻ Заново</button><button class="btn" id="bDMenu">⌂ В меню</button></div>
 </div>
 <div class="menu" id="menu">
   <div class="garland" id="garland" aria-hidden="true"></div>
@@ -1060,7 +1060,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-01l';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-02a';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -5812,8 +5812,12 @@ function deathHide(){ if(!deathOn) return; deathOn = false; try { DEATH_MP3.paus
 function deathPicTick(){ if(deathOn && state === 'play' && P.dead <= 0) deathHide(); }
 // «Заново»: alone a new round from the first wave; online back on your feet at the HQ, in the same round
 $('bDAgain').onclick = () => { sfx('ui'); deathHide(); if(NET.on){ P.dead = 0; respawn(); startPlay(); } else newGame(); };
-// «В лобби»: to the shared lobby
-$('bDMenu').onclick = () => { sfx('ui'); deathHide(); P.dead = 0; P.hp = P.maxHp; $('menu').hidden = false; enterHub(); };
+// «В меню»: straight to the main menu. Alone the lost round stays lost («Новая игра» there starts the next one); online it leaves the server
+$('bDMenu').onclick = () => {
+  sfx('ui'); deathHide(); P.dead = 0; P.hp = P.maxHp;
+  if(NET.on || NET.joining || NET.hub){ netLeave(); return; }
+  started = false; openMenu(); if(G.phase === 'over') $('kicker').textContent = 'Вы погибли';
+};
 // the sound: a rising rush, then a deep hit, a dark brass chord and a gong ringing out in a big hall
 // the death sound: the recorded file sfx/death.mp3; if it is missing or cannot play, the synthesized hit below
 const DEATH_MP3 = new Audio('sfx/death.mp3'); DEATH_MP3.preload = 'auto';
