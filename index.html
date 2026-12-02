@@ -600,10 +600,12 @@ nav{gap:12px}
 @media (max-height:500px){.tgch{padding:7px 12px}.tgch i{width:30px;height:30px}}
 .corner{position:fixed;z-index:3;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));display:flex;gap:8px;align-items:stretch}
 .corner .inst{gap:8px}
+#bInstall{gap:8px;padding-left:5px !important}
+.instava{width:26px;height:26px;border-radius:50%;object-fit:cover;flex:none;box-shadow:0 0 0 1.5px rgba(255,255,255,.35)}
 .corner .inst .btn{width:auto;border-radius:999px;padding:6px 14px;font-size:13px;background:rgba(16,20,16,.82);backdrop-filter:blur(4px)}
 .mfoot{grid-template-columns:minmax(0,1fr)}
 @media (max-width:760px){.card{padding-top:52px}}
-@media (max-width:460px){.corner .inst{display:none}}
+@media (max-width:460px){#bDownload{display:none}.corner .inst .btn small{display:none}}
 @media (max-height:500px){
   .corner{flex-direction:column;align-items:flex-end;gap:6px}
   .corner .inst{flex-direction:column}.corner .inst .btn{padding:6px 12px}.corner .inst .btn small{display:none}
@@ -777,7 +779,7 @@ nav{gap:12px}
   <div class="garland" id="garland" aria-hidden="true"></div>
   <div class="corner">
     <div class="row inst" id="instRow">
-      <button class="btn" id="bInstall" hidden>Установить <small>на рабочий стол</small></button>
+      <button class="btn" id="bInstall" hidden><img class="instava" src="icons/icon-192.png?v=2" alt="" width="26" height="26">Установить <small>на рабочий стол</small></button>
       <a class="btn" id="bDownload" href="https://github.com/Kirspeek/robot/archive/refs/heads/main.zip" download>Скачать <small>.zip</small></a>
     </div>
   </div>
@@ -1060,7 +1062,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-02c';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-02d';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
