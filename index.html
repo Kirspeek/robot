@@ -1063,7 +1063,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-02h';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-02i';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4370,7 +4370,7 @@ addEventListener('appinstalled', () => { installEv = null; toast('Игра ус�
 // or when the game is already installed; Firefox and Safari never offer it
 const SAFARI_MAC = /Macintosh/.test(navigator.userAgent) && /Version\/\d+.*Safari/.test(navigator.userAgent) && !IOS;
 // a desktop shortcut with the robot icon, to drag onto the desktop and start the game from there:
-// on a Mac a zip with a .webloc whose Finder icon is the robot, on Windows (and the rest) a .url that takes its icon from the site
+// on a Mac a zip with the «Робот проти людей» app (it opens the game; the robot icon), on Windows (and the rest) a .url that takes its icon from the site
 const MACOS = /Macintosh/.test(navigator.userAgent) && !IOS;
 function getShortcut(){
   const a = document.createElement('a');
@@ -4381,7 +4381,7 @@ function getShortcut(){
     a.download = 'Робот проти людей.url';
   }
   document.body.appendChild(a); a.click(); setTimeout(() => { if(a.href.startsWith('blob:')) URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  toast(MACOS ? 'Іконку гри завантажено. Відкрийте «Завантаження» і перетягніть «Робот проти людей» на робочий стіл (якщо там zip — спершу двічі клацніть по ньому)'
+  toast(MACOS ? 'Програму гри завантажено. У «Завантаженнях» двічі клацніть по zip, перетягніть «Робот проти людей» на робочий стіл. Перший раз відкрийте її правою кнопкою → «Відкрити»'
     : 'Іконку гри завантажено. Перетягніть «Робот проти людей» із «Завантажень» на робочий стіл — і заходьте в гру звідти');
 }
 $('bInstall').onclick = async () => {
