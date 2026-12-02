@@ -1063,7 +1063,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-02f';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-02g';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4363,7 +4363,7 @@ if(IOS && !STANDALONE && !store.get('forpost.iosHintSeen')) $('iosHint').hidden 
 $('bIosHint').onclick = () => { $('iosHint').hidden = true; store.set('forpost.iosHintSeen', true); sfx('ui'); };
 // ---- installing on the desktop / home screen and playing offline
 let installEv = null;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; if(!STANDALONE) $('bInstall').hidden = false; });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('bInstall').hidden = false; });
 addEventListener('appinstalled', () => { installEv = null; toast('Игра установлена: ищите «Робот» на рабочем столе или в меню приложений'); });
 // the button is always there (except inside the installed app): with the browser's own prompt it installs at once,
 // otherwise it says how to do it in this browser — Chrome and Edge stop offering the prompt after a refusal, a change of icons,
@@ -4371,6 +4371,7 @@ addEventListener('appinstalled', () => { installEv = null; toast('Игра ус�
 const SAFARI_MAC = /Macintosh/.test(navigator.userAgent) && /Version\/\d+.*Safari/.test(navigator.userAgent) && !IOS;
 $('bInstall').onclick = async () => {
   sfx('ui');
+  if(STANDALONE){ toast('Гра вже встановлена: ви граєте в неї з іконки на екрані «Додому» чи робочому столі'); return; }
   if(installEv){ installEv.prompt(); try { await installEv.userChoice; } catch(e){} installEv = null; return; }
   if(IOS){ $('iosHint').hidden = false; showPanel('pMain'); $('menu').scrollTop = 0; return; }
   if(SAFARI_MAC){ toast('В Safari: меню «Файл» → «Добавить в Dock»'); return; }
@@ -4378,8 +4379,9 @@ $('bInstall').onclick = async () => {
   toast(TOUCH ? 'Меню браузера ⋮ → «Додати на головний екран» або «Встановити застосунок»'
     : 'Меню браузера ⋮ → «Трансляція, збереження й надсилання» → «Встановити сторінку як застосунок» (або значок ⊕ праворуч в адресному рядку). Якщо пункту немає — гра вже встановлена');
 };
-if(STANDALONE) $('instRow').hidden = true;
-else $('bInstall').hidden = false;
+// always visible, on phones too; inside the installed game it says so instead of offering to install again
+$('bInstall').hidden = false;
+if(STANDALONE){ const t = [...$('bInstall').childNodes].find(n => n.nodeType === 3 && n.data.trim()); if(t) t.data = 'Встановлено ✓ '; $('bInstall').querySelector('small').textContent = ''; $('bDownload').hidden = true; }
 if('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost'))
   addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(r => r.update()).catch(() => {}));
 function goFullscreen(){
