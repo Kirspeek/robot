@@ -676,7 +676,6 @@ nav{gap:12px}
       <button class="tb" data-a="KeyG"><b>Союзники</b></button>
       <button class="tb" data-a="KeyV"><b>Вид</b><small>1-е / 3-е лицо</small></button>
       <button class="tb" data-a="KeyT"><b>Волна</b><small>сейчас</small></button>
-      <button class="tb" data-a="KeyP"><b>Напарник</b><small>позвать / убрать</small></button>
       <button class="tb" data-a="KeyJ"><b>Їсти</b><small id="tFoodN">—</small></button>
       <button class="tb" data-a="KeyH"><b>Інша їжа</b></button>
     </div>
@@ -820,7 +819,6 @@ nav{gap:12px}
       <div class="tiles">
         <button class="btn tile" id="bNew"><i aria-hidden="true">↻</i><span>Новая игра</span><small>с начала</small></button>
         <button class="btn tile" id="bChar"><i aria-hidden="true">🤖</i><span>Персонаж</span><small id="charName">Солдат</small></button>
-        <button class="btn tile" id="bBuddy"><i aria-hidden="true">🤝</i><span>Напарник-бот</span><small id="buddyState">нет</small></button>
         <button class="btn tile" id="bNet"><i aria-hidden="true">🌐</i><span>Сервер · по сети</span><small id="netState">выкл</small></button>
         <button class="btn tile" id="bFriends"><i aria-hidden="true">💬</i><span>Друзья и чаты</span><small id="frBadge" class="frb">0</small></button>
         <button class="btn tile" id="bCreative"><i aria-hidden="true">🧱</i><span>Креатив</span><small id="crTile">свои карты</small></button>
@@ -866,7 +864,6 @@ nav{gap:12px}
         <kbd>Q</kbd><span>выпустить / вернуть ремонтного робота: сам лечит союзников, поднимает обломки, чинит стены</span>
         <kbd>I</kbd><span>свернуть / развернуть инвентарь</span>
         <kbd>G</kbd><span>союзники: за мной / держать позицию</span>
-        <kbd>P</kbd><span>позвать / убрать бота-напарника</span>
         <kbd>E</kbd><span>взять / поставить предмет (ЛКМ — бросить)</span>
         <span class="sep">Строительство</span>
         <kbd>B</kbd><span>строительство / оружие</span>
@@ -1063,7 +1060,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-02i';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-04a';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1090,6 +1087,7 @@ const store = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 Object.assign(S, store.get('forpost.settings') || {});
+try{ localStorage.removeItem('forpost.buddy'); }catch(e){}     // the bot partner is gone for good: forget his old on/off setting
 if(!store.get('forpost.perf1')){ S.sharp = Math.min(+S.sharp || 1.25, 1.25); store.set('forpost.perf1', 1); store.set('forpost.settings', S); }     // one-time: older saves had ×2
 // one world: the military base, and east of it a ruined radioactive street with bunker № 7 at its north end.
 // The bunker part is built in its own coordinates and shifted by BX metres to the east.
@@ -4004,7 +4002,7 @@ function nearSlot(){
 // ---------- climbing into your own (blue) robots ----------
 function nearAlly(){
   let best = null, bd = 3.5;
-  for(const a of allies){ if(a.dead || a.fall > 0 || a.buddy || a.T.c < 0) continue; const d = Math.hypot(a.p.x - P.pos.x, a.p.z - P.pos.z) - a.R.r - P.r; if(d < bd){ bd = d; best = a; } }
+  for(const a of allies){ if(a.dead || a.fall > 0 || a.T.c < 0) continue; const d = Math.hypot(a.p.x - P.pos.x, a.p.z - P.pos.z) - a.R.r - P.r; if(d < bd){ bd = d; best = a; } }
   return best;
 }
 function hideBody(i, on){ const s = slots[i]; if(!s){ RIGS[i].root.visible = !on; return; } RIGS[i].root.visible = !on; if(on){ s.label.visible = false; if(s.col){ COLS.splice(COLS.indexOf(s.col), 1); s.col = null; } } }
@@ -4056,6 +4054,7 @@ function pilotOut(destroyed){
   else { toast(`${CHARS[c].name} снова воюет за вас`); sfx('stomp'); }
 }
 function dropRobot(b){
+  if(!b || !ETYPES[b.type]) return;     // unknown types (such as the removed bot partner from an old client) never spawn
   const u = makeUnit(b.type); u.id = ++UNIT_ID;
   u.p.set(b.x, 0, b.z); u.v.set(0, 0, 0);
   Object.assign(u, {state:'ally', hp:b.hp, max:b.max, face:b.face, walk:0, cd:1, dead:false, fall:0, hx:u.p.x, hz:u.p.z,
@@ -4139,7 +4138,6 @@ function keyAction(code){
   else if(e.code === 'KeyH') foodNext();
   else if(e.code === 'KeyL') peeToggle();
   else if(e.code === 'KeyG') toggleAllyMode();
-  else if((e.code === 'KeyP' || e.code === 'KeyN') && !e.repeat) buddyToggle();
   else if(e.code === 'KeyQ') toggleDrone();
   else if(e.code === 'KeyI'){ $('inv').classList.toggle('min'); sfx('tick'); }
   else if(e.code === 'KeyV') setView(!S.fp);
@@ -4615,7 +4613,6 @@ const ETYPES = {
   red:    {c:4, hp:450,  speed:2.9, dmg:30,  rate:.8,  range:22,  acc:.55, reward:80, parts:20},
   groza:  {c:1, hp:600,  speed:2.7, dmg:40,  rate:.7,  range:24,  acc:.55, reward:100, parts:25},
   bastion:{c:5, hp:700,  speed:2.5, dmg:55,  rate:.5,  range:28,  acc:.55, reward:120, parts:30, splash:3},
-  buddy:  {c:0, hp:220,  speed:5.2, dmg:14,  rate:4,   range:26,  acc:.6,  reward:0, parts:0, buddy:true},   // the bot partner (a soldier), never in a wave
   drone:  {c:-1, name:'Жало', make:mkDrone, hp:60, speed:6.5, dmg:5, rate:4, range:17, acc:.45, reward:15, parts:5},
   bug:    {c:-1, name:'Клоп', make:mkBug, hp:45, speed:6.8, dmg:55, rate:1, range:1.4, melee:true, kamikaze:true, splash:3.2, reward:12, parts:3},
   sniper: {c:-1, name:'Игла', make:mkSniper, hp:160, speed:3.4, dmg:38, rate:.45, range:42, acc:.72, reward:50, parts:12},
@@ -5080,6 +5077,7 @@ function makeUnit(type){
   return e;
 }
 function spawnEnemy(type){
+  if(!ETYPES[type]) return null;
   const e = makeUnit(type), T = e.T; e.id = ++UNIT_ID;
   // wave 1 as it was; then every wave: +20% armour, +12% damage, faster fire and feet, better aim; and elite robots (gold lights)
   const hard = waveHard(G.wave), ez = easyK(G.wave), elite = G.wave >= 4 && rnd() < Math.min(.45, (G.wave <= 5 ? .04 : .12) + hard*.05);
@@ -5359,7 +5357,6 @@ function damageAlly(a, d){
   if(!a || a.dead || a.fall > 0) return;
   hitFx(a, d);
   a.hp -= d;
-  if(a.hp <= 0 && a.buddy){ buddyDown(a); return; }
   if(a.hp <= 0){ toast(`${tname(a.T)} выведен из строя. Его можно починить снова`, true); makeWreck(a); }
 }
 function damagePlayer(d, quiet){
@@ -5509,9 +5506,9 @@ function playerInLine(from, to){
 function allyShoot(a, from, to, foe){
   const T = a.T, hit = rnd() < Math.min(.95, (T.acc || .6) + .2), end = _c.copy(to);
   if(!hit){ end.x += rr(-1.2, 1.2); end.y += rr(-.4, 1); end.z += rr(-1.2, 1.2); }
-  const tc_ = a.buddy ? 0xffe08a : 0x6fe0ff; a.aimT = .6;
-  tracer(from, end, tc_); emit(SPARK, from.x, from.y, from.z, 3, a.buddy ? 0xffd080 : 0x9fe8ff, 2, .15, 0); if(NET.host) netFx(0, from, end, tc_);
-  sfxAt(a.buddy ? 'shot' : 'eshot', from);
+  const tc_ = 0x6fe0ff;
+  tracer(from, end, tc_); emit(SPARK, from.x, from.y, from.z, 3, 0x9fe8ff, 2, .15, 0); if(NET.host) netFx(0, from, end, tc_);
+  sfxAt('eshot', from);
   if(hit) damageEnemy(foe, T.dmg, 'ally');
   if(T.splash) explode(end, T.splash, T.dmg*.6, 'ally');
 }
@@ -5579,11 +5576,11 @@ function updateAllies(dt){
       // no one to fight: they go where they like — around the player (or the spot they hold), stop, look about, wander on
       const M = a.mind || (a.mind = {t:0, look:a.face, lt:0, hurry:false});
       const fol = allyMode === 'follow' && P.dead <= 0, cx = fol ? P.pos.x : a.hx, cz = fol ? P.pos.z : a.hz;
-      const lim = a.buddy ? 18 : fol ? 10 + R.r*1.5 : 5 + R.r, far = Math.hypot(cx - p.x, cz - p.z);
+      const lim = fol ? 10 + R.r*1.5 : 5 + R.r, far = Math.hypot(cx - p.x, cz - p.z);
       M.t -= dt;
       if(M.wx === undefined || M.t <= 0 || (far > lim && !M.hurry) || Math.hypot(M.wx - cx, M.wz - cz) > lim){
         M.hurry = far > lim;
-        mindSpot(M, cx, cz, M.hurry ? 2 + R.r : (a.buddy ? 3 : 2.5 + R.r*1.2), M.hurry ? 4 + R.r : lim*.75, R.r*.8);
+        mindSpot(M, cx, cz, M.hurry ? 2 + R.r : 2.5 + R.r*1.2, M.hurry ? 4 + R.r : lim*.75, R.r*.8);
         M.t = M.hurry ? 3 : rr(4, 10);
       }
       const nav = navPoint(p, M.wx, M.wz), left = Math.hypot(M.wx - p.x, M.wz - p.z);
@@ -5605,59 +5602,10 @@ function updateAllies(dt){
     let d = wantF - a.face; d = Math.atan2(Math.sin(d), Math.cos(d)); a.face += d*Math.min(1, 6*dt);
     a.walk += dt*hs*R.stride;
     animateRig(R, a.walk, Math.min(1, hs/T.speed), 0, a.punch, false, 0); poseAlive(a, dt);
-    if(a.buddy){ a.aimT = Math.max(0, (a.aimT || 0) - dt); if((foe || a.aimT > 0) && R.arms) for(const A of R.arms){ A.sh.rotation.set(-1.45, 0, 0); A.el.rotation.x = 0; } }
     a.g.position.set(p.x, 0, p.z); a.g.rotation.y = a.face;
   });
 }
 
-// ---------- the bot partner: a soldier who fights at your side. N (or the menu) calls him and sends him away at any time.
-// He works without internet. Shot down, he falls and comes back to you a little later; he is not a robot, so no one can get into him.
-let BUDDY = null, BUDDY_ON = !!store.get('forpost.buddy');
-const BUDDY_NAME = 'Бот · напарник';
-function buddyAllowed(){ return !NET.guest && !NET.hub; }
-function buddySpawn(){
-  const u = makeUnit('buddy'); u.id = ++UNIT_ID; u.buddy = true;
-  const a = P.face + Math.PI*.75, x = P.pos.x + Math.sin(a)*2.2, z = P.pos.z + Math.cos(a)*2.2;
-  u.p.set(x, 0, z); collideXZ(u.p); u.v.set(0, 0, 0);
-  Object.assign(u, {state:'ally', hp:u.T.hp, max:u.T.hp, face:P.face, walk:0, cd:1, dead:false, fall:0, hx:x, hz:z, sideT:0, side:1, chkT:1.2, cx:x, cz:z, punch:0, smokeT:0, downT:0, hitT:0});
-  setGlow(u, 'ally'); tintRig(u.R, 1); u.R.root.rotation.set(0, 0, 0); u.R.root.position.set(0, 0, 0);
-  if(!u.label){ u.label = new THREE.Sprite(new THREE.SpriteMaterial({map:nameTex(BUDDY_NAME), depthWrite:false, transparent:true})); u.label.scale.set(1.3, .33, 1); u.label.position.y = u.R.h + .95; u.g.add(u.label); }
-  u.g.position.copy(u.p); u.g.rotation.y = u.face; u.bg.visible = u.fill.visible = false;
-  scene.add(u.g, u.bg, u.fill); allies.push(u);
-  emit(SPARK, u.p.x, 1, u.p.z, 20, 0x6fe0ff, 3, .5); sfx('place');
-  return BUDDY = u;
-}
-function buddyRemove(){
-  const u = BUDDY; BUDDY = null; if(!u) return;
-  emit(SPARK, u.p.x, 1, u.p.z, 20, 0x6fe0ff, 3, .5);
-  if(allies.includes(u) || u.downT > 0){ u.downT = 0; u.dead = false; removeUnit(u); }
-}
-function buddyToggle(){
-  if(!buddyAllowed()){ toast(NET.hub ? 'В лобби не воюют: напарника можно позвать в бою' : 'Напарника зовёт первый игрок на сервере', true); sfx('err'); return; }
-  BUDDY_ON = !BUDDY_ON; store.set('forpost.buddy', BUDDY_ON ? 1 : 0);
-  if(!BUDDY_ON){ buddyRemove(); toast('Напарник ушёл. Вы играете один'); }
-  else { if(state === 'play' && !BUDDY) buddySpawn(); toast('Напарник с вами. Убрать — P'); }
-  sfx('tick'); buddyUI();
-}
-function buddyUI(){ const b = $('buddyState'); if(b) b.textContent = BUDDY_ON ? 'с вами' : 'нет'; }
-// shot down: he falls, lies a while and then comes back next to you
-function buddyDown(u){
-  const i = allies.indexOf(u); if(i >= 0) allies.splice(i, 1);
-  u.dead = true; u.downT = 12; u.fall = 0; u.dv = 0; u.kv = null; u.hitT = 0;
-  toast('Напарника подстрелили. Он вернётся через 12 секунд', true);
-  emit(SPARK, u.p.x, 1, u.p.z, 14, 0xffb050, 4, .5); sfxAt('crash', u.p);
-}
-function updateBuddy(dt){
-  if(BUDDY && !BUDDY.downT && !allies.includes(BUDDY)) BUDDY = null;        // a new game or a reset took everyone away
-  if(!BUDDY_ON || !buddyAllowed() || state !== 'play'){ if(BUDDY && !buddyAllowed()) buddyRemove(); return; }
-  if(!BUDDY){ if(P.dead <= 0) buddySpawn(); return; }
-  const u = BUDDY;
-  if(u.downT > 0){
-    if(u.fall < 1){ u.fall = Math.min(1, u.fall + dt*1.6); poseFall(u); }
-    u.downT -= dt;
-    if(u.downT <= 0){ scene.remove(u.g, u.bg, u.fill); EPOOL[u.type].push(u); BUDDY = null; if(P.dead <= 0){ buddySpawn(); toast('Напарник вернулся'); } }
-  }
-}
 function toggleAllyMode(){
   if(NET.guest){ toast('Союзниками командует первый игрок'); return; }
   if(!allies.length){ toast('Союзников пока нет. Почините подбитого робота: подойдите и нажмите F'); return; }
@@ -5972,7 +5920,7 @@ function setBuild(on){
   $('bar').classList.toggle('dim', !on);
   $('hint').innerHTML = on
     ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить<br><kbd>R</kbd> повернуть · <kbd>1–9</kbd> тип · <kbd>B</kbd> к оружию'
-    : '<kbd>ЛКМ</kbd> огонь · <kbd>R</kbd> перезарядка · <kbd>B</kbd> строить<br><kbd>F</kbd> починить робота<br><kbd>Q</kbd> ремонтный робот · <kbd>G</kbd> союзники · <kbd>P</kbd> напарник';
+    : '<kbd>ЛКМ</kbd> огонь · <kbd>R</kbd> перезарядка · <kbd>B</kbd> строить<br><kbd>F</kbd> починить робота<br><kbd>Q</kbd> ремонтный робот · <kbd>G</kbd> союзники';
   if(!on){ ghost.visible = false; $('tip').textContent = ''; }
   renderBar(); touchLabels();
 }
@@ -6035,8 +5983,6 @@ $('bShop').onclick = () => { sfx('ui'); openShop(); };
 $('bAcc').onclick = () => { sfx('ui'); openCard(DEV, myName()); };
 $('shopTabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; sfx('tick'); SHOP_TAB = b.dataset.t; renderShop(); };
 ecoUI();
-$('bBuddy').onclick = () => { sfx('ui'); buddyToggle(); };
-buddyUI();
 document.querySelectorAll('#mapList .chr').forEach(b => b.classList.toggle('on', b.dataset.map === MAP));
 function pickMap(m){
   sfx('ui');
@@ -6372,7 +6318,7 @@ function netOnMessage(m, from){
     case 'hurt': damagePlayer(m.d); break;
     case 'pilotok': if(NET.guest && !pilotStart(m)) netSend({...m, t:'unpilot', d:0}); break;
     // requests to the leader
-    case 'pilot': if(NET.host){ const a = allies.find(u => u.id === m.id && !u.buddy && u.T.c >= 0), q = PEERS.get(from);
+    case 'pilot': if(NET.host){ const a = allies.find(u => u.id === m.id && u.T.c >= 0), q = PEERS.get(from);
       const d = a && q && Math.hypot(a.p.x - q.p.x, a.p.z - q.p.z) < a.R.r + 6 ? takeRobot(a) : null;
       netSendTo(from, d ? {t:'pilotok', ...d} : {t:'toast', m:'Этот робот уже занят или далеко', bad:1}); } break;
     case 'unpilot': if(NET.host) dropRobot(m); break;
@@ -7322,7 +7268,7 @@ function frame(now){
   if(state === 'play') updatePlayer(dt);
   if(NET.hub){}
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); }
-  else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateBuddy(dt); updateWrecks(dt); updateDrone(dt); }
+  else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint();
   updateWorld(dt);
   updateCamera(dt);
@@ -8435,7 +8381,7 @@ setTimeout(function recheck(){
 // parcel kept on the brokers under the nickname. With the nickname and the password it opens on any device; logging out saves it
 // and clears this device. The password never leaves the device: it only makes the key (PBKDF2, 250 000 rounds) ----------
 const ACC_KEYS = ['forpost.dev', 'forpost.first', 'forpost.key', 'forpost.name', 'forpost.nickKey', 'forpost.nickOk', 'forpost.eco', 'forpost.char',
-  'forpost.friends', 'forpost.freqIn', 'forpost.freqOut', 'forpost.unread', 'forpost.ct', 'forpost.buddy'];
+  'forpost.friends', 'forpost.freqIn', 'forpost.freqOut', 'forpost.unread', 'forpost.ct'];
 const ACC = {key:null, last:'', saved:0, wait:null, busy:false, mode:'login'};
 async function accDerive(pass, salt){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
