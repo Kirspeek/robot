@@ -419,6 +419,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .llog .sys{color:var(--muted);font-style:italic}
 .netplayers span{font:500 12px var(--f-body);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
 input.txt{font:500 15px var(--f-body);color:var(--fg);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:10px;padding:9px 12px;user-select:text;-webkit-user-select:text}
+#allQ{width:100%;box-sizing:border-box;font-size:16px;-webkit-appearance:none;appearance:none;margin:2px 0 4px}     /* 16 px: iPhones do not zoom in on it */
 #sLang,.sel{font:500 15px var(--f-body);color:var(--fg);background:#1d2116;border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%;cursor:pointer}
 input.txt:focus{outline:2px solid var(--accent);outline-offset:1px}
 .lside{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 48px);display:grid;gap:8px}
@@ -1025,6 +1026,7 @@ nav{gap:12px}
     <section class="panel" id="pAll" hidden>
       <h2>Все игроки</h2>
       <p class="note" id="allText">Все, кто когда-либо заходил в игру. Зелёная точка — сейчас на сайте.</p>
+      <input class="txt" id="allQ" type="search" maxlength="18" autocomplete="off" spellcheck="false" aria-label="Поиск по никнейму" placeholder="🔍 Поиск по никнейму">
       <div class="slist alllist" id="allList"></div>
       <button class="btn back">Назад</button>
     </section>
@@ -1082,7 +1084,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05c';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05d';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -7561,8 +7563,13 @@ function ago(t){
 function renderAll(){
   const now = Date.now(), here = new Set(); for(const p of SITE.pres.values()) if(p.d && now - p.h < 180000) here.add(p.d);
   here.add(DEV);
-  const list = [...SITE.users.entries()].sort((a, b) => here.has(b[0]) - here.has(a[0]) || b[1].l - a[1].l);
+  // search by nickname: case and ё/е do not matter; names that start with the query come first
+  const norm = t => String(t).toLowerCase().replace(/ё/g, 'е').trim(), q = norm($('allQ').value);
+  let list = [...SITE.users.entries()];
+  if(q) list = list.filter(([, u]) => norm(u.n).includes(q));
+  list.sort((a, b) => (q ? norm(b[1].n).startsWith(q) - norm(a[1].n).startsWith(q) : 0) || here.has(b[0]) - here.has(a[0]) || b[1].l - a[1].l);
   const box = $('allList'); box.textContent = '';
+  if(q && !list.length){ const p = document.createElement('p'); p.className = 'note'; p.textContent = 'Никого не нашли. Проверьте ник: игрок должен хотя бы раз зайти в игру.'; box.appendChild(p); }
   for(const [d, u] of list.slice(0, 500)){
     const el = document.createElement('div'); el.className = 'srv' + (here.has(d) ? ' live' : '');
     const info = document.createElement('div'), nm = document.createElement('b'), sm = document.createElement('small'), dot = document.createElement('i');
@@ -7575,11 +7582,15 @@ function renderAll(){
     if(d !== DEV){ el.style.cursor = 'pointer'; el.onclick = () => { sfx('ui'); openCard(d, u.n); }; }
     el.append(info, act, w); box.appendChild(el);
   }
-  $('allText').textContent = 'Все, кто когда-либо заходил в игру. Зелёная точка — сейчас на сайте.' + (SITE.users.size > 500 ? ' Показаны последние 500.' : '');
+  $('allText').textContent = 'Все, кто когда-либо заходил в игру. Зелёная точка — сейчас на сайте.' + (list.length > 500 ? ' Показаны первые 500: уточните поиск.' : '');
 }
-$('bAll').onclick = () => { sfx('ui'); renderAll(); showPanel('pAll'); };
+$('bAll').onclick = () => { sfx('ui'); $('allQ').value = ''; renderAll(); showPanel('pAll'); };
+$('allQ').oninput = () => { clearTimeout(SITE.qt); SITE.qt = setTimeout(renderAll, 120); };
+$('allQ').onkeydown = e => {     // typing a name never reaches the game's keys; Esc clears the search, and on an empty one goes back as usual
+  if(e.key === 'Escape' && !$('allQ').value){ $('allQ').blur(); return; }
+  e.stopPropagation(); if(e.key === 'Escape'){ e.preventDefault(); $('allQ').value = ''; renderAll(); } };
 $('bFriends').onclick = () => { sfx('ui'); showPanel('pFriends'); renderFriends(); };
-$('bFind').onclick = () => { sfx('ui'); renderAll(); showPanel('pAll'); };
+$('bFind').onclick = () => { sfx('ui'); $('allQ').value = ''; renderAll(); showPanel('pAll'); if(!TOUCH) setTimeout(() => $('allQ').focus(), 50); };     // find a friend: straight to the nickname search
 $('bDmSend').onclick = () => sendText();
 $('dmIn').addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Enter') sendText(); });
 $('bCall').onclick = () => { sfx('ui'); callStart(FR.open); };
