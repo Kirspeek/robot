@@ -7339,7 +7339,8 @@ function frame(now){
   const focus = started ? P.pos : tgt.set(0, 0, 0);
   sun.position.copy(focus).addScaledVector(SUN_DIR, 120); sun.target.position.copy(focus);
   sky.position.copy(camera.position);
-  if(!VID.open && (state !== 'menu' || (started ? (SKIP = !SKIP) : $('menu').hidden))){     // behind the main menu's picture the map is not drawn if((SHADOW_T = (SHADOW_T + 1) % SHADOW_N) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
+  // behind the main menu's picture the map is not drawn
+  if(!VID.open && (state !== 'menu' || (started ? (SKIP = !SKIP) : $('menu').hidden))){ if((SHADOW_T = (SHADOW_T + 1) % SHADOW_N) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
   requestAnimationFrame(frame);
 }
 
