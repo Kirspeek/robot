@@ -107,6 +107,15 @@ button{font:inherit;color:inherit}
 .phase .hqbar span{font:inherit}
 .hqbar i,.hp i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;display:block}
 .hqbar em{display:block;height:100%;width:100%;background:var(--accent)}
+/* the mini-boss's lives, across the top of the screen under the wave timer */
+.bossbar{position:absolute;top:118px;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 32px));display:grid;justify-items:center;gap:4px;pointer-events:none;
+  background:rgba(14,8,22,.78);border:1px solid rgba(180,75,255,.55);border-radius:12px;padding:7px 14px 9px;box-shadow:0 0 22px rgba(180,75,255,.25)}
+.bossbar b{font:400 14px var(--f-head);letter-spacing:.14em;color:#d9a8ff;text-transform:uppercase}
+.bossbar i{display:block;width:100%;height:12px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}
+.bossbar em{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff3b3b,#b44bff);transition:width .2s}
+.bossbar small{font:500 11px var(--f-mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.touch .bossbar{top:max(84px,calc(env(safe-area-inset-top) + 78px));width:min(300px,64vw);padding:5px 10px 7px}
+.touch .bossbar b{font-size:11px}.touch .bossbar i{height:9px}
 .hp em{display:block;height:100%;width:100%;background:var(--ok)}
 .vitals{position:absolute;right:16px;bottom:18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:grid;gap:8px;width:210px}
 .hp{display:flex;align-items:center;gap:8px;font:500 11px var(--f-mono);color:var(--muted)}
@@ -645,6 +654,7 @@ nav{gap:12px}
     <b id="phaseTitle">ПОДГОТОВКА</b><span id="phaseTime">5:00</span><small id="phaseSub"></small>
     <div class="hqbar" hidden><span>Штаб</span><i><em id="hqFill"></em></i></div>
   </div>
+  <div class="bossbar" id="bossBar" hidden><b id="bossName">Колосс</b><i><em id="bossFill"></em></i><small id="bossHp"></small></div>
   <div class="vitals">
     <div class="hp"><span>HP</span><i><em id="hpFill"></em></i><b id="hpText">100</b></div>
     <div class="ammo"><b id="ammo">30</b><small id="ammoSub">/ 30</small><span id="wname">автомат</span></div>
@@ -923,6 +933,10 @@ nav{gap:12px}
         <option value="none">Без шапки</option></select></label>
       <label class="chk">Шапки Деда Мороза на роботах <input type="checkbox" id="sRhat"></label>
       <label class="chk">Снегопад <input type="checkbox" id="sSnow"></label>
+      <div class="set adm"><span class="top">Код администратора</span>
+        <div class="crnew"><input class="txt" id="admCode" type="password" inputmode="numeric" maxlength="16" autocomplete="off" aria-label="Код администратора" placeholder="Код"><button class="btn" id="bAdm" type="button">Ввести</button></div>
+        <div class="crnew" id="admWave" hidden><input class="txt" id="admN" type="number" inputmode="numeric" min="1" max="500" value="10" aria-label="Номер волны"><button class="btn" id="bAdmGo" type="button">Начать волну</button></div>
+      </div>
       <div class="row"><button class="btn" id="bDefaults">По умолчанию</button><button class="btn back">Назад</button></div>
     </section>
 
@@ -1084,7 +1098,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05d';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05e';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4641,8 +4655,15 @@ const ETYPES = {
   bug:    {c:-1, name:'Клоп', make:mkBug, hp:45, speed:6.8, dmg:55, rate:1, range:1.4, melee:true, kamikaze:true, splash:3.2, reward:12, parts:3},
   sniper: {c:-1, name:'Игла', make:mkSniper, hp:160, speed:3.4, dmg:38, rate:.45, range:42, acc:.72, reward:50, parts:12},
   brute:  {c:-1, name:'Молот', make:mkBrute, hp:950, speed:2.7, dmg:75, rate:.6, range:2.4, melee:true, splash:2.2, reward:140, parts:35},
-  titan:  {c:6, hp:2200, speed:2.3, dmg:120, rate:.5,  range:3,   melee:true, reward:300, parts:80, splash:3.5}
+  titan:  {c:6, hp:2200, speed:2.3, dmg:120, rate:.5,  range:3,   melee:true, reward:300, parts:80, splash:3.5},
+  // the mini-boss of every 10th wave: a titan 1.4 times bigger with violet lights; it is not left as a wreck (no repairing or climbing in)
+  boss:   {c:-1, name:'Колосс', make:mkBoss, hp:6000, speed:2.1, dmg:150, rate:.5, range:3.6, melee:true, reward:1500, parts:200, splash:4.5, boss:true}
 };
+function mkBoss(){
+  const R = CHARS[6].make(), k = 1.4;
+  R.root.scale.setScalar(k); R.r *= k; R.h *= k; if(R.stride) R.stride /= k;
+  return R;
+}
 // the first five waves are gentler: fewer robots, weaker armour and damage, slower growth, rare elite only from the 4th, no titan before the 10th.
 // Waves 6–9 catch up step by step, and from the 10th on the game is exactly as before (no jump after the 5th)
 const EASY_N = [.6, .65, .7, .75, .8], EASY_K = [.55, .65, .72, .8, .9];
@@ -4665,6 +4686,8 @@ function waveList(n){
   if(n >= 2){ add('bronze', n); add('guard', Math.floor(n/2)); if(n >= 3) add('spider', Math.floor(n/3)); if(n >= 3) add('red', Math.floor((n - 1)/3)); if(n >= 4) add('groza', Math.floor((n - 2)/4)); }
   for(let i = L.length - 1; i > 0; i--){ const j = Math.floor(rnd()*(i + 1)); [L[i], L[j]] = [L[j], L[i]]; }
   if(n <= 5){ for(let i = L.length - 1; i >= 0; i--) if(L[i] === 'titan') L.splice(i, 1); L.length = Math.max(3, Math.round(L.length*easyN(n))); }
+  // every 10th wave: the mini-boss, and far fewer robots around it (no titans)
+  if(n % 10 === 0){ for(let i = L.length - 1; i >= 0; i--) if(L[i] === 'titan') L.splice(i, 1); L.length = Math.max(6, Math.round(L.length*.3)); L.splice(2, 0, 'boss'); }
   return L;
 }
 
@@ -5105,13 +5128,16 @@ function spawnEnemy(type){
   const e = makeUnit(type), T = e.T; e.id = ++UNIT_ID;
   // wave 1 as it was; then every wave: +20% armour, +12% damage, faster fire and feet, better aim; and elite robots (gold lights)
   const hard = waveHard(G.wave), ez = easyK(G.wave), elite = G.wave >= 4 && rnd() < Math.min(.45, (G.wave <= 5 ? .04 : .12) + hard*.05);
-  const k = (1 + hard*0.2)*(elite ? 1.6 : 1)*ez;
-  e.dk = (1 + hard*.12)*(elite ? 1.3 : 1)*ez; e.rk = 1 + Math.min(.6, hard*.06); e.sk = 1 + Math.min(.35, hard*.04); e.ab = Math.min(.25, hard*.03); e.elite = elite;
+  const k = T.boss ? 1 + hard*.1 : (1 + hard*0.2)*(elite ? 1.6 : 1)*ez;
+  e.dk = T.boss ? 1 + hard*.06 : (1 + hard*.12)*(elite ? 1.3 : 1)*ez; e.rk = 1 + Math.min(.6, hard*.06); e.sk = 1 + Math.min(.35, hard*.04); e.ab = Math.min(.25, hard*.03); e.elite = elite;
   e.hq = BUNKER_ON && rnd() < .5 ? BHQ : HQ;     // half the wave storms the base, half goes up the radioactive street to the bunker
   if(e.hq === HQ) e.p.set(rr(-55, 55), 0, rr(150, 195)); else e.p.set(BX + rr(-6, 6), 0, rr(215, 245)); e.v.set(0, 0, 0);
   Object.assign(e, {state:'enemy', hp:T.hp*k, max:T.hp*k, face:Math.PI, walk:0, cd:rr(.5, 1.5), dead:false, chkT:1.2, cx:e.p.x, cz:e.p.z, sideT:0, side:1, punch:0, fall:0});
   setGlow(e, 'enemy'); tintRig(e.R, 1); e.R.root.rotation.set(0, 0, 0); e.R.root.position.y = 0;
   if(elite) for(const m of e.R.glow){ m.color.setHex(0xffb020); m.emissive.setHex(0xffb020); }
+  if(T.boss){ for(const m of e.R.glow){ m.color.setHex(0xb44bff); m.emissive.setHex(0xb44bff); }
+    banner('Мини-босс!', `${tname(T)} идёт на вас. Его жизни — вверху экрана`); sfx('alarm');
+    netSend({t:'banner', a:$('bannerT').textContent, b:$('bannerS').textContent, s:'alarm'}); }
   e.g.position.copy(e.p); e.g.rotation.y = e.face; e.bg.visible = e.fill.visible = false;
   scene.add(e.g, e.bg, e.fill); enemies.push(e); hitTargets.push(e.hit);
 }
@@ -5352,13 +5378,22 @@ function explode(pt, rad, dmg, src){
     for(const a of NET.host ? allies.concat(peerList()) : allies.slice()){ const da = Math.max(0, Math.hypot(a.p.x - pt.x, a.p.z - pt.z) - a.R.r); if(da < rad) damageAlly(a, dmg*(1 - da/rad)); }
   }
 }
+// the mini-boss goes up in a big blast (only for show: it hurts no one) and leaves nothing behind
+function bossDown(e){
+  const pt = new THREE.Vector3(e.p.x, e.R.h*.4, e.p.z);
+  burst(pt.x, pt.y, pt.z, 90, 0xb44bff, 12, 1.6); burst(pt.x, pt.y, pt.z, 60, 0xff9a3a, 9, 1.2); emit(PUFF, pt.x, pt.y, pt.z, 30, 0x45424c, 4, 3, -0.6, 1);
+  boomLight.position.copy(pt); boomLight.intensity = 5; sfxAt('boom', pt); shakeAt(pt, 1); if(NET.host) netFx(1, pt);
+  removeUnit(e);
+  banner('Мини-босс повержен!', `${tname(e.T)} уничтожен: +${e.T.reward} ◆ +${e.T.parts} ⚙`);
+  netSend({t:'banner', a:$('bannerT').textContent, b:$('bannerS').textContent});
+}
 // a destroyed robot does not blow up: it falls and stays as a wreck that can be repaired
 function damageEnemy(e, d, by = 'player'){
   if(e.dead) return;
   hitFx(e, d);
   if(NET.guest){ netSend({t:'hit', id:e.id, d:r1(d)}); return; }
   e.hp -= d;
-  if(e.hp <= 0){ killReward(e, by); makeWreck(e); }
+  if(e.hp <= 0){ killReward(e, by); if(e.T.boss) bossDown(e); else makeWreck(e); }
 }
 // every destroyed robot pays out: resources ◆ for building and spare parts ⚙ for repairs, whoever killed it
 function killReward(e, by){
@@ -6065,6 +6100,31 @@ function newGame(){
   startPlay(); if(CR){ setBuild(true); banner('Карта очищена', 'Стройте заново: B — строить'); } else banner('Подготовка', `5 минут, чтобы укрепить ${BUNKER_ON ? 'базу и бункер' : 'базу'}. Потом пойдут роботы`);
 }
 $('bPlay').onclick = startPlay;
+// ---------- the admin code (in the settings): lets you start any wave. Only its SHA-256 is kept here ----------
+const ADMIN_H = '92dcd1afadf9eb4b4ac8e2f933af850ef079f55581e4c49b9fb6f2917a4ce230';
+async function admOk(code){
+  if(!crypto.subtle) return false;
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(code).trim()));
+  return [...new Uint8Array(h)].map(x => x.toString(16).padStart(2, '0')).join('') === ADMIN_H;
+}
+function admUI(){ $('admWave').hidden = !store.get('forpost.admin'); }
+admUI();
+$('bAdm').onclick = async () => {
+  const ok = await admOk($('admCode').value); $('admCode').value = '';
+  if(!ok){ sfx('err'); toast('Неверный код', true); return; }
+  store.set('forpost.admin', 1); admUI(); sfx('tick'); toast('Код принят: можно начать любую волну');
+};
+$('admCode').onkeydown = e => { e.stopPropagation(); if(e.key === 'Enter') $('bAdm').click(); };
+$('admN').onkeydown = e => { e.stopPropagation(); if(e.key === 'Enter') $('bAdmGo').click(); };
+$('bAdmGo').onclick = () => {
+  if(!store.get('forpost.admin')) return;
+  if(NET.on || NET.joining || NET.hub || CR){ sfx('err'); toast('Выбрать волну можно только в обычной игре одному', true); return; }
+  const n = clamp(parseInt($('admN').value, 10) || 1, 1, 500); $('admN').value = n;
+  if(G.phase === 'over') newGame();
+  for(const u of enemies.slice()) removeUnit(u);
+  G.queue = []; G.wave = n - 1; if(P.dead > 0){ P.dead = 0; respawn(); }
+  sfx('ui'); startPlay(); startWave(); saveGame();
+};
 function exitToMenu(){
   sfx('ui');
   if(NET.on || NET.joining || NET.hub){ netLeave(); return; }
@@ -7283,6 +7343,16 @@ function updateWorld(dt){
   }
   for(const m of rig.glow) m.emissiveIntensity = m.userData.base*(0.9 + 0.15*Math.sin(time*2.5));
 }
+// the boss bar: shown while a mini-boss is alive (on a guest's screen too, from the host's robots)
+function bossUI(){
+  let b = null;
+  if(state === 'play' && !NET.hub) for(const u of NET.guest ? NET.units.values() : enemies) if(u.T.boss && u.state === 'enemy' && !u.dead && u.hp > 0){ b = u; break; }
+  const el = $('bossBar');
+  if(!b){ if(!el.hidden) el.hidden = true; return; }
+  if(el.hidden){ el.hidden = false; $('bossName').textContent = 'Мини-босс · ' + tname(b.T); }
+  $('bossFill').style.width = (100*clamp(b.hp/b.max, 0, 1)).toFixed(1) + '%';
+  $('bossHp').textContent = `${Math.ceil(b.hp)} / ${Math.ceil(b.max)}`;
+}
 let SKIP = false;
 function frame(now){
   const dt = clamp((now - last)/1000, 0, 0.05); last = now; time += dt;   // never backwards: the first frame's stamp can be older than the page clock
@@ -7291,7 +7361,7 @@ function frame(now){
   if(NET.hub){}
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
-  netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint();
+  netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
   updateWorld(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
