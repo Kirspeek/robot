@@ -623,7 +623,7 @@ nav{gap:12px}
   <div class="mode" id="mode"><i class="dot"></i><b id="modeName">БОЙ</b><span id="res" class="res">◆ 1500</span><span id="wallCount">стен: 0</span><span id="allyCount" class="ally"></span><span id="netHud" class="ally"></span></div>
   <div class="phase" id="phase">
     <b id="phaseTitle">ПОДГОТОВКА</b><span id="phaseTime">5:00</span><small id="phaseSub"></small>
-    <div class="hqbar"><span>Штаб</span><i><em id="hqFill"></em></i></div>
+    <div class="hqbar" hidden><span>Штаб</span><i><em id="hqFill"></em></i></div>
   </div>
   <div class="vitals">
     <div class="hp"><span>HP</span><i><em id="hpFill"></em></i><b id="hpText">100</b></div>
@@ -787,7 +787,7 @@ nav{gap:12px}
     <header class="mhead">
       <p class="kicker" id="kicker">Военная база · песочница</p>
       <h1>РОБОТ<br> <span>ПРОТИВ ЛЮДЕЙ</span></h1>
-      <p class="lede" id="lede">У вас 5 минут, чтобы укрепить базу стенами и колючей проволокой. Потом с юга пойдут роботы: они ломают стены и рвутся к штабу. Отстреливайтесь и чините оборону.</p>
+      <p class="lede" id="lede">У вас 5 минут, чтобы укрепить базу стенами и колючей проволокой. Потом с юга пойдут роботы: они охотятся на вас и ломают то, что вы построили. Штаб они не трогают. Отстреливайтесь и чините оборону.</p>
     </header>
 
     <nav id="pMain">
@@ -1060,7 +1060,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-04a';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-04b';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -5184,11 +5184,12 @@ function updateEnemies(dt){
   for(const e of enemies.slice()){
     if(e.dead) continue;
     const T = e.T, R = e.R, p = e.p;
-    // target: the player when close, otherwise the headquarters
-    // target: the nearest of the player and the repaired robots, when close; otherwise the headquarters
-    let foe = null, fd = 34;
-    if(P.dead <= 0){ const d = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); if(d < fd){ fd = d; foe = 'player'; } }
-    for(const a of NET.host ? allies.concat(peerList()) : allies){ if(a.fall > 0) continue; const d = Math.hypot(a.p.x - p.x, a.p.z - p.z); if(d < fd - 2){ fd = d; foe = a; } }
+    // target: the robots hunt the players wherever they are (and a repaired robot only when it is close and nearer);
+    // they never attack the headquarters. With every player down they gather by the base and wait
+    let foe = null, fd = Infinity;
+    if(P.dead <= 0){ fd = Math.hypot(P.pos.x - p.x, P.pos.z - p.z); foe = 'player'; }
+    if(NET.host) for(const q of peerList()){ if(q.dead || q.fall > 0) continue; const d = Math.hypot(q.p.x - p.x, q.p.z - p.z); if(d < fd){ fd = d; foe = q; } }
+    for(const a of allies){ if(a.fall > 0) continue; const d = Math.hypot(a.p.x - p.x, a.p.z - p.z); if(d < 34 && d < fd - 2){ fd = d; foe = a; } }
     let tx, tz, dT;
     if(foe === 'player'){ tx = P.pos.x; tz = P.pos.z; dT = fd - P.r; }
     else if(foe){ tx = foe.p.x; tz = foe.p.z; dT = fd - foe.R.r; }
@@ -5207,16 +5208,16 @@ function updateEnemies(dt){
     e.cd -= dt; e.punch = Math.max(0, e.punch - dt*3);
     let want = !e.idle; e.strafe = 0;
     const reach = T.range + R.r;
-    if(nav.direct && dT < reach){
+    if(foe && nav.direct && dT < reach){     // no one to fight: nothing to shoot (the headquarters is never a target)
       if(T.melee){
         if(foe !== 'player' || P.pos.y < R.h*0.6 + 0.5){ want = dT > T.range*0.6; if(e.cd <= 0){ e.cd = 1/(T.rate*(e.rk || 1)); melee(e, foe); } }
       } else {
-        const from = muzzleOf(R, e.face, _a), to = foe === 'player' ? _b.set(P.pos.x, P.pos.y + P.h*0.6, P.pos.z) : foe ? _b.set(tx, foe.R.h*0.55, tz) : _b.set(tx, 2.5, (e.hq || HQ).z1);
+        const from = muzzleOf(R, e.face, _a), to = foe === 'player' ? _b.set(P.pos.x, P.pos.y + P.h*0.6, P.pos.z) : _b.set(tx, foe.R.h*0.55, tz);
         const blk = losBlock(from, to);
         if(!blk){ want = dT > reach*0.55;
           // within range: not a statue — steps to one side or the other while it shoots
           if(!want && foe){ M.st -= dt; if(M.st <= 0){ M.st = rr(1.2, 3.2); M.sd = rnd() < .3 ? 0 : rnd() < .5 ? -1 : 1; } e.strafe = M.sd; }
-          if(e.cd <= 0){ e.cd = rr(.85, 1.15)/(T.rate*(e.rk || 1)); enemyShoot(e, from, to, foe === 'player' ? 'player' : foe ? 'ally' : 'hq', foe === 'player' ? null : foe); } }
+          if(e.cd <= 0){ e.cd = rr(.85, 1.15)/(T.rate*(e.rk || 1)); enemyShoot(e, from, to, foe === 'player' ? 'player' : 'ally', foe === 'player' ? null : foe); } }
         else if(blk.wall && e.cd <= 0 && dT < reach*0.8){
           e.cd = 1/(T.rate*(e.rk || 1)); _c.set(clamp(from.x, blk.x0, blk.x1), clamp(from.y, blk.y0, blk.y1), clamp(from.z, blk.z0, blk.z1));
           enemyShoot(e, from, _c, 'wall', blk.wall);
@@ -5283,7 +5284,6 @@ function enemyShoot(e, from, to, kind, wall){
   sfxAt('eshot', from);
   if(!hit) return;
   if(kind === 'player') damagePlayer(T.dmg*(e.dk || 1));
-  else if(kind === 'hq') damageHQ(T.dmg*(e.dk || 1), end);
   else if(kind === 'ally') damageAlly(wall, T.dmg*(e.dk || 1));
   else if(wall) hitWall(wall, T.dmg*(e.dk || 1)*1.5, end);
   if(T.splash) explode(end, T.splash, T.dmg*(e.dk || 1)*.6, 'enemy');
@@ -5298,7 +5298,7 @@ function melee(e, foe){
   const T = e.T; e.punch = 1; sfxAt('punch', e.p);
   { const ix = e.p.x + Math.sin(e.face)*(e.R.r + .8), iz = e.p.z + Math.cos(e.face)*(e.R.r + .8);
     emit(SPARK, ix, e.R.h*.5, iz, 14, 0xffe0a0, 7, .4); emit(PUFF, ix, .3, iz, 4, 0x8a8172, 2.5, .6, -0.5, 1); debris(ix, e.R.h*.4, iz, 2, 0x6e6a60, 4, .12); shakeAt({x:ix, z:iz}, .35); }
-  if(foe === 'player') damagePlayer(T.dmg*(e.dk || 1)); else if(foe) damageAlly(foe, T.dmg*(e.dk || 1)); else damageHQ(T.dmg*(e.dk || 1)*1.5, _c.set(e.p.x, 2, (e.hq || HQ).z1));
+  if(foe === 'player') damagePlayer(T.dmg*(e.dk || 1)); else if(foe) damageAlly(foe, T.dmg*(e.dk || 1));
   if(T.splash) explode(_c.set(e.p.x + Math.sin(e.face)*2, .5, e.p.z + Math.cos(e.face)*2), T.splash, T.dmg*(e.dk || 1)*.5, 'enemy');
 }
 
