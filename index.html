@@ -835,7 +835,7 @@ nav{gap:12px}
         <circle cx="60" cy="58" r="5" fill="#ece6d2"/>
       </svg>
       <div class="dtx"><b id="dialNow">…</b><span>играют сейчас</span>
-        <small id="dialSite">на сайте: …</small><small id="dialTotal">всего заходили: …</small><button class="allbtn" id="bAll" type="button">Все игроки →</button></div>
+        <small id="dialSite">на сайте: …</small><button class="allbtn" id="bAll" type="button">Все игроки →</button></div>
     </div>
 
       <div class="tiles">
@@ -1082,7 +1082,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05b';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05c';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -7532,11 +7532,9 @@ function siteRaw(topic, text, c){
 function renderDial(){
   const now = Date.now(); let play = 0, site = 0;
   for(const p of SITE.pres.values()){ if(now - p.h > 180000) continue; if(p.room === 'site') site++; else if(/^(w\d+|hub\d+|s[A-Z0-9]{5}|r[A-Z0-9]{5})$/.test(p.room)) play++; }
-  const total = Math.max(SITE.users.size, ...SITE.total.values(), 0);
   $('dialNow').textContent = SITE.cs ? play : '…';
   $('dialSite').textContent = SITE.cs ? `на сайте сейчас: ${Math.max(1, site)}` : 'подключаюсь к счётчику…';
-  $('dialTotal').textContent = SITE.cs ? `всего заходили: ${Math.max(total, 1)}` : '';
-  $('bAll').textContent = `Все игроки (${Math.max(SITE.users.size, 1)}) →`;
+  $('bAll').textContent = 'Все игроки →';     // only who is online is counted on screen, not how many ever came
   if(!$('pAll').hidden) renderAll();
   if(!$('pFriends').hidden) renderFriends(); else if(SITE.badgeT !== (SITE.badgeT = Math.floor(Date.now()/20000))) renderFriends();
   // the scale grows with the crowd: 10, 20, 50, 100, 200…
@@ -7577,7 +7575,7 @@ function renderAll(){
     if(d !== DEV){ el.style.cursor = 'pointer'; el.onclick = () => { sfx('ui'); openCard(d, u.n); }; }
     el.append(info, act, w); box.appendChild(el);
   }
-  $('allText').textContent = `Все, кто когда-либо заходил в игру: ${SITE.users.size}. Зелёная точка — сейчас на сайте.` + (SITE.users.size > 500 ? ' Показаны последние 500.' : '');
+  $('allText').textContent = 'Все, кто когда-либо заходил в игру. Зелёная точка — сейчас на сайте.' + (SITE.users.size > 500 ? ' Показаны последние 500.' : '');
 }
 $('bAll').onclick = () => { sfx('ui'); renderAll(); showPanel('pAll'); };
 $('bFriends').onclick = () => { sfx('ui'); showPanel('pFriends'); renderFriends(); };
