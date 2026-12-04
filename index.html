@@ -534,6 +534,16 @@ h1{margin:0;font-size:clamp(42px,5.2vw,64px);line-height:.9;color:transparent;
 h1 span{display:block;font-size:.6em;line-height:1.1;letter-spacing:.07em;margin-top:2px;
   background:linear-gradient(180deg,#ffe58a 0%,#d9b93e 60%,#b8962a 100%);-webkit-background-clip:text;background-clip:text}
 .lede{margin:0;font-size:14px;line-height:1.5}
+/* ---------- menu: a still red-and-blue picture (a soldier against a robot) instead of the 3D map going round ---------- */
+.menuart{position:fixed;inset:0;z-index:0;pointer-events:none;background:#0d63ff}
+.menuart svg{display:block;width:100%;height:100%}
+.menu.paused .menuart{display:none}
+@media (max-aspect-ratio:1/1){     /* tall screens: the picture keeps its shape, centred on the split; darker so the buttons read */
+  .menuart svg{position:absolute;top:0;left:50%;width:auto;height:100%;aspect-ratio:16/9;transform:translateX(-62.5%)}
+  .menuart::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,7,12,.5),rgba(5,7,12,.78))}
+}
+.menu:not(.paused){background:none}
+.menu > .card{position:relative;z-index:1}
 .garland{position:fixed;z-index:2;top:env(safe-area-inset-top,0px);left:0;right:0;height:64px;pointer-events:none}
 .mhead{padding-top:clamp(24px,3.6vw,46px)}
 .garland svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.garland path{fill:none;stroke:rgba(210,220,210,.38);stroke-width:1.5}
@@ -776,6 +786,58 @@ nav{gap:12px}
   <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">↻ Заново</button><button class="btn" id="bDMenu">⌂ В меню</button></div>
 </div>
 <div class="menu" id="menu">
+  <div class="menuart" aria-hidden="true">
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMaxYMid slice">
+      <defs>
+        <filter id="maGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <linearGradient id="maShade" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stop-color="#05070c" stop-opacity=".9"/><stop offset=".3" stop-color="#05070c" stop-opacity=".72"/>
+          <stop offset=".5" stop-color="#05070c" stop-opacity=".2"/><stop offset=".62" stop-color="#05070c" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="maVig" cx=".7" cy=".55" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+      </defs>
+      <!-- the two sides: people (blue) and robots (red), split on a slant like the game's icon -->
+      <rect width="1600" height="900" fill="#0d63ff"/>
+      <polygon points="1130,0 1600,0 1600,900 900,900" fill="#ff1a1a"/>
+      <polygon points="1118,0 1142,0 912,900 888,900" fill="#fff" opacity=".85" filter="url(#maGlow)"/>
+      <!-- big faint shapes behind: a gear on the red side, a star on the blue side -->
+      <g fill="none" stroke="#000" stroke-opacity=".13" stroke-width="34">
+        <circle cx="1420" cy="230" r="120"/><path d="M1420 60v50M1420 350v50M1250 230h50M1540 230h50M1300 110l35 35M1505 315l35 35M1540 110l-35 35M1335 315l-35 35"/>
+      </g>
+      <path d="M760 110l38 78 86 12-62 60 15 86-77-41-77 41 15-86-62-60 86-12z" fill="#000" fill-opacity=".12"/>
+      <g stroke="#0b0c10" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+        <!-- the soldier: helmet, glowing visor, shoulders and a rifle across the chest, looking right at the robot -->
+        <path d="M560 900 L610 760 Q620 735 650 728 L930 728 Q960 735 970 760 L1010 900 Z" fill="#2b2f3a"/>
+        <path d="M720 728 L730 668 L850 668 L860 728 Z" fill="#23262f"/>
+        <path d="M660 560 Q660 420 790 410 Q930 405 935 545 L935 600 Q935 660 870 668 L720 668 Q660 660 660 600 Z" fill="#30343f"/>
+        <path d="M640 548 Q640 395 795 388 Q955 385 958 540 L958 560 L640 560 Z" fill="#3a3f4c"/>
+        <path d="M630 552 L968 552 L968 584 L630 584 Z" fill="#2a2e38"/>
+        <path d="M800 600 L940 594 L944 640 L806 646 Z" fill="#5ff3ff" stroke-width="8" filter="url(#maGlow)"/>
+        <path d="M600 860 L1040 650 L1062 694 L622 904 Z" fill="#1d2027"/>
+        <path d="M1030 655 L1110 617 L1118 634 L1038 672 Z" fill="#1d2027"/>
+        <path d="M760 790 L800 790 L820 860 L780 860 Z" fill="#1d2027"/>
+        <!-- the robot: chamfered head, angry glowing eyes, antenna, heavy shoulders -->
+        <path d="M1050 900 L1110 700 L1180 680 L1460 680 L1530 700 L1590 900 Z" fill="#26282f"/>
+        <path d="M1020 900 L1060 720 L1170 700 L1150 900 Z" fill="#30333b"/>
+        <path d="M1620 900 L1580 720 L1470 700 L1490 900 Z" fill="#30333b"/>
+        <path d="M1240 680 L1250 640 L1390 640 L1400 680 Z" fill="#1f2127"/>
+        <path d="M1150 330 L1200 290 L1440 290 L1490 330 L1500 580 L1450 640 L1190 640 L1140 580 Z" fill="#2c2f37"/>
+        <path d="M1110 420 L1140 410 L1140 540 L1110 530 Z" fill="#23252c"/>
+        <path d="M1530 420 L1500 410 L1500 540 L1530 530 Z" fill="#23252c"/>
+        <path d="M1308 290 L1308 220 L1332 220 L1332 290 Z" fill="#23252c"/>
+        <circle cx="1320" cy="196" r="34" fill="#ffd23f" stroke-width="9" filter="url(#maGlow)"/>
+        <path d="M1185 430 L1295 452 L1290 500 L1185 488 Z" fill="#ffd23f" stroke-width="8" filter="url(#maGlow)"/>
+        <path d="M1455 430 L1345 452 L1350 500 L1455 488 Z" fill="#ffd23f" stroke-width="8" filter="url(#maGlow)"/>
+        <path d="M1230 575 L1410 575" fill="none" stroke-width="10"/>
+        <path d="M1270 562 L1270 588 M1320 562 L1320 588 M1370 562 L1370 588" fill="none" stroke-width="8"/>
+      </g>
+      <!-- light edges: blue on the soldier, red-orange on the robot -->
+      <path d="M648 548 Q650 400 795 394" fill="none" stroke="#8fd8ff" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+      <path d="M1157 334 L1204 297 L1300 297" fill="none" stroke="#ffb0a0" stroke-width="6" stroke-linecap="round" opacity=".6"/>
+      <rect width="1600" height="900" fill="url(#maVig)"/>
+      <rect width="1600" height="900" fill="url(#maShade)"/>
+    </svg>
+  </div>
   <div class="garland" id="garland" aria-hidden="true"></div>
   <div class="corner">
     <div class="row inst" id="instRow">
@@ -1060,7 +1122,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-04b';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-04c';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -7200,10 +7262,8 @@ function updatePlayer(dt){
     if(ROOM_LIGHT.k < .5) PRINTS.add(P.pos.x, P.pos.y, P.pos.z, P.face, stepT & 1 ? 1 : -1, clamp(rig.r/.45, 1, 3.5)); }
 }
 function updateCamera(dt){
-  if(state === 'menu' && !started){
-    const a = time*0.05;
-    const cx = BUNKER_ON ? BX/2 : 0, rad = BUNKER_ON ? 150 : 115;
-    camera.position.set(cx + Math.sin(a)*rad, BUNKER_ON ? 62 : 46, (BUNKER_ON ? 20 : 0) + Math.cos(a)*rad); camera.lookAt(cx, 4, 0);
+  if(state === 'menu' && !started){     // the main menu shows a still picture over the map: the camera stays put
+    camera.position.set(0, 46, 115); camera.lookAt(0, 4, 0);
     return;
   }
   heroGroup.visible = !S.fp && !DRIVE;
@@ -7279,7 +7339,7 @@ function frame(now){
   const focus = started ? P.pos : tgt.set(0, 0, 0);
   sun.position.copy(focus).addScaledVector(SUN_DIR, 120); sun.target.position.copy(focus);
   sky.position.copy(camera.position);
-  if(!VID.open && (state !== 'menu' || !started || (SKIP = !SKIP))){ if((SHADOW_T = (SHADOW_T + 1) % SHADOW_N) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
+  if(!VID.open && (state !== 'menu' || (started ? (SKIP = !SKIP) : $('menu').hidden))){     // behind the main menu's picture the map is not drawn if((SHADOW_T = (SHADOW_T + 1) % SHADOW_N) === 0) renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
   requestAnimationFrame(frame);
 }
 
