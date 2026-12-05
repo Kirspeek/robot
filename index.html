@@ -107,6 +107,13 @@ button{font:inherit;color:inherit}
 .phase .hqbar span{font:inherit}
 .hqbar i,.hp i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;display:block}
 .hqbar em{display:block;height:100%;width:100%;background:var(--accent)}
+/* the kiosk («Военторг»): upgrades for spare parts */
+.kgrid{display:grid;gap:8px;max-height:min(60vh,520px);overflow:auto;padding-right:2px}
+.khead{font:400 13px var(--f-head);letter-spacing:.12em;color:var(--accent);margin:8px 0 0;text-transform:uppercase}
+.krow{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}
+.krow b{display:block;font-weight:700}.krow small{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:2px}
+.krow .lv{color:var(--accent)}.krow .btn{width:auto;white-space:nowrap;padding:8px 12px}
+.krow .btn[disabled]{opacity:.55;cursor:default}
 /* the mini-boss's lives, across the top of the screen under the wave timer */
 .bossbar{position:absolute;top:118px;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 32px));display:grid;justify-items:center;gap:4px;pointer-events:none;
   background:rgba(14,8,22,.78);border:1px solid rgba(180,75,255,.55);border-radius:12px;padding:7px 14px 9px;box-shadow:0 0 22px rgba(180,75,255,.25)}
@@ -497,6 +504,7 @@ input.txt:focus{outline:2px solid var(--accent);outline-offset:1px}
 .tb.use{width:70px;height:70px;right:calc(var(--r) + 204px);bottom:calc(var(--b) + 6px)}
 .tb.fix,.tb.bx{width:60px;height:60px;right:calc(var(--r) + 190px);bottom:calc(var(--b) + 92px)}
 .tb.bf{width:60px;height:60px;right:calc(var(--r) + 178px);bottom:calc(var(--b) + 172px)}
+.tb.scrap{width:60px;height:60px;right:calc(var(--r) + 258px);bottom:calc(var(--b) + 92px)}
 .touch .bar.show{left:max(12px,env(safe-area-inset-left));bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + 92px);transform:none}
 .touch .slot b{font-size:9px;white-space:nowrap}
 .tb.who{width:64px;height:64px;right:calc(var(--r) + 110px);bottom:calc(var(--b) + 168px)}
@@ -504,7 +512,7 @@ input.txt:focus{outline:2px solid var(--accent);outline-offset:1px}
 @keyframes ctxin{from{transform:scale(.6);opacity:0}}
 .tb.bx,.tb.bf{display:none}
 .tc.build .tb.bx,.tc.build .tb.bf{display:grid}
-.tc.build .tb.use,.tc.build .tb.fix,.tc.build .tb.jump{display:none}
+.tc.build .tb.use,.tc.build .tb.fix,.tc.build .tb.scrap,.tc.build .tb.jump{display:none}
 .tb.dn{width:70px;height:70px;right:calc(var(--r) + 120px);bottom:calc(var(--b) + 84px)}
 .tc.car .tb.rel,.tc.car .tb.bld,.tc.heli .tb.rel,.tc.heli .tb.bld{display:none}
 .tc.car .tb.fire{background:rgba(40,130,45,.6);border-color:rgba(125,255,106,.6)}
@@ -689,6 +697,7 @@ nav{gap:12px}
     <button class="tb bld" data-a="KeyB" id="tBld"><b>Строить</b><small></small></button>
     <button class="tb use ctx" data-a="KeyE" id="tUse" hidden><b>Залезть</b></button>
     <button class="tb fix ctx" data-a="KeyF" id="tFix" hidden><b>Починить</b><small></small></button>
+    <button class="tb scrap ctx" data-a="KeyX" id="tScrap" hidden><b>Разобрать</b><small></small></button>
     <button class="tb dn ctx" data-a="ShiftLeft" id="tDown" hidden><b>Вниз</b><small>держать</small></button>
     <button class="tb pee ctx" data-a="KeyL" id="tPee" hidden><b>Пописати</b></button>
     <button class="tb who ctx" data-a="KeyY" id="tWho" hidden><b>👤</b><small id="tWhoN"></small></button>
@@ -1037,6 +1046,13 @@ nav{gap:12px}
       <button class="btn back">Назад</button>
     </section>
 
+    <section class="panel" id="pKiosk" hidden>
+      <h2>Военторг</h2>
+      <p class="note">Продавец на базе меняет запчасти на улучшения. Купленное остаётся у вас навсегда. Запчасти: <b id="kParts">0</b> ⚙</p>
+      <div class="kgrid" id="kBody"></div>
+      <button class="btn back">Назад</button>
+    </section>
+
     <section class="panel" id="pAll" hidden>
       <h2>Все игроки</h2>
       <p class="note" id="allText">Все, кто когда-либо заходил в игру. Зелёная точка — сейчас на сайте.</p>
@@ -1098,7 +1114,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05f';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05g';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1125,6 +1141,7 @@ const store = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 Object.assign(S, store.get('forpost.settings') || {});
+const KUP = store.get('forpost.kup') || {};     // upgrades bought at the kiosk «Военторг» (see there)
 try{ localStorage.removeItem('forpost.buddy'); }catch(e){}     // the bot partner is gone for good: forget his old on/off setting
 if(!store.get('forpost.perf1')){ S.sharp = Math.min(+S.sharp || 1.25, 1.25); store.set('forpost.perf1', 1); store.set('forpost.settings', S); }     // one-time: older saves had ×2
 // one world: the military base, and east of it a ruined radioactive street with bunker № 7 at its north end.
@@ -1785,6 +1802,7 @@ function nearVeh(){
   return best;
 }
 function vehEnter(v){
+  if(KUP.spike && !v.spk && !v.D.heli) kupApply();     // a vehicle made later (the lobby truck) gets its spiked shield too
   if(HOLD) dropItem(false);
   if(build) setBuild(false);
   DRIVE = v; v.driver = 'me'; v.spd = 0; P.vel.set(0, 0, 0); heroGroup.visible = false; sfx('stomp');
@@ -1874,10 +1892,10 @@ function vehDrive(v, dt){
     for(const e of enemies){
       if(e.dead) continue; const dx = e.p.x - v.p.x, dz = e.p.z - v.p.z, al = dx*fx + dz*fz, sd = dx*fz - dz*fx;
       if(Math.abs(al) > D.len/2 + e.R.r*.6 || Math.abs(sd) > D.wid/2 + e.R.r*.6) continue;
-      if((e.runT || 0) <= 0 && Math.abs(v.spd) > 3){ e.runT = .7; damageEnemy(e, Math.abs(v.spd)*D.ram, 'player'); hitMark(false); sfxAt('crash', e.p); shakeAt(e.p, .4);
+      if((e.runT || 0) <= 0 && Math.abs(v.spd) > 3){ e.runT = .7; damageEnemy(e, Math.abs(v.spd)*D.ram*(KUP.spike ? 2.5 : 1), 'player'); hitMark(false); sfxAt('crash', e.p); shakeAt(e.p, .4);
         emit(SPARK, e.p.x, e.R.h*.4, e.p.z, 18, 0xffd080, 6, .4); }
       const push = Math.sign(sd || 1)*(D.wid/2 + e.R.r*.6 - Math.abs(sd)); if(!e.dead){ e.p.x += fz*push*.5; e.p.z -= fx*push*.5; }
-      v.spd *= e.R.r > 1.2 ? -.3 : .9;
+      v.spd *= KUP.spike ? (e.R.r > 1.2 ? .35 : .97) : e.R.r > 1.2 ? -.3 : .9;     // the spiked shield cuts through instead of bouncing
     }
     for(const e of enemies) if(e.runT > 0) e.runT -= dt;
     for(const a of allies){ const dx = a.p.x - v.p.x, dz = a.p.z - v.p.z, al = dx*fx + dz*fz, sd = dx*fz - dz*fx;
@@ -3597,6 +3615,7 @@ const waveMc = w => 50 + w*25;
 function wEff(key){
   const ch = key.startsWith('ch') ? CHARS[+key.slice(2)] : null, b = ch ? ch.w : GUN[key] ? GUN[key].w : CHARS[0].w, lv = lvOf(key), w = {...b};
   w.dmg = b.dmg*(1 + (lv.dmg | 0)*.12); w.rate = b.rate*(1 + (lv.rate | 0)*.08); w.mag = Math.round(b.mag*(1 + (lv.mag | 0)*.15)); w.reload = b.reload*(1 - (lv.reload | 0)*.08);
+  w.dmg *= 1 + .15*(KUP.wpn | 0); w.rate *= 1 + .1*(KUP.fire | 0);     // bought at the kiosk, for every weapon
   w.name = ch ? ch.desc : GUN[key] ? GUN[key].name : ''; w.key = key;
   const sk = WSKIN[ECO.wsel[key] || '']; if(sk && sk.id){ w.sk = sk.id; if(sk.col !== undefined) w.col = sk.col; if(sk.rainbow) w.rainbow = true; }
   return w;
@@ -4161,6 +4180,7 @@ function keyAction(code){
   else if(e.code === 'KeyR'){ if(build){ rot = WT[sel].kind === 'stairs' ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
   else if(/^Digit[1-9]$/.test(e.code)){ sel = +e.code[5] - 1; if(!build) setBuild(true); renderBar(); sfx('tick'); }
   else if(e.code === 'KeyX' && build) removeAim();
+  else if(e.code === 'KeyX' && P.dead <= 0 && !PILOT && !P.repair && !DRIVE){ const w = nearWreck(); if(w) startScrap(w); }
   else if(e.code === 'KeyF' && build) repairAim();
   else if(e.code === 'KeyF' && P.dead <= 0 && !PILOT && !P.repair){ const w = nearWreck(); if(w) startRepair(w); }
   else if(e.code === 'KeyT' && G.phase === 'build' && !CR){ if(NET.guest) netSend({t:'wave'}); else G.timer = 0; }
@@ -4169,7 +4189,8 @@ function keyAction(code){
     else if(DRIVE) vehExit(false);
     else if(PILOT) pilotOut(false);
     else if(HOLD) dropItem(false);
-    else { const a = null, w = nearWreck(), h = w ? null : nearHatch(); if(w){ toast(`Починить робота: F (⚙ ${repairCost(w)})`); } else if(h) toggleHatch(h);
+    else if(nearKiosk()) openKiosk();
+    else { const a = null, w = nearWreck(), h = w ? null : nearHatch(); if(w){ toast(`Починить робота: F (⚙ ${repairCost(w)}) · Разобрать на запчасти: X (+${scrapGain(w)} ⚙)`); } else if(h) toggleHatch(h);
       else { const n = nearSlot(); if(n){ setCharacter(n.i, true); sfx('stomp'); toast(`Вы управляете: ${CHARS[n.i].name}`); } else { const vh = nearVeh(); if(vh) vehEnter(vh); else pickItem(nearItem()); } } }
   }
   else if(e.code === 'KeyJ') foodUse();
@@ -4340,22 +4361,24 @@ if(TOUCH){
   // the yellow buttons appear only when there is something to do: get into a robot, repair it, swap characters
   let ctxKey = '';
   touchCtx = () => {
-    let use = '', fix = '';
+    let use = '', fix = '', scrap = '';
     if(state === 'play' && P.dead <= 0 && !build){
       if(P.repair) use = 'Отмена';
       else if(DRIVE) use = 'Выйти';
       else if(PILOT) use = 'Вылезти';
       else if(HOLD) use = 'Положить';
+      else if(nearKiosk()) use = 'Военторг';
       else { const a = null, w = nearWreck(), h = w ? null : nearHatch(), n = w || h ? null : nearSlot(), vh = w || a || h || n ? null : nearVeh(), it = w || a || h || n || vh ? null : nearItem();
-        use = a ? 'Залезть' : h ? (h.open ? 'Закрыть люк' : 'Открыть люк') : n ? (n.dyn ? 'Надеть' : 'Пересесть') : vh ? 'Сесть' : it ? 'Взять' : ''; fix = w ? (allies.length >= ALLY_MAX ? 'предел' : '⚙ ' + repairCost(w)) : ''; }
+        use = a ? 'Залезть' : h ? (h.open ? 'Закрыть люк' : 'Открыть люк') : n ? (n.dyn ? 'Надеть' : 'Пересесть') : vh ? 'Сесть' : it ? 'Взять' : ''; fix = w ? (allies.length >= ALLY_MAX ? 'предел' : '⚙ ' + repairCost(w)) : ''; scrap = w ? '+' + scrapGain(w) + ' ⚙' : ''; }
     }
     const down = !!(DRIVE && DRIVE.D.heli && state === 'play');
     const mode = state === 'play' && DRIVE ? (DRIVE.D.heli ? 'heli' : 'car') : '';
-    const key = use + fix + down + mode; if(key === ctxKey) return; ctxKey = key;
+    const key = use + fix + scrap + down + mode; if(key === ctxKey) return; ctxKey = key;
     $('tc').classList.toggle('car', mode === 'car'); $('tc').classList.toggle('heli', mode === 'heli');
     touchLabels();
     $('tUse').hidden = !use; if(use) $('tUse').firstChild.textContent = use;
     $('tFix').hidden = !fix; if(fix) $('tFix').querySelector('small').textContent = fix; $('tDown').hidden = !down;
+    $('tScrap').hidden = !scrap; if(scrap) $('tScrap').querySelector('small').textContent = scrap;
   };
 }
 function touchLabels(){
@@ -5420,6 +5443,7 @@ function damageAlly(a, d){
 }
 function damagePlayer(d, quiet){
   if(P.dead > 0 || state !== 'play' || CR) return;
+  d *= kupArmorK();     // body armour, helmet and the armoured cab from the kiosk
   P.hp -= d; if(!quiet) P.hurt = Math.min(1, P.hurt + d/P.maxHp*3 + .15);
   if(P.hp <= 0 && PILOT){ pilotOut(true); return; }
   if(P.hp <= 0){
@@ -5525,6 +5549,21 @@ function updateWrecks(dt){
   }
 }
 const repairCost = w => Math.round(w.T.parts*1.5);           // in spare parts
+const scrapGain = w => Math.max(1, Math.round(w.T.parts));    // a wreck taken apart gives its spare parts back
+// take a wreck apart instead of repairing it: a moment with the tools, then spare parts and the wreck is gone
+function startScrap(w){
+  if(NET.guest){ netSend({t:'scrap', id:w.id}); sfx('weld'); return; }
+  P.repair = {w, t:0, total:1.4 + w.R.h*.3, cost:0, scrap:true};
+  toast(`Разборка: ${tname(w.T)}. Не отходите`); sfx('tick');
+}
+function scrapWreck(w){
+  const n = scrapGain(w); G.parts += n;
+  if(DR.task && DR.task.ref === w) dropDroneTask();
+  debris(w.p.x, .5, w.p.z, 8, paintOf(w.R), 4, w.R.r*.16); emit(SPARK, w.p.x, .8, w.p.z, 24, 0xffb050, 5, .5); sfxAt('break', w.p);
+  removeUnit(w);
+  toast(`${tname(w.T)} разобран: +${n} ⚙ запчастей`);
+  return n;
+}
 function nearWreck(){
   let best = null, bd = 2.5;
   for(const w of wrecks){ if(w.fall < 1 || (DR.task && DR.task.ref === w)) continue; const d = Math.hypot(w.p.x - P.pos.x, w.p.z - P.pos.z) - w.R.r - P.r; if(d < bd){ bd = d; best = w; } }
@@ -5542,11 +5581,11 @@ function cancelRepair(msg){ if(!P.repair) return; G.parts += P.repair.cost; P.re
 function updateRepair(dt){
   const r = P.repair; if(!r) return;
   const w = r.w;
-  if(w.state !== 'wreck' || P.dead > 0 || Math.hypot(w.p.x - P.pos.x, w.p.z - P.pos.z) > w.R.r + P.r + 4){ cancelRepair('Ремонт прерван, запчасти возвращены'); return; }
+  if(w.state !== 'wreck' || P.dead > 0 || Math.hypot(w.p.x - P.pos.x, w.p.z - P.pos.z) > w.R.r + P.r + 4){ cancelRepair(r.scrap ? 'Разборка прервана' : 'Ремонт прерван, запчасти возвращены'); return; }
   r.t += dt; P.place = Math.max(P.place, .5);
-  if(rnd() < dt*14) emit(SPARK, w.p.x + rr(-w.R.r, w.R.r), rr(.2, w.R.h*.35), w.p.z + rr(-w.R.r, w.R.r), 5, 0x9fe8ff, 3, .3);
+  if(rnd() < dt*14) emit(SPARK, w.p.x + rr(-w.R.r, w.R.r), rr(.2, w.R.h*.35), w.p.z + rr(-w.R.r, w.R.r), 5, r.scrap ? 0xffb050 : 0x9fe8ff, 3, .3);
   if(rnd() < dt*5) sfxAt('weld', w.p);
-  if(r.t >= r.total){ P.repair = null; reviveAlly(w); }
+  if(r.t >= r.total){ P.repair = null; if(r.scrap) scrapWreck(w); else reviveAlly(w); }
 }
 function reviveAlly(w){
   const i = wrecks.indexOf(w); if(i >= 0) wrecks.splice(i, 1);
@@ -6054,7 +6093,7 @@ $('bNet').onclick = () => { sfx('ui'); if(!$('nickDlg').hidden) return; if(NET.o
 $('bNetOff').onclick = () => { sfx('ui'); if(NET.hub) netLeave(); else enterHub(); };
 $('mapList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; if(b.dataset.map === MAP){ sfx('ui'); showPanel('pMain'); return; } pickMap(b.dataset.map); };
 if(BUNKER_ON) $('lede').textContent = 'У вас 5 минут, чтобы укрепить базу и бункер стенами и колючей проволокой. Потом роботы пойдут с юга на базу и по радиоактивной улице к бункеру: ворота на восток ведут к нему. Не наступайте в зелёные лужи — там радиация.';
-function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
+function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pKiosk', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
 function openMenu(){
   document.documentElement.classList.remove('playing');
   if(NET.joining) NET.paused = true;
@@ -6100,6 +6139,115 @@ function newGame(){
   startPlay(); if(CR){ setBuild(true); banner('Карта очищена', 'Стройте заново: B — строить'); } else banner('Подготовка', `5 минут, чтобы укрепить ${BUNKER_ON ? 'базу и бункер' : 'базу'}. Потом пойдут роботы`);
 }
 $('bPlay').onclick = startPlay;
+// ---------- the kiosk «Военторг» on the base: a soldier behind the counter sells upgrades for spare parts ⚙.
+// Bought upgrades are the player's for good (kept on the device and in the account) ----------
+const KIOSK = {x:-24, z:12};       // west of the main road, between the barracks and the road; the counter faces east
+const KUP_LIST = [
+  {id:'spike', tab:'car', name:'Щит с шипами', desc:'Стальной щит с шипами спереди на грузовиках и джипах. Таран бьёт роботов в 2,5 раза сильнее, и машина не отскакивает от них', cost:[150]},
+  {id:'turbo', tab:'car', name:'Турбо-двигатель', desc:'Машины быстрее разгоняются: скорость +20% за уровень', cost:[90, 160]},
+  {id:'cab', tab:'car', name:'Бронированная кабина', desc:'Пока вы за рулём, урон по вам меньше: −30% за уровень', cost:[80, 150]},
+  {id:'wpn', tab:'gun', name:'Усиление оружия', desc:'Урон любого вашего оружия +15% за уровень', cost:[60, 100, 150, 210, 280]},
+  {id:'fire', tab:'gun', name:'Быстрый затвор', desc:'Скорострельность любого оружия +10% за уровень', cost:[80, 140, 220]},
+  {id:'vest', tab:'armor', name:'Бронежилет', desc:'Роботы бьют по вам слабее: урон −20%, −35%, −50%', cost:[70, 140, 240]},
+  {id:'helmet', tab:'armor', name:'Каска', desc:'Ещё −10% урона по вам', cost:[60]},
+  {id:'med', tab:'armor', name:'Аптечка', desc:'Сразу восстанавливает всё здоровье. Можно покупать сколько угодно', cost:[25], once:true}
+];
+const KUP_TABS = {car:'Для машин', gun:'Оружие', armor:'Защита'};
+const VBASE = {truck:{...VDEF.truck}, jeep:{...VDEF.jeep}};
+function kupArmorK(){
+  const vest = [1, .8, .65, .5][KUP.vest | 0] || 1, helm = KUP.helmet ? .9 : 1, cab = DRIVE && !DRIVE.D.heli ? 1 - .3*(KUP.cab | 0) : 1;
+  return vest*helm*cab;
+}
+// apply what is bought: faster cars, the spiked shields on their noses, stronger weapons
+function kupApply(){
+  for(const k of ['truck', 'jeep']){ VDEF[k].max = VBASE[k].max*(1 + .2*(KUP.turbo | 0)); VDEF[k].acc = VBASE[k].acc*(1 + .25*(KUP.turbo | 0)); }
+  for(const v of VEH){
+    if(v.D.heli) continue;
+    if(KUP.spike && !v.spk){
+      const D = v.D, g = new THREE.Group(), k = vparts(), z = D.len/2 + .1, w = D.wid*1.04;
+      k.box(VM.dark, w, .85, .14, 0, .78, z); k.box(VM.dark, .14, .5, .5, -w*.38, .6, z - .3); k.box(VM.dark, .14, .5, .5, w*.38, .6, z - .3);
+      const n = Math.max(4, Math.round(w/.42)), cone = new THREE.ConeGeometry(.1, .5, 6);
+      for(const y of [.55, 1.02]) for(let i = 0; i < n; i++) k.add(VM.chrome, cone.clone(), -w/2 + w*(i + .5)/n, y, z + .3, HALF_PI);
+      k.build(g); v.body.add(g); v.spk = g;
+    }
+    if(v.spk) v.spk.visible = !!KUP.spike;
+  }
+  WCKEY = '';
+}
+// the stall: walls, a counter, a striped awning, shelves, a sign, and the seller
+{
+  const X = KIOSK.x, Z = KIOSK.z, wall = texMat(TEX.metal, 3, 1, {color:0x55603d, metalness:.3, roughness:.7}), wood = std(0x7a5a3a, .8), dark = std(0x2c2f2a, .7, .3);
+  box(5.4, .18, 7.6, MAT.concrete, X, 0, Z, {col:false});
+  box(.3, 3.3, 7.4, wall, X - 2.5, 0, Z); box(5, 3.3, .3, wall, X, 0, Z - 3.6); box(5, 3.3, .3, wall, X, 0, Z + 3.6);
+  box(.8, 1.15, 6.9, wood, X + 2.2, 0, Z); box(1, .08, 7.1, dark, X + 2.2, 1.15, Z, {col:false});
+  box(5.8, .28, 8, dark, X + .2, 3.3, Z, {col:false});
+  box(1.8, .06, 8, texMat(TEX.stripes, 4, 1), X + 3.3, 2.95, Z, {col:false});
+  for(const y of [.9, 1.7, 2.5]) box(.6, .08, 6.6, wood, X - 2.0, y, Z, {col:false});
+  const crate = [0x5d6a3f, 0x3f4830, 0x7a6a3a, 0x4a4f44];
+  for(let i = 0; i < 9; i++) box(.45, .42, .55, std(crate[i % 4], .8), X - 2.0, [.98, 1.78, 2.58][i % 3], Z - 2.6 + Math.floor(i/3)*2.4 + (i % 2)*.5, {col:false});
+  // a spiked shield for show by the counter
+  { const g = new THREE.Group(), k = vparts(); k.box(VM.dark, 1.8, .7, .12, 0, .6, 0); const cone = new THREE.ConeGeometry(.08, .4, 6);
+    for(let i = 0; i < 5; i++) k.add(VM.chrome, cone.clone(), -.72 + i*.36, .6, .24, HALF_PI); k.build(g); g.position.set(X + 3.1 + WOX, 0, Z + 4.4 + WOZ); g.rotation.y = HALF_PI*.6; scene.add(g); }
+  // the sign over the counter
+  const draw = (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#2b3320'; c.fillRect(0, 0, w, h); c.strokeStyle = '#d9b93e'; c.lineWidth = 8; c.strokeRect(4, 4, w - 8, h - 8);
+    c.fillStyle = '#ffe58a'; c.font = '400 76px "Russo One", Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ВОЕНТОРГ', w/2, h/2 + 4, w - 40); };
+  const tex = canvasTex(512, 128, draw); redrawOnFonts(tex, draw);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), new THREE.MeshBasicMaterial({map:tex}));
+  sign.position.set(X + 3.0 + WOX, 4.05, Z + WOZ); sign.rotation.y = HALF_PI; scene.add(sign);
+  box(.12, .9, 4.8, dark, X + 2.92, 3.45, Z, {col:false});
+  // the seller: a soldier standing behind the counter, facing the road
+  const R = mkSoldier(); R.root.position.set(X + .9 + WOX, 0, Z + WOZ); R.root.rotation.y = HALF_PI; scene.add(R.root);
+  R.root.traverse(o => { if(o.isMesh) o.castShadow = true; });
+  animateRig(R, 0, 0, 0, 0, false, 0); KIOSK.R = R;
+  const lab = new THREE.Sprite(new THREE.SpriteMaterial({map:nameTex('Продавец · Военторг'), depthWrite:false, transparent:true}));
+  lab.scale.set(1.6, .4, 1); lab.position.set(X + .9 + WOX, R.h + .6, Z + WOZ); scene.add(lab);
+}
+kupApply();
+// close to the counter: E opens the kiosk
+function nearKiosk(){
+  if(DRIVE || PILOT || NET.hub || P.dead > 0) return false;
+  return Math.abs(P.pos.x - (KIOSK.x + 3.2)) < 2.2 && Math.abs(P.pos.z - KIOSK.z) < 3.6 && P.pos.y < 1.5;
+}
+function kioskTick(){
+  const R = KIOSK.R; if(R){ const d = Math.hypot(P.pos.x - KIOSK.x - .9, P.pos.z - KIOSK.z); if(d < 14) R.root.rotation.y = clamp(Math.atan2(P.pos.x - KIOSK.x - .9, P.pos.z - KIOSK.z), HALF_PI - .9, HALF_PI + .9); }     // turns to watch you, within the counter
+  const n = nearKiosk(); if(n && !KIOSK.near) toast(TOUCH ? 'Военторг: нажмите «Военторг»' : 'Военторг: E — открыть'); KIOSK.near = n;
+}
+function openKiosk(){ sfx('ui'); if(state === 'play') openMenu(); renderKiosk(); showPanel('pKiosk'); }
+function renderKiosk(){
+  $('kParts').textContent = Math.floor(G.parts);
+  const box = $('kBody'); box.textContent = '';
+  for(const tab of Object.keys(KUP_TABS)){
+    const h = document.createElement('p'); h.className = 'khead'; h.textContent = KUP_TABS[tab]; box.appendChild(h);
+    for(const it of KUP_LIST.filter(u => u.tab === tab)){
+      const lv = KUP[it.id] | 0, max = it.cost.length, done = !it.once && lv >= max, cost = it.cost[it.once ? 0 : Math.min(lv, max - 1)];
+      const row = document.createElement('div'); row.className = 'krow';
+      const info = document.createElement('div'), b = document.createElement('b'), d = document.createElement('small');
+      b.textContent = it.name; d.textContent = it.desc; info.append(b, d);
+      if(!it.once && max > 1){ const l = document.createElement('small'); l.className = 'lv'; l.textContent = `Уровень ${lv} из ${max}`; info.appendChild(l); }
+      const btn = document.createElement('button'); btn.className = 'btn'; btn.type = 'button';
+      if(done){ btn.textContent = 'Куплено ✓'; btn.disabled = true; }
+      else { btn.textContent = `Купить · ${cost} ⚙`; btn.onclick = () => kupBuy(it.id); }
+      row.append(info, btn); box.appendChild(row);
+    }
+  }
+}
+function kupBuy(id){
+  const it = KUP_LIST.find(u => u.id === id); if(!it) return;
+  const lv = KUP[id] | 0; if(!it.once && lv >= it.cost.length) return;
+  const cost = it.cost[it.once ? 0 : lv];
+  if(G.parts < cost){ sfx('err'); toast(`Не хватает запчастей: нужно ${cost} ⚙, есть ${Math.floor(G.parts)}. Разбирайте подбитых роботов: X`, true); return; }
+  if(NET.guest){ if(KIOSK.wait) return; KIOSK.wait = id; netSend({t:'kbuy', id, n:cost}); return; }     // the host keeps the spare parts
+  G.parts -= cost; kupGot(id, true);
+}
+function kupGot(id, ok){
+  KIOSK.wait = null;
+  if(!ok){ sfx('err'); toast('Не хватает запчастей', true); return; }
+  const it = KUP_LIST.find(u => u.id === id); if(!it) return;
+  if(it.once){ if(id === 'med'){ P.hp = P.maxHp; P.hurt = 0; } }
+  else { KUP[id] = (KUP[id] | 0) + 1; store.set('forpost.kup', KUP); kupApply(); }
+  sfx('place'); toast(it.once ? `${it.name}: готово` : `Куплено: ${it.name}`);
+  if(!$('pKiosk').hidden) renderKiosk();
+}
 // ---------- the admin code (in the settings): lets you start any wave. Only its SHA-256 is kept here ----------
 const ADMIN_H = '92dcd1afadf9eb4b4ac8e2f933af850ef079f55581e4c49b9fb6f2917a4ce230';
 async function admOk(code){
@@ -6421,6 +6569,11 @@ function netOnMessage(m, from){
       const cost = Math.ceil(WT[b.t].cost*(1 - b.hp/b.max));
       if(G.res < cost){ netSendTo(from, {t:'toast', m:`Нужно ${cost} ресурсов`, bad:1}); break; }
       G.res -= cost; b.hp = b.max; tintWall(b); netSendTo(from, {t:'toast', m:`Починено за ${cost}`}); } break;
+    case 'scrap': if(NET.host){ const w = wrecks.find(u => u.id === m.id); if(!w) break;
+      if(P.repair && P.repair.w === w) cancelRepair();
+      const n = scrapWreck(w); netSendTo(from, {t:'toast', m:`Робот разобран: +${n} ⚙ запчастей`}); } break;
+    case 'kbuy': if(NET.host && m.n > 0){ const ok = G.parts >= m.n; if(ok) G.parts -= m.n; netSendTo(from, {t:'kbuy', id:m.id, ok:ok ? 1 : 0}); }
+      else if(NET.guest) kupGot(m.id, !!m.ok); break;
     case 'fix': if(NET.host){ const w = wrecks.find(u => u.id === m.id); if(!w) break;
       const cost = repairCost(w);
       if(allies.length >= ALLY_MAX){ netSendTo(from, {t:'toast', m:`Нельзя: союзников уже ${allies.length}, это предел. Запчасти не потрачены`, bad:1}); break; }
@@ -7357,7 +7510,7 @@ let SKIP = false;
 function frame(now){
   const dt = clamp((now - last)/1000, 0, 0.05); last = now; time += dt;   // never backwards: the first frame's stamp can be older than the page clock
   autoQuality(dt); touchCtx(); deathPicTick(); updateGates(dt);
-  if(state === 'play') updatePlayer(dt);
+  if(state === 'play'){ updatePlayer(dt); kioskTick(); }
   if(NET.hub){}
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
@@ -8481,7 +8634,7 @@ setTimeout(function recheck(){
 // parcel kept on the brokers under the nickname. With the nickname and the password it opens on any device; logging out saves it
 // and clears this device. The password never leaves the device: it only makes the key (PBKDF2, 250 000 rounds) ----------
 const ACC_KEYS = ['forpost.dev', 'forpost.first', 'forpost.key', 'forpost.name', 'forpost.nickKey', 'forpost.nickOk', 'forpost.eco', 'forpost.char',
-  'forpost.friends', 'forpost.freqIn', 'forpost.freqOut', 'forpost.unread', 'forpost.ct'];
+  'forpost.friends', 'forpost.freqIn', 'forpost.freqOut', 'forpost.unread', 'forpost.ct', 'forpost.kup'];
 const ACC = {key:null, last:'', saved:0, wait:null, busy:false, mode:'login'};
 async function accDerive(pass, salt){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
