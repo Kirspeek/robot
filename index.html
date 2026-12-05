@@ -2000,7 +2000,8 @@ function updateVehicles(dt){
   const blink = Math.sin(time*6) > .6 ? 1.4 : .1; VM.beacon.emissiveIntensity = blink;
   for(const v of VEH){
     vehSnow(v, dt); vehMarks(v, dt);
-    if(v.net){ const n = v.net; v.p.lerp(_c.set(n[1], n[2], n[3]), Math.min(1, 10*dt)); let d = n[4] - v.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); v.yaw += d*Math.min(1, 10*dt);
+    if(v.net){ const n = v.net, ah = Math.min(.35, (performance.now() - (n.at || performance.now()))/1000 + .06)*(n[8] || 0);
+      _c.set(n[1] + Math.sin(n[4])*ah, n[2], n[3] + Math.cos(n[4])*ah); if(v.p.distanceTo(_c) > 10) v.p.copy(_c); else v.p.lerp(_c, Math.min(1, 12*dt)); let d = n[4] - v.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); v.yaw += d*Math.min(1, 10*dt);
       v.pit = n[5]; v.rol = n[6]; v.steer = n[7]; v.spd = n[8]; v.rs = n[9]; vehPlace(v); }
     else if(v.driver !== 'me'){
       if(v.D.heli){ v.rs = Math.max(0, v.rs - dt*.25); const g = vehGround(v); if(v.p.y > g){ v.p.y = Math.max(g, v.p.y - dt*4); v.pit *= .95; v.rol *= .95; vehPlace(v); } }
@@ -6343,7 +6344,7 @@ $('sLang').onchange = e => {
 const NET_ROOT = 'robot-vs-people-v2/', WORLD_MAX = 16, FRIEND_MAX = 6, CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const RELAY_URLS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const NET = {on:false, room:'', label:'', max:WORLD_MAX, cs:null, seq:0, lost:false, myId:'', joinT:0, role:'', leader:'', host:false, guest:false, peer:false,
-  pres:new Map(), st:null, lastSnap:0, pT:0, sT:0, wT:0, stT:0, presT:0, wSig:-1, shots:[], fx:[], units:new Map(), status:'выкл', code:''};
+  pres:new Map(), st:null, lastSnap:0, pT:0, sT:0, wT:0, stT:0, presT:0, wSig:-1, shots:[], fx:[], units:new Map(), status:'выкл', code:'', relayN:0, snapK:0, dcT:0};
 const PEERS = new Map();           // the other players: id -> their soldier (or robot) on our screen
 const PEER_RIGS = {};
 let UNIT_ID = 0, WALL_ID = 0;
@@ -6383,7 +6384,80 @@ function firstTime(m){ if(!m.k) return true; const key = m.i + ':' + m.k; if(SEE
 function pub(box, m, retain){
   if(!NET.cs) return;
   const text = typeof m === 'string' ? m : JSON.stringify({...m, i:NET.myId, k:++NET.seq});
-  for(const c of NET.cs) if(c.connected) c.publish(T(box), text, {qos:0, retain:!!retain});
+  let viaRelay = true;
+  if(!retain && typeof m !== 'string' && DC.size && !box.startsWith('to/')){
+    const n = dcSendAll(box, text);
+    // fast state (positions, snapshots) skips the slow public relays once every live player has a direct link,
+    // except for a rare copy that keeps late joiners and anyone without a link in the picture
+    if((box === 's' || box.startsWith('p/')) && n && n >= dcWant()) viaRelay = ++NET.relayN % 4 === 0;
+  }
+  if(viaRelay) for(const c of NET.cs) if(c.connected) c.publish(T(box), text, {qos:0, retain:!!retain});
+}
+
+// ---- direct player-to-player links (WebRTC data channels): the public relays add 100-500 ms and jitter, a direct
+// link is usually 20-60 ms. The relays still carry the handshake and remain the fallback when a link can't be made.
+const DC = new Map(), DC_MAX = 8;
+const dcOpen = () => { let n = 0; for(const d of DC.values()) if(d.ch && d.ch.readyState === 'open') n++; return n; };
+function dcWant(){ const now = Date.now(); let n = 0; for(const [id, p] of NET.pres) if(id !== NET.myId && now - p.h < 180000) n++; return n; }
+function dcSendAll(box, text){
+  let n = 0; const line = box + '|' + text;
+  for(const d of DC.values()) if(d.ch && d.ch.readyState === 'open'){ try { if(d.ch.bufferedAmount < 65536) d.ch.send(line); n++; } catch(e){} }
+  return n;
+}
+function dcClose(id){ const d = DC.get(id); if(!d) return; DC.delete(id); try { d.ch && d.ch.close(); } catch(e){} try { d.pc.close(); } catch(e){} }
+function dcCloseAll(){ for(const id of [...DC.keys()]) dcClose(id); }
+function dcMake(id){
+  if(typeof RTCPeerConnection === 'undefined') return null;
+  const pc = new RTCPeerConnection(RTC_CFG), d = {pc, ch:null, t:performance.now()};
+  DC.set(id, d);
+  pc.onicecandidate = e => { if(e.candidate && NET.on) netSendTo(id, {t:'rtc', c:e.candidate.toJSON ? e.candidate.toJSON() : e.candidate}); };
+  pc.onconnectionstatechange = () => { if(['failed', 'closed'].includes(pc.connectionState) && DC.get(id) === d){ dcClose(id); d.fail = true; DC_FAIL.set(id, performance.now()); } };
+  pc.ondatachannel = e => dcBind(id, d, e.channel);
+  return d;
+}
+const DC_FAIL = new Map(), DC_EARLY = new Map();
+function dcBind(id, d, ch){
+  d.ch = ch;
+  ch.onmessage = e => { if(typeof e.data !== 'string') return; const i = e.data.indexOf('|'); if(i > 0) netOnLine(e.data.slice(0, i), e.data.slice(i + 1), id); };
+  ch.onclose = () => { if(DC.get(id) === d) dcClose(id); };
+}
+async function dcStart(id){
+  const d = dcMake(id); if(!d) return;
+  try {
+    dcBind(id, d, d.pc.createDataChannel('g', {ordered:false, maxRetransmits:0}));
+    await d.pc.setLocalDescription(await d.pc.createOffer());
+    netSendTo(id, {t:'rtc', o:d.pc.localDescription.sdp});
+  } catch(e){ dcClose(id); DC_FAIL.set(id, performance.now()); }
+}
+async function dcSignal(from, m){
+  if(typeof RTCPeerConnection === 'undefined') return;
+  try {
+    if(m.o){                                   // an offer: the other side started; drop any half-made link of ours
+      dcClose(from); const d = dcMake(from); if(!d) return;
+      d.q = DC_EARLY.get(from) || null; DC_EARLY.delete(from);   // candidates that overtook the offer on the relay
+      await d.pc.setRemoteDescription({type:'offer', sdp:m.o});
+      await d.pc.setLocalDescription(await d.pc.createAnswer());
+      netSendTo(from, {t:'rtc', a:d.pc.localDescription.sdp});
+      for(const c of d.q || []) d.pc.addIceCandidate(c).catch(() => {}); d.q = null;
+    } else if(m.a){ const d = DC.get(from); if(!d) return; await d.pc.setRemoteDescription({type:'answer', sdp:m.a}); for(const c of d.q || []) d.pc.addIceCandidate(c).catch(() => {}); d.q = null; }
+    else if(m.c){ const d = DC.get(from); if(!d){ const w = DC_EARLY.get(from) || []; if(w.length < 30) w.push(m.c); DC_EARLY.set(from, w); return; } if(!d.pc.remoteDescription){ (d.q = d.q || []).push(m.c); return; } d.pc.addIceCandidate(m.c).catch(() => {}); }
+  } catch(e){ dcClose(from); }
+}
+// every couple of seconds: link up with the players in the room (the one with the smaller id makes the call)
+function dcTick(){
+  if(!NET.on || NET.hub) { if(DC.size) dcCloseAll(); return; }
+  const now = Date.now(), pnow = performance.now();
+  for(const id of [...DC.keys()]){ const p = NET.pres.get(id), d = DC.get(id);
+    if(!p || now - p.h > 180000) dcClose(id);
+    else if(!(d.ch && d.ch.readyState === 'open') && pnow - d.t > 10000){ dcClose(id); DC_FAIL.set(id, pnow); } }
+  const ids = [...NET.pres.keys()].filter(id => id !== NET.myId && now - NET.pres.get(id).h < 180000)
+    .sort((a, b) => (b === NET.leader) - (a === NET.leader));
+  for(const id of ids){
+    if(DC.size >= DC_MAX) break;
+    if(DC.has(id) || NET.myId > id) continue;
+    const f = DC_FAIL.get(id); if(f && pnow - f < 15000) continue;
+    dcStart(id);
+  }
 }
 // what the rest of the game calls: the leader tells everyone, everybody else asks the leader
 function netSend(m){ if(!NET.on) return; pub(NET.role === 'host' ? 's' : 'h', m); }
@@ -6465,7 +6539,7 @@ function electLeader(){
   for(const [id, p] of NET.pres){ if(now - p.h > 180000) continue; if(!best || p.t < best.t || (p.t === best.t && id < best.id)) best = {id, t:p.t}; }
   const leader = best ? best.id : NET.myId;
   if(leader === NET.leader && NET.role) { netUpdateFlags(); return; }
-  NET.leader = leader;
+  NET.leader = leader; NET.snapK = 0;
   if(leader === NET.myId){ if(NET.role !== 'host') becomeHost(); }
   else if(NET.role !== 'guest') becomeGuest();
   netUpdateFlags();
@@ -6533,18 +6607,22 @@ function netOnRaw(topic, text, c){
     return;
   }
   if(box === 'st'){ if(text) try { NET.st = JSON.parse(text); } catch(e){} return; }
+  netOnLine(box, text);
+}
+function netOnLine(box, text, via){
   if(!NET.on) return;
   let m; try { m = JSON.parse(text); } catch(e){ return; }
-  const from = m.i; if(!from || from === NET.myId || !firstTime(m)) return;
-  if(box.startsWith('p/')){ netOnPeer(from, m); return; }
+  const from = m.i; if(!from || from === NET.myId || (via && via !== from) || !firstTime(m)) return;
+  if(box.startsWith('p/')){ const q = PEERS.get(from); if(q && q.k > m.k) return; netOnPeer(from, m); getPeer(from).k = m.k; return; }
   if(box === 'c'){ chatLine(pName(from), String(m.x || '').slice(0, 200)); sfx('tick'); return; }
   if(box === 'v'){ voicePlay(from, m.d); return; }
-  if(box === 's'){ if(from !== NET.leader) return; NET.lastSnap = performance.now(); netOnMessage(m, from); return; }
+  if(box === 's'){ if(from !== NET.leader) return; if(m.t === 's'){ if(m.k < NET.snapK) return; NET.snapK = m.k; } NET.lastSnap = performance.now(); netOnMessage(m, from); return; }
   if(box === 'h'){ if(NET.role === 'host') netOnMessage(m, from); return; }
   if(box.startsWith('to/')) netOnMessage(m, from);
 }
 function netOnMessage(m, from){
   switch(m.t){
+    case 'rtc': if(from !== NET.myId) dcSignal(from, m); break;
     case 'it': itemRemote(m, from); break;
     case 'hatch': { const b = built.find(w => w.id === m.id); if(b){ b.open = !!m.o; if(NET.host && from !== NET.myId) netSend({t:'hatch', id:b.id, o:m.o}); } } break;
     case 's': if(NET.guest) netApplySnap(m); break;
@@ -6600,7 +6678,7 @@ function getPeer(id){
   let q = PEERS.get(id);
   if(!q){
     q = {id, isPeer:true, on:false, i:-1, R:null, g:new THREE.Group(), p:new THREE.Vector3(), t:new THREE.Vector3(), face:0, tface:0, walk:0, amt:0, air:0, build:false,
-      pitch:0, place:0, dead:true, fall:1, name:'', label:null, seen:0};
+      pitch:0, place:0, dead:true, fall:1, name:'', label:null, seen:0, v:new THREE.Vector3(), k:0, rt:0};
     q.label = new THREE.Sprite(new THREE.SpriteMaterial({depthWrite:false, transparent:true})); q.label.scale.set(2.2, .55, 1);
     scene.add(q.g, q.label); PEERS.set(id, q);
   }
@@ -6609,6 +6687,7 @@ function getPeer(id){
   return q;
 }
 function peerGone(id, silent){
+  dcClose(id);
   const q = PEERS.get(id); if(!q) return;
   scene.remove(q.g, q.label); if(q.R) q.g.remove(q.R.root);
   PEERS.delete(id);
@@ -6617,7 +6696,16 @@ function peerGone(id, silent){
 const peerList = () => { const out = []; for(const q of PEERS.values()) if(q.on && q.R) out.push(q); return out; };
 function netOnPeer(id, m){
   const q = getPeer(id);
-  q.on = true; q.seen = performance.now(); q.t.set(m.x, m.y, m.z); q.tface = m.f; q.walk = m.w; q.amt = m.a; q.air = m.air; q.build = !!m.b;
+  const tn = performance.now();
+  if(q.on && q.rt && q.t.distanceTo(_a.set(m.x, m.y, m.z)) < 8){
+    const gap = Math.min(.5, Math.max(.04, (tn - q.rt)/1000));
+    if(m.vx !== undefined) q.v.set(m.vx, m.vy || 0, m.vz);
+    else q.v.set((m.x - q.t.x)/gap, 0, (m.z - q.t.z)/gap);
+  } else q.v.set(0, 0, 0);
+  if(q.v.length() > 14) q.v.setLength(14);
+  q.rt = tn;
+  q.on = true; q.seen = tn; q.t.set(m.x, m.y, m.z);
+  if(m.vh) m.vh.at = tn; q.tface = m.f; q.walk = m.w; q.amt = m.a; q.air = m.air; q.build = !!m.b;
   q.pitch = m.pi; q.place = m.pl; q.dead = !!m.d; q.fall = q.dead ? 1 : 0; q.talk = m.v ? performance.now() : q.talk;
   { const was = q.vh ? VEH[q.vh[0]] : null, now_ = m.vh && VEH[m.vh[0]] ? VEH[m.vh[0]] : null; if(was && was !== now_) was.net = null;
     q.vh = now_ ? m.vh : null; if(now_ && now_.driver !== 'me') now_.net = m.vh; }
@@ -6640,7 +6728,10 @@ function updatePeer(dt){
     if(now - q.seen > 15000 && q.on){ q.on = false; }          // nothing from them for a while: hide
     const show = NET.on && q.on && !!q.R;
     q.g.visible = q.label.visible = show; if(!show){ if(q.vh && VEH[q.vh[0]]) VEH[q.vh[0]].net = null; continue; }
-    if(q.p.distanceTo(q.t) > 8) q.p.copy(q.t); else q.p.lerp(q.t, Math.min(1, 10*dt));
+    // aim where they are now, not where they were when the last message left: carry on along their velocity for a moment
+    const ahead = Math.min(.35, (now - (q.rt || now))/1000 + .06);
+    _c.copy(q.t).addScaledVector(q.v, ahead); if(q.v.y < 0 && _c.y < 0) _c.y = 0;
+    if(q.p.distanceTo(_c) > 8) q.p.copy(_c); else q.p.lerp(_c, Math.min(1, 14*dt));
     let d = q.tface - q.face; d = Math.atan2(Math.sin(d), Math.cos(d)); q.face += d*Math.min(1, 10*dt);
     const R = q.R;
     animateRig(R, q.walk, q.amt, q.air, q.place, q.build, q.pitch);
@@ -6702,6 +6793,12 @@ function netApplySnap(m){
       u.R.root.rotation.set(0, 0, 0); u.R.root.position.y = 0; u.bg.visible = u.fill.visible = false;
       scene.add(u.g, u.bg, u.fill); NET.units.set(id, u);
     }
+    const tn = performance.now();
+    if(u.st0 && Math.hypot(x - u.tx, z - u.tz) < 6){ const gap = Math.min(.5, Math.max(.05, (tn - u.st0)/1000)); u.vx = (x - u.tx)/gap; u.vz = (z - u.tz)/gap;
+      const sp = Math.hypot(u.vx, u.vz); if(sp > 12){ u.vx *= 12/sp; u.vz *= 12/sp; } }
+    else { u.vx = u.vz = 0; }
+    if(st === 2 || fall > 0){ u.vx = u.vz = 0; }
+    u.st0 = tn;
     Object.assign(u, {tx:x, tz:z, tface:face, hp, max, tfall:fall}); u.punch = Math.max(u.punch, punch);
     netSetState(u, st === 0 ? 'enemy' : st === 1 ? 'ally' : 'wreck');
   }
@@ -6713,10 +6810,12 @@ function netApplySnap(m){
 }
 // the guest moves the host's robots smoothly between snapshots
 function netUpdateUnits(dt){
-  const k = Math.min(1, 10*dt);
+  const k = Math.min(1, 12*dt), now = performance.now();
   for(const u of NET.units.values()){
     const ox = u.p.x, oz = u.p.z;
-    if(Math.hypot(u.tx - u.p.x, u.tz - u.p.z) > 6){ u.p.x = u.tx; u.p.z = u.tz; } else { u.p.x += (u.tx - u.p.x)*k; u.p.z += (u.tz - u.p.z)*k; }
+    // predict where the robot is by now (the snapshot is already a little old), for at most a third of a second
+    const ahead = Math.min(.3, (now - (u.st0 || now))/1000 + .05), gx = u.tx + (u.vx || 0)*ahead, gz = u.tz + (u.vz || 0)*ahead;
+    if(Math.hypot(gx - u.p.x, gz - u.p.z) > 6){ u.p.x = gx; u.p.z = gz; } else { u.p.x += (gx - u.p.x)*k; u.p.z += (gz - u.p.z)*k; }
     let d = u.tface - u.face; d = Math.atan2(Math.sin(d), Math.cos(d)); u.face += d*k;
     u.punch = Math.max(0, u.punch - dt*3);
     if(u.state === 'wreck' || u.tfall > 0 || u.fall > 0.01){ u.fall += (u.tfall - u.fall)*Math.min(1, 6*dt); if(u.tfall === 0 && u.fall < .02) u.fall = 0; poseFall(u); }
@@ -6726,10 +6825,12 @@ function netUpdateUnits(dt){
 }
 function netTick(dt){
   if(!NET.on || !anyUp(NET.cs)) return;
+  const direct = !NET.hub && dcOpen() > 0;
+  NET.dcT -= dt; if(NET.dcT <= 0){ NET.dcT = 2; dcTick(); }
   NET.pT -= dt;
   if(NET.pT <= 0){
-    NET.pT = 1/8;
-    pub('p/' + NET.myId, {t:'p', x:r2(P.pos.x), y:r2(P.pos.y), z:r2(P.pos.z), f:r2(P.face), w:r2(P.walk), a:r2(Math.min(1, P.speed/rig.walk)), air:P.onGround ? 0 : 1,
+    NET.pT = direct ? 1/20 : 1/10;
+    pub('p/' + NET.myId, {t:'p', x:r2(P.pos.x), y:r2(P.pos.y), z:r2(P.pos.z), vx:r1(DRIVE ? 0 : P.vel.x), vy:r1(DRIVE || P.onGround ? 0 : P.vel.y), vz:r1(DRIVE ? 0 : P.vel.z), f:r2(P.face), w:r2(P.walk), a:r2(Math.min(1, P.speed/rig.walk)), air:P.onGround ? 0 : 1,
       b:build ? 1 : 0, pi:r2(pitch), pl:r2(P.place), c:cur, sk:ECO.skin, ht:hatOwned(S.hat) ? S.hat : 'none', d:P.dead > 0 ? 1 : 0, s:NET.shots.splice(0), v:VOICE.on ? 1 : 0,
       vh:DRIVE ? [DRIVE.i, r2(DRIVE.p.x), r2(DRIVE.p.y), r2(DRIVE.p.z), r2(DRIVE.yaw), r2(DRIVE.pit), r2(DRIVE.rol), r2(DRIVE.steer), r2(DRIVE.spd), r2(DRIVE.rs)] : 0});
   }
@@ -6740,7 +6841,7 @@ function netTick(dt){
     if(NET.peer && performance.now() - NET.lastSnap > 15000){ const p = NET.pres.get(NET.leader); if(p) p.h = 0; NET.lastSnap = performance.now(); electLeader(); }
     return;
   }
-  NET.sT -= dt; if(NET.sT <= 0){ NET.sT = 1/6; if(NET.peer) netSendSnap(); else NET.fx.length = 0; }
+  NET.sT -= dt; if(NET.sT <= 0){ NET.sT = direct ? 1/12 : 1/7; if(NET.peer) netSendSnap(); else NET.fx.length = 0; }
   NET.wT -= dt; if(NET.wT <= 0){ NET.wT = 0.3; if(netWallSig() !== NET.wSig){ if(NET.peer) netSendWalls(); else NET.wSig = netWallSig(); NET.stT = Math.min(NET.stT, 1.5); } }
   NET.stT -= dt; if(NET.stT <= 0){ NET.stT = 8; saveRoom(); }
 }
@@ -7305,7 +7406,7 @@ function netQuiet(){
   const cs = NET.cs || []; setTimeout(() => { for(const c of cs) try { c.end(true); } catch(e){} }, 400);
   NET.on = false; NET.cs = null; NET.role = ''; NET.leader = ''; NET.pres.clear(); NET.st = null;
   for(const id of [...PEERS.keys()]) peerGone(id, true);
-  voiceStop(); closeChat(); $('chatLog').textContent = '';
+  dcCloseAll(); voiceStop(); closeChat(); $('chatLog').textContent = '';
 }
 function enterHub(){
   if(NET.on && NET.hub){ startPlay(); return; }
