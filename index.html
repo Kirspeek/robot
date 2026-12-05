@@ -142,8 +142,11 @@ button{font:inherit;color:inherit}
 .rad{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(70,255,40,0) 35%,rgba(90,255,40,.42) 100%);opacity:0}
 .cross.hit::before,.cross.hit::after{background:var(--bad)}
 @media (max-width:1100px){.vitals{width:170px}}
-@media (max-width:1250px){.slot{width:64px}.slot svg{width:40px}.slot b{font-size:11px}}
-@media (max-width:1000px){.slot{width:56px}.slot svg{width:36px}.slot small{display:none}}
+/* eleven slots: shift the bar left of the health/ammo box in the corner and make the slots narrower on smaller screens */
+@media (max-width:1700px){html:not(.touch) .bar{left:calc(50% - 105px);gap:6px}}
+@media (max-width:1500px){html:not(.touch) .slot{width:64px;padding:8px 4px 7px}.slot svg{width:42px}.slot b{font-size:10.5px}}
+@media (max-width:1250px){html:not(.touch) .slot{width:58px}.slot svg{width:40px}.slot b{font-size:11px}}
+@media (max-width:1000px){html:not(.touch) .slot{width:54px}.slot svg{width:36px}.slot small{display:none}}
 .toast{position:absolute;top:128px;left:50%;transform:translate(-50%,-8px);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 18px;font-weight:500;opacity:0;transition:.2s}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.bad{border-color:var(--bad);color:#ffd2cc}
@@ -1118,7 +1121,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05k';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05l';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1406,6 +1409,7 @@ function coilParts(len, r, turns, y, z, barbs, segPerTurn = 12, radial = 4){
 }
 
 // ---------- the walls the player builds: 4 m long, laid along the lines of a 4 m grid ----------
+const RAMP_H = 1.6;
 const WT = [
   {name:'Бетон', L:4, H:3, T:0.4, hp:600, cost:60, icon:'concrete', geo:mergeParts([
       [part(new THREE.BoxGeometry(4, 2.8, 0.4), 0, 1.4, 0), 0xffffff],
@@ -1462,7 +1466,32 @@ const WT = [
       ...Array.from({length:9}, (_, i) => [part(new THREE.BoxGeometry(0.7, 0.04, 0.04), 0, -2.85 + i*0.33, -0.72), dark])]),
       mat:new THREE.MeshStandardMaterial({map:TEX.concrete, vertexColors:true, roughness:.85, metalness:.1})}
   );
+  // a ramp for the cars: rises 1.6 m over a 4 m cell; drive up it fast and the car flies off the top
+  const L = Math.hypot(4, RAMP_H), th = Math.atan2(RAMP_H, 4), posts = [];
+  for(const z of [-1, 0, 1, 1.85]) for(const x of [-1.7, 1.7]){ const h = RAMP_H*(z + 2)/4 - .12; posts.push([part(new THREE.BoxGeometry(.16, h, .16), x, h/2, z), dark]); }
+  WT.push(
+    {name:'Трамплин', L:4, H:RAMP_H, T:4, hp:500, cost:50, icon:'ramp', kind:'ramp', cell:true, geo:mergeParts([
+      [part(new THREE.BoxGeometry(3.8, .14, L), 0, RAMP_H/2, 0, -th), 0xb9b6ad],
+      ...[-1.5, -.5, .5, 1.5].map(x => [part(new THREE.BoxGeometry(.5, .03, L*.96), x, RAMP_H/2 + .08, 0, -th), hz]),
+      [part(new THREE.BoxGeometry(3.8, RAMP_H, .12), 0, RAMP_H/2, 1.94), 0x9a978e],
+      [part(new THREE.BoxGeometry(.12, .12, 4), -1.86, .06, 0), dark], [part(new THREE.BoxGeometry(.12, .12, 4), 1.86, .06, 0), dark],
+      ...posts]),
+      mat:new THREE.MeshStandardMaterial({map:TEX.metal, vertexColors:true, roughness:.6, metalness:.4})},
+    {name:'Турель', L:4, H:1.2, T:4, hp:700, cost:220, icon:'turret', kind:'turret', cell:true, geo:mergeParts([
+      ...Array.from({length:10}, (_, i) => { const a = i/10*Math.PI*2; return [part(new THREE.BoxGeometry(.95, .42, .5), Math.sin(a)*1.15, .21, Math.cos(a)*1.15, 0, a), 0xd3c294]; }),
+      ...Array.from({length:10}, (_, i) => { const a = (i + .5)/10*Math.PI*2; return [part(new THREE.BoxGeometry(.95, .42, .5), Math.sin(a)*1.1, .63, Math.cos(a)*1.1, 0, a), 0xc4b385]; }),
+      [part(new THREE.CylinderGeometry(.32, .45, 1.3, 10), 0, .65, 0), steel],
+      [part(new THREE.BoxGeometry(1.6, .1, 1.6), 0, .02, 0), dark]]),
+      mat:new THREE.MeshStandardMaterial({map:TEX.metal, vertexColors:true, roughness:.6, metalness:.35})}
+  );
 }
+// the turret's swivelling head with two barrels (the barrels point along +z)
+const TURRET = {range:28, dmg:13, rate:3.2, head:{geo:(() => { const d = 0x3a3e3b, g = 0x5d6b55;
+  return mergeParts([[part(new THREE.BoxGeometry(.9, .55, 1), 0, 0, 0), g], [part(new THREE.BoxGeometry(.95, .08, 1.05), 0, .3, 0), d],
+    [part(new THREE.CylinderGeometry(.075, .075, 1.5, 8), -.2, .02, 1.15, Math.PI/2), d], [part(new THREE.CylinderGeometry(.075, .075, 1.5, 8), .2, .02, 1.15, Math.PI/2), d],
+    [part(new THREE.CylinderGeometry(.11, .11, .25, 8), -.2, .02, 1.85, Math.PI/2), d], [part(new THREE.CylinderGeometry(.11, .11, .25, 8), .2, .02, 1.85, Math.PI/2), d],
+    [part(new THREE.BoxGeometry(.3, .35, .45), .62, -.05, -.1), 0x6f7a4e], [part(new THREE.BoxGeometry(.7, .5, .06), 0, .1, .55), 0x4b5546]]); })(),
+  mat:new THREE.MeshStandardMaterial({map:TEX.metal, vertexColors:true, roughness:.45, metalness:.6})}};
 const WIRE = 4;
 const DOOR_LEAF = {geo:mergeParts([[part(new THREE.BoxGeometry(3, 2.5, 0.14), 0, 0, 0), 0x7d8780],
     ...[-0.9, 0, 0.9].map(y => [part(new THREE.BoxGeometry(2.8, 0.12, 0.2), 0, y, 0), 0x5b625d]), [part(new THREE.BoxGeometry(0.1, 0.4, 0.24), 1.2, 0, 0), 0x2e312f]]),
@@ -1782,7 +1811,7 @@ function vehHit(v, x, z, yaw, y0, y1){
   for(let i = 0; i < n; i++){
     const t = -D.len/2 + r + (D.len - 2*r)*i/(n - 1), px = x + fx*t, pz = z + fz*t;
     for(const c of COLS){
-      if(c === v.col || c.item || passable(c) || c.y1 <= y0 || c.y0 >= y1) continue;
+      if(c === v.col || c.item || passable(c) || c.y1 <= y0 || c.y0 >= y1 || (c.ramp && rampFront(c.ramp, x, z, yaw))) continue;
       if(px + r < c.x0 || px - r > c.x1 || pz + r < c.z0 || pz - r > c.z1) continue;
       const cx = clamp(px, c.x0, c.x1), cz = clamp(pz, c.z0, c.z1); if((px - cx)**2 + (pz - cz)**2 >= r*r) continue;
       return c;
@@ -1790,9 +1819,24 @@ function vehHit(v, x, z, yaw, y0, y1){
   }
   return null;
 }
+// the height of a ramp's surface at a point (-1: no ramp here)
+function rampAt(x, z){
+  let h = -1;
+  for(const b of built){
+    if(b.dead || WT[b.t].kind !== 'ramp' || Math.abs(x - b.x) > 2.3 || Math.abs(z - b.z) > 2.3) continue;
+    const a = b.r*HALF_PI, c = Math.round(Math.cos(a)), sn = Math.round(Math.sin(a)), dx = x - b.x, dz = z - b.z;
+    const lx = dx*c - dz*sn, lz = dx*sn + dz*c;
+    if(Math.abs(lx) <= 2.1 && lz >= -2.2 && lz <= 2) h = Math.max(h, b.y + RAMP_H*clamp((lz + 2)/4, 0, 1));
+  }
+  return h;
+}
+// a car in front of a ramp or on it drives up it; only its tall back end is a wall
+function rampFront(b, x, z, yaw){ const a = b.r*HALF_PI, ux = Math.round(Math.sin(a)), uz = Math.round(Math.cos(a));
+  return (x - b.x)*ux + (z - b.z)*uz < 1.9 || Math.sin(yaw)*ux + Math.cos(yaw)*uz > 0; }
 function vehGround(v){
   let g = 0; const b = v.p.y + .6, r = 1.4;
-  for(const c of COLS){ if(c === v.col || c.item || passable(c) || c.y1 > b || c.y1 <= g) continue; if(v.p.x + r < c.x0 || v.p.x - r > c.x1 || v.p.z + r < c.z0 || v.p.z - r > c.z1) continue; g = c.y1; }
+  { const rh = rampAt(v.p.x, v.p.z); if(rh > g && rh <= v.p.y + 1) g = rh; }
+  for(const c of COLS){ if(c === v.col || c.item || c.ramp || passable(c) || c.y1 > b || c.y1 <= g) continue; if(v.p.x + r < c.x0 || v.p.x - r > c.x1 || v.p.z + r < c.z0 || v.p.z - r > c.z1) continue; g = c.y1; }
   return g;
 }
 function nearVeh(){
@@ -1886,6 +1930,20 @@ function vehDrive(v, dt){
     if(c && c.wire && c.wall){ hitWall(c.wall, 400*dt, null); v.spd *= .97; v.p.x = nx; v.p.z = nz; v.yaw = ny; }        // barbed wire gets crushed
     else if(c){ if(Math.hypot(v.spd, v.lat) > 6){ sfxAt('crash', v.p); shakeAt(v.p, .5); emit(SPARK, v.p.x + Math.sin(v.yaw)*D.len/2, 1, v.p.z + Math.cos(v.yaw)*D.len/2, 16, 0xffd080, 5, .4); } v.spd *= -.25; v.lat = 0; v.drift = false; }
     else { v.p.x = clamp(nx, -315, 315); v.p.z = clamp(nz, -315, 315); v.yaw = ny; }
+    // up and down: the car follows the ground up a ramp, keeps its climbing speed when the ground drops away (a jump),
+    // and falls back with gravity
+    { const g = vehGround(v); if(v.vy === undefined){ v.vy = 0; v.air = false; }
+      if(!v.air){
+        if(g > v.p.y - .3){ v.vy = clamp((g - v.p.y)/Math.max(dt, 1e-3), -20, 16); v.p.y = g; }
+        else { v.air = true; if(v.vy > 1) v.vy *= 1.3; }      // off the end of a ramp: a little extra lift
+      }
+      if(v.air){
+        v.vy -= 22*dt; v.p.y += v.vy*dt;
+        if(v.p.y <= g){ if(v.vy < -7){ sfxAt('stomp', v.p); shakeAt(v.p, .4); emit(PUFF, v.p.x, g + .2, v.p.z, 12, 0x9a8f78, 4, 1, -0.2, .6); }
+          v.p.y = g; v.vy = 0; v.air = false; }
+      }
+      const fx_ = Math.sin(v.yaw)*D.len*.4, fz_ = Math.cos(v.yaw)*D.len*.4, hf = rampAt(v.p.x + fx_, v.p.z + fz_), hb = rampAt(v.p.x - fx_, v.p.z - fz_);
+      v.tilt = v.air ? clamp(-v.vy*.025, -.4, .4) : -Math.atan2((hf >= 0 ? hf : v.p.y) - (hb >= 0 ? hb : v.p.y), D.len*.8); }
     // sliding: tyre smoke from the rear wheels and a screech
     const slide = Math.abs(v.lat);
     if(slide > 2){ const bx = Math.sin(v.yaw), bz = Math.cos(v.yaw), half = D.wid/2 - .3;
@@ -1908,7 +1966,7 @@ function vehDrive(v, dt){
       if(Math.abs(al) < D.len/2 + it.rad && Math.abs(sd) < D.wid/2 + it.rad && it.p.y < D.h){ it.v.set(fx*v.spd*1.1 + fz*Math.sign(sd || 1)*2, 2 + Math.abs(v.spd)*.2, fz*v.spd*1.1 - fx*Math.sign(sd || 1)*2); it.spin.set(rr(-8, 8), rr(-4, 4), rr(-8, 8)); it.awake = 1; it.thrown = Math.abs(v.spd) > 5; it.hitSet = new Set(); } }
     // the body pitches as it speeds up or brakes and leans out of the turns
     const acc = (v.spd - s0)/Math.max(dt, 1e-3);
-    v.pit += (clamp(-acc*.006, -.06, .06) - v.pit)*Math.min(1, 6*dt); v.rol += (clamp(-v.spd*yawRate*.012, -.08, .08) - v.rol)*Math.min(1, 6*dt);
+    v.pit += (clamp(-acc*.006, -.06, .06) + (v.tilt || 0) - v.pit)*Math.min(1, 6*dt); v.rol += (clamp(-v.spd*yawRate*.012, -.08, .08) - v.rol)*Math.min(1, 6*dt);
     if(Math.abs(v.spd) > 10 && Math.random() < dt*6) emit(PUFF, v.p.x - fx*D.len/2, .3, v.p.z - fz*D.len/2, 1, 0x9a8f78, 1.5, 1, -0.3, .5);
     engineSet(true, 32 + Math.abs(v.spd)*3.2 + Math.abs(th)*8 + (v.drift && th > 0 ? 14 : 0), .045, 0);
     // the camera comes round behind the car by itself, a moment after the player stops turning it by hand
@@ -2005,6 +2063,7 @@ function updateVehicles(dt){
       v.pit = n[5]; v.rol = n[6]; v.steer = n[7]; v.spd = n[8]; v.rs = n[9]; vehPlace(v); }
     else if(v.driver !== 'me'){
       if(v.D.heli){ v.rs = Math.max(0, v.rs - dt*.25); const g = vehGround(v); if(v.p.y > g){ v.p.y = Math.max(g, v.p.y - dt*4); v.pit *= .95; v.rol *= .95; vehPlace(v); } }
+      else if(v.p.y > 0 && v.p.y > vehGround(v) + .02){ v.p.y = Math.max(vehGround(v), v.p.y - dt*9); v.vy = 0; v.air = false; v.pit *= .9; vehPlace(v); }
       else if(Math.abs(v.spd) > .05){ v.lat = 0; v.drift = false; v.spd *= Math.max(0, 1 - 2*dt); const nx = v.p.x + Math.sin(v.yaw)*v.spd*dt, nz = v.p.z + Math.cos(v.yaw)*v.spd*dt; if(!vehHit(v, nx, nz, v.yaw, .45, v.D.h)){ v.p.x = nx; v.p.z = nz; } v.pit *= .9; v.rol *= .9; vehPlace(v); }
     }
     for(const w of v.wheels){ w.spin.rotation.x += v.spd/w.r*dt; if(w.front) w.steer.rotation.y = v.steer; }
@@ -4178,12 +4237,12 @@ addEventListener('keydown', e => {
   if(e.code === 'Space') e.preventDefault();
 });
 function keyAction(code){
-  if(NET.hub && /^(KeyB|KeyT|KeyQ|KeyG|KeyR|KeyX|KeyF|Digit\d)$/.test(code)) return;     // the lobby: just walking and talking
+  if(NET.hub && /^(KeyB|KeyT|KeyQ|KeyG|KeyR|KeyX|KeyF|Digit\d|Minus)$/.test(code)) return;     // the lobby: just walking and talking
   const e = {code};
-  if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|Digit\d)$/.test(e.code)) return;
+  if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|Digit\d|Minus)$/.test(e.code)) return;
   if(e.code === 'KeyB'){ setBuild(!build); }
-  else if(e.code === 'KeyR'){ if(build){ rot = WT[sel].kind === 'stairs' ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
-  else if(/^Digit[1-9]$/.test(e.code)){ sel = +e.code[5] - 1; if(!build) setBuild(true); renderBar(); sfx('tick'); }
+  else if(e.code === 'KeyR'){ if(build){ rot = WT[sel].kind === 'stairs' || WT[sel].kind === 'ramp' ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
+  else if(/^(Digit[0-9]|Minus)$/.test(e.code)){ const i = e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : +e.code[5] - 1; if(i < WT.length){ sel = i; if(!build) setBuild(true); renderBar(); sfx('tick'); } }
   else if(e.code === 'KeyX' && build) removeAim();
   else if(e.code === 'KeyX' && P.dead <= 0 && !PILOT && !P.repair && !DRIVE){ const w = nearWreck(); if(w) startScrap(w); }
   else if(e.code === 'KeyF' && build) repairAim();
@@ -4505,6 +4564,12 @@ function addWall(t, x, y, z, r, hp){
   const addC = c => { Object.assign(c, {built:true, wall:b}); COLS.push(c); b.extra.push(c); return c; };
   if(w.kind === 'stairs'){
     for(let i = 0; i < 8; i++) addC(cellBox(x, z, r, -1.9, 1.9, -2 + i*0.5, 2, y + i*0.375, y + (i + 1)*0.375));
+  } else if(w.kind === 'ramp'){
+    for(let i = 0; i < 8; i++) addC(cellBox(x, z, r, -1.9, 1.9, -2 + i*0.5, 2, y + i*RAMP_H/8, y + (i + 1)*RAMP_H/8)).ramp = b;
+  } else if(w.kind === 'turret'){
+    Object.assign(col, {x0:x - 1.4, x1:x + 1.4, z0:z - 1.4, z1:z + 1.4}); COLS.push(col);
+    const head = new THREE.Mesh(TURRET.head.geo, TURRET.head.mat); head.position.y = 1.55; head.castShadow = true; m.add(head);
+    head.userData.built = b; rayTargets.push(head); b.parts.push(head); b.head = head; b.yaw = r*HALF_PI; b.cd = 0; b.scan = 0;
   } else if(w.kind === 'door'){
     COLS.push(col); col.gate = b;
     const pivot = new THREE.Group(); pivot.position.set(-1.5, 1.25, 0); m.add(pivot);
@@ -5231,10 +5296,10 @@ function wireAt(x, z, r, y = 0){
   return null;
 }
 // first solid box between two points (trees do not count)
-function losBlock(a, b){
+function losBlock(a, b, skip){
   _d.subVectors(b, a); const len = _d.length(); if(len < 0.01) return null; _d.divideScalar(len);
   let best = null, bt = len - 0.4;
-  for(const c of COLS){ if(c.tree || passable(c)) continue; const t = rayBoxT(a, _d, c, bt); if(t < bt){ bt = t; best = c; } }
+  for(const c of COLS){ if(c.tree || passable(c) || (skip && c.wall === skip)) continue; const t = rayBoxT(a, _d, c, bt); if(t < bt){ bt = t; best = c; } }
   return best;
 }
 function muzzleOf(R, face, out){
@@ -5431,7 +5496,7 @@ function killReward(e, by){
   const T = e.T, parts = by === 'wire' ? Math.ceil(T.parts/2) : T.parts;
   G.res += T.reward; G.parts += parts; G.kills++;
   if(by === 'player') hitMark(true);
-  const text = `${tname(T)}: +${T.reward} ◆ +${parts} ⚙`, who = {player:'вы', ally:'союзник', wire:'проволока'};
+  const text = `${tname(T)}: +${T.reward} ◆ +${parts} ⚙`, who = {player:'вы', ally:'союзник', wire:'проволока', turret:'турель'};
   const pid = String(by).startsWith('peer:') ? by.slice(5) : by === 'player' ? NET.myId : '';
   feed(text, by === 'player' ? 'вы' : pid ? pName(pid) : who[by] || 'взрыв', pid && by !== 'player' ? 'ally' : by);
   if(NET.host && NET.peer) netSend({t:'feed', x:text, w:pid ? pName(pid) : who[by] || 'взрыв', k:pid});
@@ -5608,6 +5673,31 @@ function playerInLine(from, to){
   const dx = to.x - from.x, dz = to.z - from.z, L2 = dx*dx + dz*dz; if(L2 < 1e-4) return false;
   const t = ((P.pos.x - from.x)*dx + (P.pos.z - from.z)*dz)/L2; if(t <= 0 || t >= 1) return false;
   return Math.hypot(from.x + dx*t - P.pos.x, from.z + dz*t - P.pos.z) < P.r + .7;
+}
+// turrets: turn to the nearest robot in sight and fire two barrels. The leader (or a solo player) does the shooting and the
+// damage; guests only turn the heads, their tracers come with the snapshot
+function turretTick(dt){
+  for(const b of built){
+    if(b.dead || !b.head) continue;
+    b.scan -= dt; b.cd -= dt;
+    if(b.scan <= 0){
+      b.scan = .35; let foe = null, bd = TURRET.range;
+      for(const e of enemies){ if(e.dead || e.fall > 0) continue; const d = Math.hypot(e.p.x - b.x, e.p.z - b.z); if(d < bd){ bd = d; foe = e; } }
+      if(foe && !NET.guest && losBlock(_a.set(b.x, b.y + 1.6, b.z), _b.set(foe.p.x, foe.R.h*.55, foe.p.z), b)) foe = null;
+      b.foe = foe;
+    }
+    const f = b.foe; if(!f || f.dead || !enemies.includes(f)){ b.foe = null; continue; }
+    const want = Math.atan2(f.p.x - b.x, f.p.z - b.z); let d = want - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+    b.yaw += clamp(d, -5*dt, 5*dt); b.head.rotation.y = b.yaw - b.mesh.rotation.y;
+    if(NET.guest || b.cd > 0 || Math.abs(d) > .2 || G.phase === 'over') continue;
+    b.cd = 1/TURRET.rate; b.side = -(b.side || 1);
+    const sx = Math.sin(b.yaw), sz = Math.cos(b.yaw);
+    const from = _a.set(b.x + sx*2 + sz*.2*b.side, b.y + 1.57, b.z + sz*2 - sx*.2*b.side), hit = rnd() < .85, end = _c.set(f.p.x, f.R.h*.55, f.p.z);
+    if(!hit){ end.x += rr(-1.2, 1.2); end.y += rr(-.4, 1); end.z += rr(-1.2, 1.2); }
+    tracer(from, end, 0xffd36a); emit(SPARK, from.x, from.y, from.z, 4, 0xffd080, 2, .15, 0); if(NET.host) netFx(0, from, end, 0xffd36a);
+    sfxAt('eshot', from);
+    if(hit) damageEnemy(f, TURRET.dmg, 'turret');
+  }
 }
 function allyShoot(a, from, to, foe){
   const T = a.T, hit = rnd() < Math.min(.95, (T.acc || .6) + .2), end = _c.copy(to);
@@ -6021,11 +6111,13 @@ const ICONS = {
   ,door:'<rect x="12" y="3" width="32" height="29" fill="#6e7570"/><rect x="17" y="8" width="22" height="24" fill="#8d968f" stroke="#d9b13a" stroke-width="1.5"/><path d="M19 15h18M19 21h18M19 27h18" stroke="#5b625d" stroke-width="1.5"/><circle cx="35" cy="20" r="1.6" fill="#2e312f"/>',
   floor:'<path d="M4 20 28 10 52 20 28 30Z" fill="#cfcdc5" stroke="#8a877e" stroke-width="1.2"/><path d="M4 20v4l24 10 24-10v-4L28 30Z" fill="#9a978e"/>',
   stairs:'<path d="M6 31h44V7h-9v6h-9v6h-9v6h-9v6z" fill="#d1cec5" stroke="#8a877e" stroke-width="1.2"/>',
+  ramp:'<path d="M4 31 50 11v20z" fill="#b9b6ad" stroke="#6e7570" stroke-width="1.2"/><path d="M12 27.5 50 11M20 24 50 11" stroke="#d9b13a" stroke-width="1.6"/><path d="M30 31v-8.7M40 31v-13" stroke="#3a3e3b" stroke-width="1.4"/>',
+  turret:'<ellipse cx="26" cy="27" rx="20" ry="5" fill="#d3c294" stroke="#8d7b52"/><rect x="22" y="14" width="8" height="12" fill="#6e7570"/><rect x="16" y="9" width="17" height="9" rx="1.5" fill="#5d6b55"/><path d="M32 12h20M32 15h20" stroke="#3a3e3b" stroke-width="2"/>',
   hatch:'<path d="M4 20 28 10 52 20 28 30Z" fill="#cfcdc5" stroke="#8a877e" stroke-width="1.2"/><path d="M18 20 28 16 38 20 28 24Z" fill="#2b2e2c"/><path d="M28 16 38 20 40 9 30 5Z" fill="#7d8780" stroke="#d9b13a" stroke-width="1"/>'
   ,wire:'<g fill="none" stroke="#b4b8b8" stroke-width="1.1"><ellipse cx="10" cy="24" rx="7" ry="7"/><ellipse cx="16" cy="24" rx="7" ry="7"/><ellipse cx="22" cy="24" rx="7" ry="7"/><ellipse cx="28" cy="24" rx="7" ry="7"/><ellipse cx="34" cy="24" rx="7" ry="7"/><ellipse cx="40" cy="24" rx="7" ry="7"/><ellipse cx="46" cy="24" rx="7" ry="7"/><ellipse cx="16" cy="12" rx="6" ry="6"/><ellipse cx="24" cy="12" rx="6" ry="6"/><ellipse cx="32" cy="12" rx="6" ry="6"/><ellipse cx="40" cy="12" rx="6" ry="6"/></g><path d="M4 31V6M28 31V4M52 31V6" stroke="#4c5040" stroke-width="2"/>'
 };
 function renderBar(){
-  $('bar').innerHTML = WT.map((w, i) => `<div class="slot${i === sel ? ' on' : ''}"><i>${i + 1}</i><svg viewBox="0 0 56 34" aria-hidden="true">${ICONS[w.icon]}</svg><b>${w.name}</b><small>◆ ${w.cost} · ${w.hp}</small></div>`).join('');
+  $('bar').innerHTML = WT.map((w, i) => `<div class="slot${i === sel ? ' on' : ''}"><i>${i < 9 ? i + 1 : i === 9 ? 0 : '-'}</i><svg viewBox="0 0 56 34" aria-hidden="true">${ICONS[w.icon]}</svg><b>${w.name}</b><small>◆ ${w.cost} · ${w.hp}</small></div>`).join('');
 }
 function setBuild(on){
   if(on && NET.hub) return;
@@ -6033,7 +6125,7 @@ function setBuild(on){
   $('mode').classList.toggle('build', on); $('modeName').textContent = on ? 'СТРОИТЕЛЬСТВО' : 'БОЙ';
   $('bar').classList.toggle('dim', !on);
   $('hint').innerHTML = on
-    ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить<br><kbd>R</kbd> повернуть · <kbd>1–9</kbd> тип · <kbd>B</kbd> к оружию'
+    ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить<br><kbd>R</kbd> повернуть · <kbd>1–0, −</kbd> тип · <kbd>B</kbd> к оружию'
     : '<kbd>ЛКМ</kbd> огонь · <kbd>R</kbd> перезарядка · <kbd>B</kbd> строить<br><kbd>F</kbd> починить робота<br><kbd>Q</kbd> ремонтный робот · <kbd>G</kbd> союзники';
   if(!on){ ghost.visible = false; $('tip').textContent = ''; }
   renderBar(); touchLabels();
@@ -6139,7 +6231,7 @@ function startPlay(){
   if(!started){ started = true; yaw = 0; pitch = 0.32; }
   state = 'play'; $('menu').hidden = true; $('hud').classList.remove('off');
   sfx('ui'); goFullscreen(); lock();
-  if(first && CR){ setBuild(true); banner('Креатив', 'B — строить, 1–9 — что, пробел — лететь, Shift — вниз. Карта сохраняется сама'); }
+  if(first && CR){ setBuild(true); banner('Креатив', 'B — строить, 1–0, − — что, пробел — лететь, Shift — вниз. Карта сохраняется сама'); }
   else if(first && G.phase === 'build') banner(G.wave ? 'Передышка' : 'Подготовка', G.wave ? 'Чините стены, волна скоро' : `5 минут, чтобы укрепить ${BUNKER_ON ? 'базу и бункер' : 'базу'}. Потом пойдут роботы`);
 }
 function newGame(){
@@ -7650,6 +7742,7 @@ function frame(now){
   if(NET.hub){}
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); updateDrone(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
+  if(!NET.hub && (state === 'play' || NET.on)) turretTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
   updateWorld(dt);
   updateCamera(dt);
