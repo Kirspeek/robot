@@ -1122,7 +1122,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05o';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05p';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1215,7 +1215,8 @@ function snowLayer(root){
   return u;
 }
 const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.1, 850);
-const prFor = () => S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, TOUCH ? 2 : 3) : S.lowres ? .7 : 1;
+const BLOCK = {on:false, t:-9};     // the blocky world (chat word «minecraft» on a server)
+const prFor = () => BLOCK.on ? .34 : S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, TOUCH ? 2 : 3) : S.lowres ? .7 : 1;
 function resize(){
   // «Резкость»: how many real pixels per screen point. Above the screen's own density the picture is supersampled (smoother, crisper edges)
   renderer.setPixelRatio(prFor());
@@ -2544,6 +2545,7 @@ const radarHead = new THREE.Group(), RADAR = {waves:[]};
       trunks.setMatrixAt(i, m4); crowns.setMatrixAt(i, m4); addCol(x - .3*s, x + .3*s, 0, 7*s, z - .3*s, z + .3*s, {tree:true});
     }
     for(const im of [trunks, crowns]){ im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add(im); BASE_INST.push(im); }
+    BLOCK.trees = {trunks, crowns, tg:trunks.geometry, cg:crowns.geometry};
     for(let i = 0; i < 18; i++){ const a = i/18*Math.PI*2 + rr(-.1, .1), r = rr(470, 600);
       const h = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), std(i % 2 ? 0x7d7d55 : 0x8c8460, 1)); h.position.set(Math.cos(a)*r, -6, Math.sin(a)*r); h.scale.set(rr(70, 140), rr(22, 55), rr(70, 140)); scene.add(h); }
   }
@@ -4521,7 +4523,7 @@ function touchLabels(){
 // checks in a row, raises only after several fast ones, and a level that turned out too slow becomes the ceiling for a while.
 const AQ = {t:0, n:0, slow:0, fast:0, cap:9, capT:0, top:0, lastT:-99, raisedT:-99};
 function autoQuality(dt){
-  if(state !== 'play' || document.hidden) return;
+  if(state !== 'play' || document.hidden || BLOCK.on) return;
   AQ.t += dt; AQ.n++; if(AQ.t < 2) return;
   const ms = AQ.t/AQ.n*1000; AQ.t = 0; AQ.n = 0;
   const pr = renderer.getPixelRatio(), top = Math.min(prFor(), 2);
@@ -6871,7 +6873,7 @@ function netOnLine(box, text, via){
   let m; try { m = JSON.parse(text); } catch(e){ return; }
   const from = m.i; if(!from || from === NET.myId || (via && via !== from) || !firstTime(m)) return;
   if(box.startsWith('p/')){ const q = PEERS.get(from); if(q && q.k > m.k) return; netOnPeer(from, m); getPeer(from).k = m.k; return; }
-  if(box === 'c'){ chatLine(pName(from), String(m.x || '').slice(0, 200)); sfx('tick'); return; }
+  if(box === 'c'){ chatLine(pName(from), String(m.x || '').slice(0, 200)); sfx('tick'); blockChat(m.x, pName(from)); return; }
   if(box === 'v'){ voicePlay(from, m.d); return; }
   if(box === 's'){ if(from !== NET.leader) return; if(m.t === 's'){ if(m.k < NET.snapK) return; NET.snapK = m.k; } NET.lastSnap = performance.now(); netOnMessage(m, from); return; }
   if(box === 'h'){ if(NET.role === 'host') netOnMessage(m, from); return; }
@@ -7025,7 +7027,7 @@ function netSendSnap(){
   const u = [];
   for(const [list, st] of [[enemies, 0], [allies, 1], [wrecks, 2]]) for(const e of list)
     u.push([e.id, e.type, st, r1(e.p.x), r1(e.p.z), r2(e.face), Math.round(e.hp), Math.round(e.max), r2(e.fall || 0), r1(e.punch || 0)]);
-  netSend({t:'s', g:[G.phase, r1(G.timer), G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], u, fx:NET.fx.splice(0)});
+  netSend({t:'s', g:[G.phase, r1(G.timer), G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], u, fx:NET.fx.splice(0), bm:BLOCK.on ? 1 : 0});
 }
 function netFx(kind, a, b, col){ if(NET.fx.length < 60) NET.fx.push(kind ? [1, r1(a.x), r1(a.y), r1(a.z)] : [0, r1(a.x), r1(a.y), r1(a.z), r1(b.x), r1(b.y), r1(b.z), col]); }
 function netWallSig(){ let s = built.length; for(const b of built) s += b.id*7919 + Math.round(b.hp); return s; }
@@ -7053,6 +7055,7 @@ function netSetState(u, st){
     if(prev){ u.dv = (u.id | 0) % 3; deathFx(u); } }
 }
 function netApplySnap(m){
+  if(!!m.bm !== BLOCK.on && performance.now() - BLOCK.t > 4000) blockMode(!!m.bm);
   const [phase, timer, wave, res, parts, hq, kills, best] = m.g;
   const wasOver = G.phase === 'over';
   Object.assign(G, {timer, wave, res, parts, hq, kills, best});
@@ -7138,11 +7141,52 @@ function openChat(){
   const inp = $('chatIn'); $('chat').classList.add('open'); inp.hidden = false; inp.value = ''; inp.focus();
   for(const k in keys) keys[k] = false; firing = false;
 }
+// ---------- the blocky world: someone on a server writes «minecraft» in the chat and the whole world turns into chunky
+// pixels and cubes (round trees become cube trees, the ground a grid of blocks, everything flat-faceted). Writing it again
+// or leaving the server brings the normal world back. Nothing is saved
+const BLOCK_WORD = /^\s*(minecraft|майнкрафт|майн)\s*[!.]*\s*$/i;
+const BLOCK_TEX = (() => {
+  // 4×4 snow blocks of 16×16 pixels, each a little lighter or darker, with a dark seam between them
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  for(let by = 0; by < 4; by++) for(let bx = 0; bx < 4; bx++){ const base = 190 + Math.floor(Math.random()*45);
+    for(let y = 0; y < 16; y++) for(let x = 0; x < 16; x++){ const v = base + Math.floor(Math.random()*22); g.fillStyle = `rgb(${v - 8},${v - 2},${Math.min(255, v + 10)})`; g.fillRect(bx*16 + x, by*16 + y, 1, 1); }
+    g.fillStyle = 'rgb(92,104,122)'; g.fillRect(bx*16, by*16 + 14, 16, 2); g.fillRect(bx*16 + 14, by*16, 2, 16); }
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(200, 200);
+  return t; })();
+const BLOCK_TREE = {trunk:new THREE.BoxGeometry(.6, 2.4, .6).translate(0, 1.2, 0), crown:mergeParts([
+  [new THREE.BoxGeometry(3.6, 1.6, 3.6).translate(0, 3.2, 0), 0xffffff], [new THREE.BoxGeometry(2.6, 1.4, 2.6).translate(0, 4.7, 0), 0xffffff], [new THREE.BoxGeometry(1.4, 1.2, 1.4).translate(0, 6, 0), 0xffffff]])};
+function blockApply(){
+  const seen = BLOCK.seen;
+  scene.traverse(o => { if(!o.material) return; for(const m of [].concat(o.material)){ if(seen.has(m)) continue; const r = {m, flat:m.flatShading, maps:[]}; seen.set(m, r);
+    if(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial){ m.flatShading = true; m.needsUpdate = true; }
+    for(const k of ['map', 'emissiveMap']){ const t = m[k]; if(t && t.isTexture && t !== BLOCK_TEX && !r.maps.some(x => x[0] === t)){ r.maps.push([t, t.magFilter, t.minFilter]); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; } } } });
+}
+function blockMode(on, by){
+  if(BLOCK.on === on) return;
+  BLOCK.on = on;
+  if(on){
+    BLOCK.seen = new Map(); BLOCK.gmap = ground.material.map; BLOCK.gdef = ground.material.defines; ground.material.map = BLOCK_TEX; ground.material.defines = {...(BLOCK.gdef || {}), NOSNOW:''}; ground.material.needsUpdate = true;
+    blockApply(); BLOCK.tick = 1;
+    if(BLOCK.trees){ BLOCK.trees.trunks.geometry = BLOCK_TREE.trunk; BLOCK.trees.crowns.geometry = BLOCK_TREE.crown; }
+    renderer.domElement.style.imageRendering = 'pixelated';
+    banner('Блочный мир', `${by ? by + ': ' : ''}весь мир стал из кубиков. Напишите «minecraft» ещё раз, чтобы вернуть`); sfx('ui');
+  } else {
+    for(const r of (BLOCK.seen || new Map()).values()){ if('flatShading' in r.m){ r.m.flatShading = r.flat; r.m.needsUpdate = true; } for(const [t, mag, min] of r.maps){ t.magFilter = mag; t.minFilter = min; t.needsUpdate = true; } }
+    BLOCK.seen = null; if(BLOCK.gmap){ ground.material.map = BLOCK.gmap; ground.material.defines = BLOCK.gdef; ground.material.needsUpdate = true; }
+    if(BLOCK.trees){ BLOCK.trees.trunks.geometry = BLOCK.trees.tg; BLOCK.trees.crowns.geometry = BLOCK.trees.cg; }
+    renderer.domElement.style.imageRendering = '';
+    if(NET.on) banner('Обычный мир', 'Кубики исчезли');
+  }
+  AQ.top = -1; resize();
+}
+// new things that show up (robots, walls) turn blocky too
+function blockTick(dt){ if(!BLOCK.on) return; BLOCK.tick -= dt; if(BLOCK.tick <= 0){ BLOCK.tick = 1.5; blockApply(); } }
+function blockChat(text, by){ if(!NET.on || !BLOCK_WORD.test(String(text || ''))) return; BLOCK.t = performance.now(); blockMode(!BLOCK.on, by); }
 function closeChat(){ const inp = $('chatIn'); inp.blur(); inp.hidden = true; $('chat').classList.remove('open'); }
 function sendChat(){
   const text = $('chatIn').value.replace(/\s+/g, ' ').trim().slice(0, 160);
   closeChat(); if(!text || !NET.on) return;
-  pub('c', {x:text}); chatLine(myName(), text); sfx('tick');
+  pub('c', {x:text}); chatLine(myName(), text); sfx('tick'); blockChat(text, myName());
 }
 $('chatIn').addEventListener('keydown', e => {
   e.stopPropagation();
@@ -7684,7 +7728,7 @@ function netQuiet(){
   const cs = NET.cs || []; setTimeout(() => { for(const c of cs) try { c.end(true); } catch(e){} }, 400);
   NET.on = false; NET.cs = null; NET.role = ''; NET.leader = ''; NET.pres.clear(); NET.st = null;
   for(const id of [...PEERS.keys()]) peerGone(id, true);
-  dcCloseAll(); voiceStop(); closeChat(); $('chatLog').textContent = '';
+  dcCloseAll(); voiceStop(); blockMode(false); closeChat(); $('chatLog').textContent = '';
 }
 function enterHub(){
   if(NET.on && NET.hub){ startPlay(); return; }
@@ -7899,6 +7943,7 @@ function frame(now){
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); updateDrone(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); unitShadows(dt); }
+  blockTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
   updateWorld(dt);
   updateCamera(dt);
