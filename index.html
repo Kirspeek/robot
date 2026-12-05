@@ -663,6 +663,7 @@ nav{gap:12px}
 <div class="hud off" id="hud">
   <div class="hurt" id="hurt"></div>
   <div class="rad" id="rad"></div>
+  <style>#netHud.slow{color:#ffb35a}</style>
   <div class="mode" id="mode"><i class="dot"></i><b id="modeName">БОЙ</b><span id="res" class="res">◆ 1500</span><span id="wallCount">стен: 0</span><span id="allyCount" class="ally"></span><span id="netHud" class="ally"></span></div>
   <div class="phase" id="phase">
     <b id="phaseTitle">ПОДГОТОВКА</b><span id="phaseTime">5:00</span><small id="phaseSub"></small>
@@ -1121,7 +1122,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05l';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05m';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -6393,9 +6394,31 @@ function exitToMenu(){
   toast('Вы в главном меню. «Играть» — продолжить с того же места');
 }
 $('bExit').onclick = exitToMenu;
-$('bNew').onclick = () => { sfx('ui'); if(NET.on && NET.room.startsWith('w')){ toast('На общем сервере мир общий: начать заново нельзя', true); return; } if(NET.guest){ toast('Новую игру начинает первый игрок', true); return; } if(built.length || G.wave) showPanel('pConfirm'); else newGame(); };
+$('bNew').onclick = () => { sfx('ui'); if(NET.hub){ toast('В лобби нечего начинать заново', true); return; } if(built.length || G.wave) showPanel('pConfirm'); else netNewGame(); };
 $('bAgain').onclick = () => { clearInterval(OVER_T); newGame(); };
-$('bYes').onclick = newGame;
+$('bYes').onclick = netNewGame;
+// a new game from the first wave. On a server anyone can start it: a guest asks the leader, the leader resets the world
+// and tells everybody, and each player is put back on their feet at the HQ
+function netNewGame(){
+  if(!NET.on){ newGame(); return; }
+  if(DRIVE) vehExit(true);
+  if(NET.guest){ netSend({t:'reset'}); startPlay(); toast('Начинаем заново…'); return; }
+  hostReset(myName());
+}
+function hostReset(by){
+  if(DRIVE) vehExit(true);
+  deathHide(); newGame(); NET.wSig = -1; NET.units.clear();
+  netSend({t:'reset', by}); saveRoom();
+  chatLine('', `${by} начал игру заново`);
+}
+function guestReset(by){
+  if(DRIVE) vehExit(true);
+  deathHide(); P.repair = null; droneHome(); vehReset();
+  P.dead = 0; P.hp = P.maxHp; P.ammo = curW().mag; P.reload = 0; rig.root.rotation.set(0, 0, 0);
+  P.pos.set(0, 0, START_Z); P.vel.set(0, 0, 0); P.face = Math.PI; yaw = 0; collideXZ(P.pos);
+  banner('Новая игра', `${by} начал игру заново`); chatLine('', `${by} начал игру заново`);
+  if(state !== 'play') startPlay();
+}
 $('bControls').onclick = () => { sfx('ui'); showPanel('pControls'); };
 $('bSettings').onclick = () => { sfx('ui'); syncSettings(); showPanel('pSettings'); };
 document.querySelectorAll('.back').forEach(b => b.onclick = () => { sfx('ui'); showPanel('pMain'); });
@@ -6693,8 +6716,32 @@ function netUpdateFlags(){
   const n = Math.max(1, livePlayers());
   const s = NET.joining ? 'подключаюсь…' : !NET.on ? 'выкл' : `${NET.label} · игроков: ${n}`;
   NET.status = s; $('netState').textContent = s;
-  $('netHud').textContent = NET.on ? `${NET.label} · ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'игрок' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'игрока' : 'игроков'}` : '';
+  NET.hudBase = NET.on ? `${NET.label} · ${n} ${n % 10 === 1 && n % 100 !== 11 ? 'игрок' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'игрока' : 'игроков'}` : '';
+  netHud();
   renderNetPanel();
+}
+
+// the HUD line: the room, the players and how good the link is (⇄ a direct link, ☁ through the public relay; round trip in ms)
+function netHud(){
+  const r = NET.on && NET.peer && NET.rtt ? ` · ${NET.via === 'dc' ? '⇄' : '☁'} ${Math.round(NET.rtt)} мс` : '';
+  $('netHud').textContent = (NET.hudBase || '') + r;
+  $('netHud').classList.toggle('slow', !!r && NET.rtt > 250);
+}
+// ping the leader (the leader pings the first player): over the direct link when there is one, otherwise the relay
+function netPing(){
+  if(!NET.on || NET.hub || !NET.peer) return;
+  const id = NET.role === 'host' ? [...DC.keys()].find(k => DC.get(k).ch && DC.get(k).ch.readyState === 'open') || [...PEERS.keys()].find(k => PEERS.get(k).on) : NET.leader;
+  if(!id || id === NET.myId) return;
+  const m = {t:'png', s:performance.now()}, d = DC.get(id);
+  if(d && d.ch && d.ch.readyState === 'open'){ try { d.ch.send('to/' + id + '|' + JSON.stringify({...m, i:NET.myId, k:++NET.seq})); return; } catch(e){} }
+  netSendTo(id, m);
+}
+function netPong(m, from, via){
+  if(m.t === 'png'){ const d = DC.get(from), r = {t:'pog', s:m.s};
+    if(via && d && d.ch && d.ch.readyState === 'open'){ try { d.ch.send('to/' + from + '|' + JSON.stringify({...r, i:NET.myId, k:++NET.seq})); return; } catch(e){} }
+    netSendTo(from, r); return; }
+  const rtt = performance.now() - m.s; if(!(rtt >= 0 && rtt < 20000)) return;
+  NET.rtt = NET.rtt && NET.via === (via ? 'dc' : 'mq') ? NET.rtt*.6 + rtt*.4 : rtt; NET.via = via ? 'dc' : 'mq'; netHud();
 }
 
 // ---- incoming
@@ -6721,7 +6768,7 @@ function netOnLine(box, text, via){
   if(box === 'v'){ voicePlay(from, m.d); return; }
   if(box === 's'){ if(from !== NET.leader) return; if(m.t === 's'){ if(m.k < NET.snapK) return; NET.snapK = m.k; } NET.lastSnap = performance.now(); netOnMessage(m, from); return; }
   if(box === 'h'){ if(NET.role === 'host') netOnMessage(m, from); return; }
-  if(box.startsWith('to/')) netOnMessage(m, from);
+  if(box.startsWith('to/')){ if(m.t === 'png' || m.t === 'pog'){ netPong(m, from, via); return; } netOnMessage(m, from); }
 }
 function netOnMessage(m, from){
   switch(m.t){
@@ -6774,6 +6821,7 @@ function netOnMessage(m, from){
       G.parts -= cost; reviveAlly(w); } break;
     case 'wave': if(NET.host && G.phase === 'build') G.timer = 0; break;
     case 'again': if(NET.host && G.phase === 'over') newGame(); break;
+    case 'reset': if(NET.host && from !== NET.myId) hostReset(pName(from)); else if(NET.guest && from === NET.leader) guestReset(String(m.by || pName(from)).slice(0, 18)); break;
   }
 }
 
@@ -6948,10 +6996,10 @@ function netUpdateUnits(dt){
 function netTick(dt){
   if(!NET.on || !anyUp(NET.cs)) return;
   const direct = !NET.hub && dcOpen() > 0;
-  NET.dcT -= dt; if(NET.dcT <= 0){ NET.dcT = 2; dcTick(); }
+  NET.dcT -= dt; if(NET.dcT <= 0){ NET.dcT = 2; dcTick(); netPing(); }
   NET.pT -= dt;
   if(NET.pT <= 0){
-    NET.pT = direct ? 1/20 : 1/10;
+    NET.pT = direct ? 1/20 : 1/8;
     pub('p/' + NET.myId, {t:'p', x:r2(P.pos.x), y:r2(P.pos.y), z:r2(P.pos.z), vx:r1(DRIVE ? 0 : P.vel.x), vy:r1(DRIVE || P.onGround ? 0 : P.vel.y), vz:r1(DRIVE ? 0 : P.vel.z), f:r2(P.face), w:r2(P.walk), a:r2(Math.min(1, P.speed/rig.walk)), air:P.onGround ? 0 : 1,
       b:build ? 1 : 0, pi:r2(pitch), pl:r2(P.place), c:cur, sk:ECO.skin, ht:hatOwned(S.hat) ? S.hat : 'none', d:P.dead > 0 ? 1 : 0, s:NET.shots.splice(0), v:VOICE.on ? 1 : 0, dr:DR.inv || !DR.g.parent ? 0 : [r1(DR.p.x), r1(DR.p.y), r1(DR.p.z), r2(DR.face), DR.beam || 0],
       vh:DRIVE ? [DRIVE.i, r2(DRIVE.p.x), r2(DRIVE.p.y), r2(DRIVE.p.z), r2(DRIVE.yaw), r2(DRIVE.pit), r2(DRIVE.rol), r2(DRIVE.steer), r2(DRIVE.spd), r2(DRIVE.rs)] : 0});
@@ -6963,7 +7011,7 @@ function netTick(dt){
     if(NET.peer && performance.now() - NET.lastSnap > 15000){ const p = NET.pres.get(NET.leader); if(p) p.h = 0; NET.lastSnap = performance.now(); electLeader(); }
     return;
   }
-  NET.sT -= dt; if(NET.sT <= 0){ NET.sT = direct ? 1/12 : 1/7; if(NET.peer) netSendSnap(); else NET.fx.length = 0; }
+  NET.sT -= dt; if(NET.sT <= 0){ NET.sT = direct ? 1/12 : 1/6; if(NET.peer) netSendSnap(); else NET.fx.length = 0; }
   NET.wT -= dt; if(NET.wT <= 0){ NET.wT = 0.3; if(netWallSig() !== NET.wSig){ if(NET.peer) netSendWalls(); else NET.wSig = netWallSig(); NET.stT = Math.min(NET.stT, 1.5); } }
   NET.stT -= dt; if(NET.stT <= 0){ NET.stT = 8; saveRoom(); }
 }
