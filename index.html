@@ -1122,7 +1122,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05m';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05n';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4741,17 +4741,17 @@ const ETYPES = {
   scout:  {c:8, hp:80,   speed:4.4, dmg:6,   rate:2,   range:16,  acc:.5,  reward:20, parts:6},
   bronze: {c:3, hp:70,   speed:5.8, dmg:14,  rate:1.3, range:1.6, melee:true, reward:15, parts:5},
   guard:  {c:7, hp:240,  speed:3.3, dmg:11,  rate:2.5, range:18,  acc:.45, reward:45, parts:12},
-  spider: {c:2, hp:320,  speed:4.0, dmg:5,   rate:7,   range:20,  acc:.35, reward:60, parts:15},
+  spider: {c:2, rk:[2, 45, 3], hp:320,  speed:4.0, dmg:5,   rate:7,   range:20,  acc:.35, reward:60, parts:15},
   red:    {c:4, hp:450,  speed:2.9, dmg:30,  rate:.8,  range:22,  acc:.55, reward:80, parts:20},
   groza:  {c:1, hp:600,  speed:2.7, dmg:40,  rate:.7,  range:24,  acc:.55, reward:100, parts:25},
-  bastion:{c:5, hp:700,  speed:2.5, dmg:55,  rate:.5,  range:28,  acc:.55, reward:120, parts:30, splash:3},
+  bastion:{c:5, rk:[4, 70, 3.5], hp:700,  speed:2.5, dmg:55,  rate:.5,  range:28,  acc:.55, reward:120, parts:30, splash:3},
   drone:  {c:-1, name:'Жало', make:mkDrone, hp:60, speed:6.5, dmg:5, rate:4, range:17, acc:.45, reward:15, parts:5},
   bug:    {c:-1, name:'Клоп', make:mkBug, hp:45, speed:6.8, dmg:55, rate:1, range:1.4, melee:true, kamikaze:true, splash:3.2, reward:12, parts:3},
   sniper: {c:-1, name:'Игла', make:mkSniper, hp:160, speed:3.4, dmg:38, rate:.45, range:42, acc:.72, reward:50, parts:12},
   brute:  {c:-1, name:'Молот', make:mkBrute, hp:950, speed:2.7, dmg:75, rate:.6, range:2.4, melee:true, splash:2.2, reward:140, parts:35},
-  titan:  {c:6, hp:2200, speed:2.3, dmg:120, rate:.5,  range:3,   melee:true, reward:300, parts:80, splash:3.5},
+  titan:  {c:6, rk:[2, 90, 4], hp:2200, speed:2.3, dmg:120, rate:.5,  range:3,   melee:true, reward:300, parts:80, splash:3.5},
   // the mini-boss of every 10th wave: a titan 1.4 times bigger with violet lights; it is not left as a wreck (no repairing or climbing in)
-  boss:   {c:-1, name:'Колосс', make:mkBoss, hp:4500, speed:2.1, dmg:150, rate:.5, range:3.6, melee:true, reward:1500, parts:200, splash:4.5, boss:true}
+  boss:   {c:-1, name:'Колосс', make:mkBoss, rk:[3, 110, 4.5], hp:4500, speed:2.1, dmg:150, rate:.5, range:3.6, melee:true, reward:1500, parts:200, splash:4.5, boss:true}
 };
 function mkBoss(){
   const R = CHARS[6].make(), k = 1.4;
@@ -5229,7 +5229,7 @@ function spawnEnemy(type){
   e.dk = T.boss ? 1 + hard*.04 : (1 + hard*DMG_UP)*(elite ? 1.3 : 1)*ez; e.rk = 1 + Math.min(.6, hard*.06); e.sk = 1 + Math.min(.35, hard*.04); e.ab = Math.min(.25, hard*.03); e.elite = elite;
   e.hq = BUNKER_ON && rnd() < .5 ? BHQ : HQ;     // half the wave storms the base, half goes up the radioactive street to the bunker
   if(e.hq === HQ) e.p.set(rr(-55, 55), 0, rr(150, 195)); else e.p.set(BX + rr(-6, 6), 0, rr(215, 245)); e.v.set(0, 0, 0);
-  Object.assign(e, {state:'enemy', hp:T.hp*k, max:T.hp*k, face:Math.PI, walk:0, cd:rr(.5, 1.5), dead:false, chkT:1.2, cx:e.p.x, cz:e.p.z, sideT:0, side:1, punch:0, fall:0});
+  Object.assign(e, {rockets:T.rk ? T.rk[0] : 0, rT:rr(2, 5), state:'enemy', hp:T.hp*k, max:T.hp*k, face:Math.PI, walk:0, cd:rr(.5, 1.5), dead:false, chkT:1.2, cx:e.p.x, cz:e.p.z, sideT:0, side:1, punch:0, fall:0});
   setGlow(e, 'enemy'); tintRig(e.R, 1); e.R.root.rotation.set(0, 0, 0); e.R.root.position.y = 0;
   if(elite) for(const m of e.R.glow){ m.color.setHex(0xffb020); m.emissive.setHex(0xffb020); }
   if(T.boss){ for(const m of e.R.glow){ m.color.setHex(0xb44bff); m.emissive.setHex(0xb44bff); }
@@ -5351,6 +5351,9 @@ function updateEnemies(dt){
       if(M.pause > 0 && dT > 14){ M.pause -= dt; e.idle = true; }
     }
     e.foe = foe; e.foeD = dT;
+    // robots with a launcher fire a rocket now and then, until their stock is gone
+    if(e.rockets > 0 && foe){ e.rT -= dt; if(e.rT <= 0 && dT > 7 && dT < 48){ e.rT = rr(3.5, 7); e.rockets--;
+      const ty = foe === 'player' ? P.pos.y + 1 : foe.R.h*.5; rocketFire(e, tx, ty, tz); } }
     const nav = navPoint(p, tx, tz);
     e.cd -= dt; e.punch = Math.max(0, e.punch - dt*3);
     let want = !e.idle; e.strafe = 0;
@@ -5435,6 +5438,49 @@ function enemyShoot(e, from, to, kind, wall){
   else if(wall) hitWall(wall, T.dmg*(e.dk || 1)*1.5, end);
   if(T.splash) explode(end, T.splash, T.dmg*(e.dk || 1)*.6, 'enemy');
 }
+// ---------- rockets: a visible missile with a smoke trail that flies straight at where the target was and blows up on
+// whatever it hits first. The leader (or a solo player) runs the real ones; guests get a copy that is only for show
+const ROCKETS = [];
+const ROCKET_SPEED = 26;
+const ROCKET_GEO = mergeParts([[part(new THREE.CylinderGeometry(.09, .09, .75, 8), 0, 0, 0, Math.PI/2), 0xc9c4b4], [part(new THREE.ConeGeometry(.09, .22, 8), 0, 0, .48, Math.PI/2), 0xc8392a],
+  ...[0, 1, 2, 3].map(i => [part(new THREE.BoxGeometry(.02, .16, .16), 0, 0, -.3, 0, 0, i*Math.PI/4), 0x3a3e3b])]);
+const ROCKET_MAT = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.5, metalness:.3});
+const ROCKET_FLAME = new THREE.MeshBasicMaterial({color:0xffb050});
+const ROCKET_FLAME_GEO = part(new THREE.ConeGeometry(.08, .45, 8), 0, 0, -.6, -Math.PI/2);
+function rocketMake(x, y, z, vx, vy, vz, ttl, real){
+  const g = new THREE.Group(), body = new THREE.Mesh(ROCKET_GEO, ROCKET_MAT), fl = new THREE.Mesh(ROCKET_FLAME_GEO, ROCKET_FLAME);
+  g.add(body, fl); g.position.set(x, y, z); scene.add(g);
+  const r = {g, fl, p:g.position, v:new THREE.Vector3(vx, vy, vz), ttl, real, dmg:0, splash:3};
+  g.lookAt(x + vx, y + vy, z + vz); ROCKETS.push(r); return r;
+}
+function rocketFire(e, tx, ty, tz){
+  const side = (e.rockets & 1) ? 1 : -1, R = e.R;
+  const x = e.p.x + Math.sin(e.face)*R.r*.6 + Math.cos(e.face)*R.r*.5*side, z = e.p.z + Math.cos(e.face)*R.r*.6 - Math.sin(e.face)*R.r*.5*side, y = R.h*.85;
+  _d.set(tx - x, ty - y, tz - z); const dist = _d.length() || 1; _d.multiplyScalar(ROCKET_SPEED/dist);
+  const r = rocketMake(x, y, z, _d.x, _d.y, _d.z, dist/ROCKET_SPEED + 1.5, true);
+  r.dmg = e.T.rk[1]*(e.dk || 1); r.splash = e.T.rk[2]; r.from = e;
+  emit(PUFF, x, y, z, 8, 0xd8d4cc, 3, 1, -0.3, .6); sfxAt('rocket', e.p);
+  if(NET.host && NET.fx.length < 60) NET.fx.push([2, r1(x), r1(y), r1(z), r1(_d.x), r1(_d.y), r1(_d.z), r2(dist/ROCKET_SPEED + .2)]);
+}
+function rocketsTick(dt){
+  for(let i = ROCKETS.length - 1; i >= 0; i--){
+    const r = ROCKETS[i], p = r.p;
+    p.addScaledVector(r.v, dt); r.ttl -= dt;
+    r.fl.scale.setScalar(.8 + rnd()*.6);
+    if(rnd() < dt*40) emit(PUFF, p.x, p.y, p.z, 1, 0xcfcac0, .4, 1.1, -0.15, .4);
+    let hit = r.ttl <= 0 || p.y <= .05;
+    if(!hit) for(const c of COLS){ if(c.tree || c.item || passable(c)) continue; if(p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1 && p.y > c.y0 && p.y < c.y1){ hit = true; break; } }
+    if(!hit && r.real){
+      if(P.dead <= 0 && Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < .9 && p.y > P.pos.y && p.y < P.pos.y + P.h + .2) hit = true;
+      if(!hit) for(const a of NET.host ? allies.concat(peerList()) : allies){ if(Math.hypot(a.p.x - p.x, a.p.z - p.z) < a.R.r + .3 && p.y < (a.p.y || 0) + a.R.h){ hit = true; break; } }
+    }
+    if(!hit) continue;
+    scene.remove(r.g); ROCKETS.splice(i, 1);
+    if(r.real) explode(p.clone(), r.splash, r.dmg, 'enemy');
+    else { burst(p.x, p.y, p.z, 20, 0xff9a3a, 7, .8); emit(PUFF, p.x, p.y, p.z, 8, 0x55524c, 3, 1.6, -0.6, 1); }
+  }
+}
+function rocketsClear(){ for(const r of ROCKETS) scene.remove(r.g); ROCKETS.length = 0; }
 function bugBoom(e){
   const pt = new THREE.Vector3(e.p.x, .6, e.p.z); e.dead = true;
   explode(pt, e.T.splash, e.T.dmg*(e.dk || 1), 'enemy'); emit(PUFF, pt.x, 1, pt.z, 10, 0x2a2826, 2, 3, -1, 1); debris(pt.x, .6, pt.z, 6, 0x6a5a2a, 6, .15); shakeAt(pt, .6);
@@ -6240,6 +6286,7 @@ function newGame(){
   for(const b of built.slice()) dropWall(b);
   P.repair = null; allyMode = 'follow'; droneHome(); vehReset();
   for(const u of [...enemies, ...allies, ...wrecks]) removeUnit(u);
+  rocketsClear();
   Object.assign(G, {phase:'build', timer:BUILD_FIRST, wave:0, res:START_RES, parts:START_PARTS, hq:G.hqMax, kills:0, queue:[]});
   if(PM) mapLay((store.get(KEY + '.tpl') || {}).w);
   P.hp = P.maxHp; P.dead = 0; P.ammo = curW().mag; P.reload = 0; rig.root.rotation.set(0, 0, 0);
@@ -6975,6 +7022,7 @@ function netApplySnap(m){
   for(const [id, u] of NET.units) if(!seen.has(id)){ removeUnit(u); NET.units.delete(id); }
   for(const f of m.fx || []){
     if(f[0] === 0){ _a.set(f[1], f[2], f[3]); _b.set(f[4], f[5], f[6]); tracer(_a, _b, f[7]); sfxAt('eshot', _a); }
+    else if(f[0] === 2){ rocketMake(f[1], f[2], f[3], f[4], f[5], f[6], f[7], false); emit(PUFF, f[1], f[2], f[3], 8, 0xd8d4cc, 3, 1, -0.3, .6); _a.set(f[1], f[2], f[3]); sfxAt('rocket', _a); }
     else { _a.set(f[1], f[2], f[3]); burst(_a.x, _a.y, _a.z, 30, 0xff9a3a, 9, 1.0); emit(PUFF, _a.x, _a.y, _a.z, 14, 0x55524c, 3, 2.2, -0.6, 1); boomLight.position.copy(_a); boomLight.intensity = 3; sfxAt('boom', _a); }
   }
 }
@@ -7790,7 +7838,7 @@ function frame(now){
   if(NET.hub){}
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); updateDrone(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
-  if(!NET.hub && (state === 'play' || NET.on)) turretTick(dt);
+  if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); }
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
   updateWorld(dt);
   updateCamera(dt);
