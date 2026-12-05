@@ -114,6 +114,9 @@ button{font:inherit;color:inherit}
 .krow b{display:block;font-weight:700}.krow small{display:block;color:var(--muted);font-size:12px;line-height:1.35;margin-top:2px}
 .krow .lv{color:var(--accent)}.krow .btn{width:auto;white-space:nowrap;padding:8px 12px}
 .krow .btn[disabled]{opacity:.55;cursor:default}
+.krow .btn.poor{opacity:.6}
+.kmsg{margin:0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.kmsg.ok{color:#9fe8a0;border-color:rgba(120,220,120,.4)}.kmsg.bad{color:#ffb3a8;border-color:rgba(255,110,90,.45)}
 /* the mini-boss's lives, across the top of the screen under the wave timer */
 .bossbar{position:absolute;top:118px;left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 32px));display:grid;justify-items:center;gap:4px;pointer-events:none;
   background:rgba(14,8,22,.78);border:1px solid rgba(180,75,255,.55);border-radius:12px;padding:7px 14px 9px;box-shadow:0 0 22px rgba(180,75,255,.25)}
@@ -1048,7 +1051,8 @@ nav{gap:12px}
 
     <section class="panel" id="pKiosk" hidden>
       <h2>Военторг</h2>
-      <p class="note">Продавец на базе меняет запчасти на улучшения. Купленное остаётся у вас навсегда. Запчасти: <b id="kParts">0</b> ⚙</p>
+      <p class="note">Продавец на базе меняет запчасти на улучшения. Купленное остаётся у вас навсегда и срабатывает сразу. Запчасти: <b id="kParts">0</b> ⚙</p>
+      <p class="note kmsg" id="kMsg">Запчасти ⚙ дают за каждого подбитого робота и за отбитую волну. Подбитого робота можно разобрать: подойдите и нажмите X.</p>
       <div class="kgrid" id="kBody"></div>
       <button class="btn back">Назад</button>
     </section>
@@ -1114,7 +1118,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05h';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05i';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -6143,14 +6147,14 @@ $('bPlay').onclick = startPlay;
 // Bought upgrades are the player's for good (kept on the device and in the account) ----------
 const KIOSK = {x:-24, z:12};       // west of the main road, between the barracks and the road; the counter faces east
 const KUP_LIST = [
-  {id:'spike', tab:'car', name:'Щит с шипами', desc:'Стальной щит с шипами спереди на грузовиках и джипах. Таран бьёт роботов в 2,5 раза сильнее, и машина не отскакивает от них', cost:[150]},
-  {id:'turbo', tab:'car', name:'Турбо-двигатель', desc:'Машины быстрее разгоняются: скорость +20% за уровень', cost:[90, 160]},
-  {id:'cab', tab:'car', name:'Бронированная кабина', desc:'Пока вы за рулём, урон по вам меньше: −30% за уровень', cost:[80, 150]},
-  {id:'wpn', tab:'gun', name:'Усиление оружия', desc:'Урон любого вашего оружия +15% за уровень', cost:[60, 100, 150, 210, 280]},
-  {id:'fire', tab:'gun', name:'Быстрый затвор', desc:'Скорострельность любого оружия +10% за уровень', cost:[80, 140, 220]},
-  {id:'vest', tab:'armor', name:'Бронежилет', desc:'Роботы бьют по вам слабее: урон −20%, −35%, −50%', cost:[70, 140, 240]},
-  {id:'helmet', tab:'armor', name:'Каска', desc:'Ещё −10% урона по вам', cost:[60]},
-  {id:'med', tab:'armor', name:'Аптечка', desc:'Сразу восстанавливает всё здоровье. Можно покупать сколько угодно', cost:[25], once:true}
+  {id:'spike', tab:'car', name:'Щит с шипами', desc:'Стальной щит с шипами спереди на грузовиках и джипах. Таран бьёт роботов в 2,5 раза сильнее, и машина не отскакивает от них', cost:[100]},
+  {id:'turbo', tab:'car', name:'Турбо-двигатель', desc:'Машины быстрее разгоняются: скорость +20% за уровень', cost:[60, 120]},
+  {id:'cab', tab:'car', name:'Бронированная кабина', desc:'Пока вы за рулём, урон по вам меньше: −30% за уровень', cost:[60, 110]},
+  {id:'wpn', tab:'gun', name:'Усиление оружия', desc:'Урон любого вашего оружия +15% за уровень', cost:[40, 70, 110, 160, 220]},
+  {id:'fire', tab:'gun', name:'Быстрый затвор', desc:'Скорострельность любого оружия +10% за уровень', cost:[60, 110, 170]},
+  {id:'vest', tab:'armor', name:'Бронежилет', desc:'Роботы бьют по вам слабее: урон −20%, −35%, −50%', cost:[50, 100, 180]},
+  {id:'helmet', tab:'armor', name:'Каска', desc:'Ещё −10% урона по вам', cost:[40]},
+  {id:'med', tab:'armor', name:'Аптечка', desc:'Сразу восстанавливает всё здоровье. Можно покупать сколько угодно', cost:[20], once:true}
 ];
 const KUP_TABS = {car:'Для машин', gun:'Оружие', armor:'Защита'};
 const VBASE = {truck:{...VDEF.truck}, jeep:{...VDEF.jeep}};
@@ -6212,7 +6216,7 @@ function kioskTick(){
   const R = KIOSK.R; if(R){ const d = Math.hypot(P.pos.x - KIOSK.x - .9, P.pos.z - KIOSK.z); if(d < 14) R.root.rotation.y = clamp(Math.atan2(P.pos.x - KIOSK.x - .9, P.pos.z - KIOSK.z), HALF_PI - .9, HALF_PI + .9); }     // turns to watch you, within the counter
   const n = nearKiosk(); if(n && !KIOSK.near) toast(TOUCH ? 'Военторг: нажмите «Военторг»' : 'Военторг: E — открыть'); KIOSK.near = n;
 }
-function openKiosk(){ sfx('ui'); if(state === 'play') openMenu(); renderKiosk(); showPanel('pKiosk'); }
+function openKiosk(){ sfx('ui'); if(state === 'play') openMenu(); renderKiosk(); const el = $('kMsg'); el.classList.remove('ok', 'bad'); el.textContent = (TOUCH ? 'Запчасти ⚙ дают за каждого подбитого робота и за отбитую волну. Подбитого робота можно разобрать: подойдите и нажмите «Разобрать».' : 'Запчасти ⚙ дают за каждого подбитого робота и за отбитую волну. Подбитого робота можно разобрать: подойдите и нажмите X.'); showPanel('pKiosk'); }
 function renderKiosk(){
   $('kParts').textContent = Math.floor(G.parts);
   const box = $('kBody'); box.textContent = '';
@@ -6226,7 +6230,7 @@ function renderKiosk(){
       if(!it.once && max > 1){ const l = document.createElement('small'); l.className = 'lv'; l.textContent = `Уровень ${lv} из ${max}`; info.appendChild(l); }
       const btn = document.createElement('button'); btn.className = 'btn'; btn.type = 'button';
       if(done){ btn.textContent = 'Куплено ✓'; btn.disabled = true; }
-      else { btn.textContent = `Купить · ${cost} ⚙`; btn.onclick = () => kupBuy(it.id); }
+      else { const poor = G.parts < cost; btn.textContent = poor ? `${cost} ⚙ · не хватает ${Math.ceil(cost - G.parts)}` : `Купить · ${cost} ⚙`; btn.classList.toggle('poor', poor); btn.onclick = () => kupBuy(it.id); }
       row.append(info, btn); box.appendChild(row);
     }
   }
@@ -6235,19 +6239,20 @@ function kupBuy(id){
   const it = KUP_LIST.find(u => u.id === id); if(!it) return;
   const lv = KUP[id] | 0; if(!it.once && lv >= it.cost.length) return;
   const cost = it.cost[it.once ? 0 : lv];
-  if(G.parts < cost){ sfx('err'); toast(`Не хватает запчастей: нужно ${cost} ⚙, есть ${Math.floor(G.parts)}. Разбирайте подбитых роботов: X`, true); return; }
+  if(G.parts < cost){ sfx('err'); kMsg(`Не хватает запчастей: нужно ${cost} ⚙, у вас ${Math.floor(G.parts)}. Подбивайте роботов и разбирайте их (${TOUCH ? '«Разобрать»' : 'X'}), отбивайте волны`, true); return; }
   // on a server the host keeps the spare parts: a guest's upgrade is put on at once and the host is only told what to take off
   // (it never waits for an answer, so an older host can not leave the purchase hanging)
   if(NET.guest) netSend({t:'kbuy', id, n:cost}); else G.parts -= cost;
   kupGot(id, true);
 }
+// the answer shows in the kiosk itself (and as a toast when the game is on screen)
+function kMsg(t, bad, ok){ const el = $('kMsg'); el.textContent = t; el.classList.toggle('bad', !!bad); el.classList.toggle('ok', !!ok); if($('pKiosk').hidden) toast(t, bad); }
 function kupGot(id, ok){
   if(!ok){ sfx('err'); toast('Не хватает запчастей', true); return; }
   const it = KUP_LIST.find(u => u.id === id); if(!it) return;
   if(it.once){ if(id === 'med'){ P.hp = P.maxHp; P.hurt = 0; } }
   else { KUP[id] = (KUP[id] | 0) + 1; store.set('forpost.kup', KUP); kupApply(); }
-  sfx('place'); toast(it.once ? `${it.name}: готово` : `Куплено: ${it.name}`);
-  if(!$('pKiosk').hidden) renderKiosk();
+  sfx('place'); renderKiosk(); kMsg(it.once ? `${it.name}: готово, здоровье полное` : id === 'spike' ? 'Куплено: щит с шипами уже стоит спереди на всех грузовиках и джипах' : `Куплено: ${it.name}. Уже работает`, false, true);
 }
 // ---------- the admin code (in the settings): lets you start any wave. Only its SHA-256 is kept here ----------
 const ADMIN_H = '92dcd1afadf9eb4b4ac8e2f933af850ef079f55581e4c49b9fb6f2917a4ce230';
