@@ -1118,7 +1118,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05j';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05k';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -5739,15 +5739,21 @@ function makeDrone(){
   return {g, rotors, arm, tip, lamp};
 }
 const DR = {...makeDrone(), inv:true, back:false, p:new THREE.Vector3(), v:new THREE.Vector3(), task:null, scanT:0, waitT:0, face:0, warnT:0};
+// on a server every player has their own drone. A guest's drone does its work on the guest's screen and reports it
+// to the leader, who spends the shared parts/resources and repairs for real (the next snapshot confirms it)
+function drAcc(kind, id, d){
+  if(DR.accK !== kind || DR.accId !== id) drFlush();
+  DR.accK = kind; DR.accId = id; DR.acc = (DR.acc || 0) + d;
+}
+function drFlush(){ if(DR.acc > 0 && DR.accId !== undefined) netSend({t:DR.accK, id:DR.accId, d:r2(DR.acc)}); DR.acc = 0; }
 function toggleDrone(){
-  if(NET.guest){ toast('Ремонтный дрон есть только у первого игрока'); return; }
   if(DR.inv){
     DR.inv = false; DR.back = false; DR.task = null; DR.p.set(P.pos.x, P.pos.y + P.h + 0.6, P.pos.z); DR.v.set(0, 2, 0);
     scene.add(DR.g); sfx('ui'); toast('Ремонтный робот выпущен. Он сам ищет, что починить');
   } else { dropDroneTask(); DR.back = true; toast('Ремонтный робот возвращается в инвентарь'); }
 }
-function droneHome(){ dropDroneTask(); DR.inv = true; DR.back = false; scene.remove(DR.g); }
-function dropDroneTask(){ const t = DR.task; if(t && t.kind === 'wreck' && t.paid && t.ref.state === 'wreck') G.parts += t.cost; DR.task = null; }
+function droneHome(){ dropDroneTask(); if(NET.guest) drFlush(); DR.inv = true; DR.back = false; scene.remove(DR.g); }
+function dropDroneTask(){ const t = DR.task; if(t && t.kind === 'wreck' && t.paid && !t.guest && t.ref.state === 'wreck') G.parts += t.cost; DR.task = null; }
 function droneWarn(msg){ if(DR.warnT <= 0){ toast(msg, true); DR.warnT = 6; } DR.waitT = 2.5; }
 // what to repair next, near the player: wounded allies first, then wrecks, then damaged walls
 function findDroneTask(){
@@ -5755,7 +5761,7 @@ function findDroneTask(){
   let best = null, bd = 1e9;
   const take = (kind, ref, x, z, prio) => { const d = Math.hypot(x - DR.p.x, z - DR.p.z) + prio; if(d < bd){ bd = d; best = {kind, ref}; } };
   if(G.parts >= 1) for(const a of allies) if(a.fall <= 0 && a.hp < a.max*0.9 && near(a.p.x, a.p.z)) take('ally', a, a.p.x, a.p.z, 0);
-  if(allies.length < ALLY_MAX) for(const w of wrecks) if(w.fall >= 1 && !(P.repair && P.repair.w === w) && G.parts >= repairCost(w) && near(w.p.x, w.p.z)) take('wreck', w, w.p.x, w.p.z, 40);
+  if(allies.length < ALLY_MAX) for(const w of wrecks) if(w.fall >= (NET.guest ? .95 : 1) && !(P.repair && P.repair.w === w) && G.parts >= repairCost(w) && near(w.p.x, w.p.z)) take('wreck', w, w.p.x, w.p.z, 40);
   if(G.res >= 1) for(const b of built) if(!b.dead && b.hp < b.max*0.95 && near(b.x, b.z)) take('wall', b, b.x, b.z, 80);
   return best;
 }
@@ -5767,6 +5773,7 @@ function droneTaskValid(t){
 function updateDrone(dt){
   if(DR.inv) return;
   DR.warnT -= dt; DR.waitT -= dt; DR.scanT -= dt;
+  if(NET.guest){ DR.sendT = (DR.sendT || 0) - dt; if(DR.sendT <= 0){ DR.sendT = .5; drFlush(); } }
   for(const r of DR.rotors) r.rotation.y += dt*40;
   let work = false;
   if(DR.task && !droneTaskValid(DR.task)) dropDroneTask();
@@ -5789,19 +5796,19 @@ function updateDrone(dt){
     if(t.kind === 'ally'){
       const dhp = Math.min(r.max - r.hp, r.max*0.12*dt), cost = dhp*repairCost(r)/r.max;
       if(G.parts < cost){ dropDroneTask(); droneWarn('Ремонтному роботу не хватает запчастей ⚙'); }
-      else { G.parts -= cost; r.hp += dhp; work = true; if(r.hp >= r.max - .01) DR.task = null; }
+      else { if(NET.guest) drAcc('dheal', r.id, dhp); else G.parts -= cost; r.hp += dhp; work = true; if(r.hp >= r.max - .01) DR.task = null; }
     } else if(t.kind === 'wreck'){
       if(!t.paid){
         t.cost = repairCost(r);
         if(allies.length >= ALLY_MAX){ DR.task = null; DR.waitT = 3; }
         else if(G.parts < t.cost){ DR.task = null; droneWarn(`Для ремонта нужно ${t.cost} ⚙`); }
-        else { G.parts -= t.cost; t.paid = true; t.t = 0; t.total = (2.5 + r.R.h*0.7)*1.3; }
+        else { if(NET.guest) t.guest = true; else G.parts -= t.cost; t.paid = true; t.t = 0; t.total = (2.5 + r.R.h*0.7)*1.3; }
       }
-      if(t.paid){ t.t += dt; work = true; if(t.t >= t.total){ DR.task = null; reviveAlly(r); } }
+      if(t.paid){ t.t += dt; work = true; if(t.t >= t.total){ DR.task = null; if(NET.guest){ netSend({t:'fix', id:r.id}); DR.waitT = 2; } else reviveAlly(r); } }
     } else {
       const dhp = Math.min(r.max - r.hp, r.max*0.12*dt), cost = WT[r.t].cost*dhp/r.max;
       if(G.res < cost){ DR.task = null; droneWarn('Ремонтному роботу не хватает ресурсов ◆ на стены'); }
-      else { G.res -= cost; r.hp += dhp; tintWall(r); work = true; if(r.hp >= r.max - .01){ r.hp = r.max; tintWall(r); DR.task = null; saveWalls(); } }
+      else { if(NET.guest) drAcc('dwall', r.id, dhp); else G.res -= cost; r.hp += dhp; tintWall(r); work = true; if(r.hp >= r.max - .01){ r.hp = r.max; tintWall(r); DR.task = null; saveWalls(); } }
     }
   }
   // welding beam and sparks
@@ -5815,6 +5822,7 @@ function updateDrone(dt){
     if(rnd() < dt*20) emit(SPARK, _b.x, _b.y, _b.z, 4, 0xc8ffd0, 2.5, .3);
     if(rnd() < dt*5) sfxAt('weld', _b);
   }
+  DR.beam = work ? [r1(_b.x), r1(_b.y), r1(_b.z)] : 0;
   // face the direction of flight or the job
   const fx = t ? tx - DR.p.x : DR.v.x, fz = t ? tz - DR.p.z : DR.v.z;
   if(Math.hypot(fx, fz) > 0.2){ let d = Math.atan2(fx, fz) - DR.face; d = Math.atan2(Math.sin(d), Math.cos(d)); DR.face += d*Math.min(1, 5*dt); }
@@ -6659,6 +6667,12 @@ function netOnMessage(m, from){
     case 'scrap': if(NET.host){ const w = wrecks.find(u => u.id === m.id); if(!w) break;
       if(P.repair && P.repair.w === w) cancelRepair();
       const n = scrapWreck(w); netSendTo(from, {t:'toast', m:`Робот разобран: +${n} ⚙ запчастей`}); } break;
+    case 'dheal': if(NET.host){ const a = allies.find(u => u.id === m.id); if(!a || a.dead || a.fall > 0) break;
+      const d = Math.min(+m.d || 0, a.max - a.hp, a.max*.12), cost = d*repairCost(a)/a.max;
+      if(d > 0 && G.parts >= cost){ G.parts -= cost; a.hp += d; } } break;
+    case 'dwall': if(NET.host){ const b = built.find(w => w.id === m.id); if(!b || b.dead) break;
+      const d = Math.min(+m.d || 0, b.max - b.hp, b.max*.12), cost = WT[b.t].cost*d/b.max;
+      if(d > 0 && G.res >= cost){ G.res -= cost; b.hp += d; tintWall(b); } } break;
     case 'kbuy': if(NET.host && m.n > 0) G.parts = Math.max(0, G.parts - Math.min(m.n, 400)); break;
     case 'fix': if(NET.host){ const w = wrecks.find(u => u.id === m.id); if(!w) break;
       const cost = repairCost(w);
@@ -6692,7 +6706,7 @@ function getPeer(id){
 function peerGone(id, silent){
   dcClose(id);
   const q = PEERS.get(id); if(!q) return;
-  scene.remove(q.g, q.label); if(q.R) q.g.remove(q.R.root);
+  scene.remove(q.g, q.label); if(q.R) q.g.remove(q.R.root); if(q.dr) scene.remove(q.dr.g);
   PEERS.delete(id);
   if(NET.on && !silent) chatLine('', `${q.name || 'Игрок'} вышел`);
 }
@@ -6709,7 +6723,7 @@ function netOnPeer(id, m){
   q.rt = tn;
   q.on = true; q.seen = tn; q.t.set(m.x, m.y, m.z);
   if(m.vh) m.vh.at = tn; q.tface = m.f; q.walk = m.w; q.amt = m.a; q.air = m.air; q.build = !!m.b;
-  q.pitch = m.pi; q.place = m.pl; q.dead = !!m.d; q.fall = q.dead ? 1 : 0; q.talk = m.v ? performance.now() : q.talk;
+  q.drs = Array.isArray(m.dr) ? m.dr : null; q.pitch = m.pi; q.place = m.pl; q.dead = !!m.d; q.fall = q.dead ? 1 : 0; q.talk = m.v ? performance.now() : q.talk;
   { const was = q.vh ? VEH[q.vh[0]] : null, now_ = m.vh && VEH[m.vh[0]] ? VEH[m.vh[0]] : null; if(was && was !== now_) was.net = null;
     q.vh = now_ ? m.vh : null; if(now_ && now_.driver !== 'me') now_.net = m.vh; }
   if(m.c !== q.i && CHARS[m.c]){
@@ -6725,11 +6739,24 @@ function netOnPeer(id, m){
     if(s[8]){ burst(_b.x, _b.y, _b.z, 24, 0xff9a3a, 8, .9); boomLight.position.copy(_b); boomLight.intensity = 3; sfxAt('boom', _b); }
   }
 }
+function peerDrone(q, show, dt){
+  const s = show && q.drs;
+  if(!s){ if(q.dr) q.dr.g.visible = false; return; }
+  if(!q.dr){ q.dr = makeDrone(); q.dr.p = new THREE.Vector3(s[0], s[1], s[2]); scene.add(q.dr.g); }
+  const D = q.dr; D.g.visible = true;
+  if(D.p.distanceTo(_c.set(s[0], s[1], s[2])) > 12) D.p.copy(_c); else D.p.lerp(_c, Math.min(1, 10*dt));
+  let d = s[3] - D.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+  D.g.position.copy(D.p); D.g.rotation.y += d*Math.min(1, 8*dt);
+  for(const r of D.rotors) r.rotation.y += dt*40;
+  const b = s[4]; D.arm.rotation.x = b ? .5 : 0; D.lamp.intensity = b ? 1.2 + rnd()*.8 : 0;
+  if(b){ D.g.updateMatrixWorld(); D.tip.getWorldPosition(_a); _b.set(b[0], b[1], b[2]); tracer(_a, _b, 0x9fffa0); if(rnd() < dt*20) emit(SPARK, _b.x, _b.y, _b.z, 4, 0xc8ffd0, 2.5, .3); if(rnd() < dt*5) sfxAt('weld', _b); }
+}
 function updatePeer(dt){
   const now = performance.now();
   for(const q of PEERS.values()){
     if(now - q.seen > 15000 && q.on){ q.on = false; }          // nothing from them for a while: hide
     const show = NET.on && q.on && !!q.R;
+    peerDrone(q, show, dt);
     q.g.visible = q.label.visible = show; if(!show){ if(q.vh && VEH[q.vh[0]]) VEH[q.vh[0]].net = null; continue; }
     // aim where they are now, not where they were when the last message left: carry on along their velocity for a moment
     const ahead = Math.min(.35, (now - (q.rt || now))/1000 + .06);
@@ -6834,7 +6861,7 @@ function netTick(dt){
   if(NET.pT <= 0){
     NET.pT = direct ? 1/20 : 1/10;
     pub('p/' + NET.myId, {t:'p', x:r2(P.pos.x), y:r2(P.pos.y), z:r2(P.pos.z), vx:r1(DRIVE ? 0 : P.vel.x), vy:r1(DRIVE || P.onGround ? 0 : P.vel.y), vz:r1(DRIVE ? 0 : P.vel.z), f:r2(P.face), w:r2(P.walk), a:r2(Math.min(1, P.speed/rig.walk)), air:P.onGround ? 0 : 1,
-      b:build ? 1 : 0, pi:r2(pitch), pl:r2(P.place), c:cur, sk:ECO.skin, ht:hatOwned(S.hat) ? S.hat : 'none', d:P.dead > 0 ? 1 : 0, s:NET.shots.splice(0), v:VOICE.on ? 1 : 0,
+      b:build ? 1 : 0, pi:r2(pitch), pl:r2(P.place), c:cur, sk:ECO.skin, ht:hatOwned(S.hat) ? S.hat : 'none', d:P.dead > 0 ? 1 : 0, s:NET.shots.splice(0), v:VOICE.on ? 1 : 0, dr:DR.inv || !DR.g.parent ? 0 : [r1(DR.p.x), r1(DR.p.y), r1(DR.p.z), r2(DR.face), DR.beam || 0],
       vh:DRIVE ? [DRIVE.i, r2(DRIVE.p.x), r2(DRIVE.p.y), r2(DRIVE.p.z), r2(DRIVE.yaw), r2(DRIVE.pit), r2(DRIVE.rol), r2(DRIVE.steer), r2(DRIVE.spd), r2(DRIVE.rs)] : 0});
   }
   NET.presT -= dt; if(NET.presT <= 0) announce();
@@ -7621,7 +7648,7 @@ function frame(now){
   autoQuality(dt); touchCtx(); deathPicTick(); updateGates(dt);
   if(state === 'play'){ updatePlayer(dt); kioskTick(); }
   if(NET.hub){}
-  else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); }
+  else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); updateDrone(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
   updateWorld(dt);
