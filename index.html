@@ -1122,7 +1122,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05n';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05o';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -3063,6 +3063,65 @@ function mergeNode(root, keep, byColour = false){
       const m = new THREE.Mesh(mergeParts(parts), mat); m.userData.noShadow = !shadow; m.castShadow = shadow; m.receiveShadow = true; n.add(m);
     }
   }
+}
+// many robots on screen: each robot is drawn in a few calls instead of dozens. All its parts that share a kind of material
+// become one SkinnedMesh; every part stays tied to the joint (group) it hung on, so the legs, arms and head still move
+// exactly as before. Parts something else refers to (muzzles, hats...) are left alone
+function rigSkin(R){
+  if(R.skinned || typeof THREE.SkinnedMesh !== 'function') return;
+  const keep = rigKeep(R), bones = [], bi = new Map(), all = [];
+  R.root.traverse(o => { all.push(o); if(!o.isMesh || o.children.length){ bi.set(o, bones.length); bones.push(o); } });
+  const glowSet = new Set(R.glow), buckets = new Map();
+  for(const o of all){
+    if(!o.isMesh || o.isSkinnedMesh || o.children.length || keep.has(o) || !o.visible || o.name === 'hat' || Array.isArray(o.material) || !o.material.isMeshStandardMaterial) continue;
+    const g = o.geometry, m = o.material; if(!g.attributes.uv || !g.attributes.normal || !bi.has(o.parent) || g.morphAttributes && Object.keys(g.morphAttributes).length) continue;
+    const vc = !glowSet.has(m) && !m.transparent && !(m.emissive && m.emissive.getHex() && m.emissiveIntensity > .05);
+    const key = (vc ? 'vc|' + (m.map ? m.map.uuid : '') + '|' + (m.metalness > .45 ? 'M' : 'P') + '|' + m.side + '|' + (m.flatShading ? 1 : 0) : m.uuid) + '|' + (o.castShadow ? 1 : 0);
+    let b = buckets.get(key); if(!b) buckets.set(key, b = {vc, mat:m, items:[], shadow:o.castShadow});
+    b.items.push(o);
+  }
+  const clones = new Map(), c = new THREE.Color();
+  for(const b of buckets.values()){
+    if(b.items.length < 2 && !glowSet.has(b.mat) || (R.update && !b.vc)) continue;     // own animation code may blink its lights: leave those alone
+    const pos = [], nor = [], uv = [], col = [], si = [], sw = [];
+    for(const o of b.items){
+      o.updateMatrix();
+      const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrix), P_ = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv.array, n = P_.length/3, bone = bi.get(o.parent);
+      for(let i = 0; i < P_.length; i++){ pos.push(P_[i]); nor.push(N[i]); }
+      for(let i = 0; i < n*2; i++) uv.push(U[i] || 0);
+      if(b.vc){ const m = o.material, C = m.vertexColors && g.attributes.color ? g.attributes.color.array : null;
+        for(let i = 0; i < n; i++){ if(C) c.setRGB(C[i*3], C[i*3 + 1], C[i*3 + 2]).multiply(m.color); else c.copy(m.color); col.push(c.r, c.g, c.b); } }
+      for(let i = 0; i < n; i++){ si.push(bone, 0, 0, 0); sw.push(1, 0, 0, 0); }
+      o.parent.remove(o);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if(b.vc) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+    geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, R.h*.5, 0), R.h*.75 + R.r*1.5);
+    let mat;
+    if(b.vc){ mat = b.mat.clone(); mat.vertexColors = true; mat.color.set(0xffffff); mat.userData = {lifted:1}; }
+    else { mat = clones.get(b.mat); if(!mat){ mat = b.mat.clone(); mat.userData = {...b.mat.userData}; clones.set(b.mat, mat); } }
+    mat.skinning = true;
+    const sm = new THREE.SkinnedMesh(geo, mat); sm.castShadow = b.shadow; sm.receiveShadow = true; sm.userData.noShadow = !b.shadow;
+    R.root.add(sm); sm.bind(new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), new THREE.Matrix4());
+  }
+  R.glow = R.glow.map(m => clones.get(m) || m);
+  R.skinned = true;
+}
+// shadows only for robots close to the camera: far away nobody sees them, and every shadow is another drawing pass.
+// Wrecks never cast them
+let shadowT = 0;
+function unitShadows(dt){
+  shadowT -= dt; if(shadowT > 0) return; shadowT = .4;
+  const cx = camera.position.x, cz = camera.position.z, set = (u, on) => {
+    const R = u.R; if(!R) return;
+    if(!R.shm){ R.shm = []; R.root.traverse(o => { if(o.isMesh && o.castShadow) R.shm.push(o); }); }
+    if(R.shOn === on) return; R.shOn = on; for(const o of R.shm) o.castShadow = on;
+  };
+  for(const u of enemies) set(u, Math.hypot(u.p.x - cx, u.p.z - cz) < 40);
+  for(const u of allies) set(u, Math.hypot(u.p.x - cx, u.p.z - cz) < 40);
+  for(const u of wrecks) set(u, false);
 }
 function rigKeep(R){
   const keep = new Set(), add = v => { if(v && v.isObject3D) keep.add(v); };
@@ -5210,6 +5269,7 @@ function makeUnit(type){
   let e = pool.pop();
   if(!e){
     const R = (T.make || CHARS[T.c].make)();
+    rigSkin(R);
     for(const m of R.glow){ m.color.setHex(0xff2a1a); m.emissive.setHex(0xff2a1a); }
     const g = new THREE.Group(); g.add(R.root);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(R.r*1.5, R.h, R.r*1.5), hitMat); hit.position.y = R.h/2; g.add(hit);
@@ -5421,7 +5481,7 @@ function updateBars(){
 }
 // a health bar over a robot (f < 0 hides it); over a wreck it shows the repair progress
 function bar(u, f, color){
-  const show = f >= 0; u.bg.visible = u.fill.visible = show; if(!show) return;
+  const show = f >= 0 && Math.hypot(u.p.x - camera.position.x, u.p.z - camera.position.z) < 75; u.bg.visible = u.fill.visible = show; if(!show) return;
   const w = clamp(u.R.h*0.35, 0.9, 2.2), y = u.state === 'wreck' ? 1.6 : u.R.h + 0.45;
   u.bg.position.set(u.p.x - _cr.x*w/2, y, u.p.z - _cr.z*w/2); u.bg.scale.set(w, .13, 1);
   u.fill.position.copy(u.bg.position); u.fill.scale.set(Math.max(.001, w*clamp(f, 0, 1)), .13, 1);
@@ -5619,7 +5679,7 @@ function playerFire(){
 const FIRE_FROM = new THREE.Vector3(), FIRE_END = new THREE.Vector3();
 
 // ---------- wrecks, repairs and allied robots ----------
-const ALLY_MAX = 20, WRECK_MAX = 25;
+const ALLY_MAX = 20, WRECK_MAX = 18;
 let allyMode = 'follow';                 // 'follow' the player or 'hold' where they stand
 function deathFx(u){
   const R = u.R, x = u.p.x, y = R.h*.55, z = u.p.z;
@@ -7838,7 +7898,7 @@ function frame(now){
   if(NET.hub){}
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); updateDrone(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
-  if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); }
+  if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); unitShadows(dt); }
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
   updateWorld(dt);
   updateCamera(dt);
