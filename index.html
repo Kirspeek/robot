@@ -1114,7 +1114,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05g';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05h';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -6236,11 +6236,12 @@ function kupBuy(id){
   const lv = KUP[id] | 0; if(!it.once && lv >= it.cost.length) return;
   const cost = it.cost[it.once ? 0 : lv];
   if(G.parts < cost){ sfx('err'); toast(`Не хватает запчастей: нужно ${cost} ⚙, есть ${Math.floor(G.parts)}. Разбирайте подбитых роботов: X`, true); return; }
-  if(NET.guest){ if(KIOSK.wait) return; KIOSK.wait = id; netSend({t:'kbuy', id, n:cost}); return; }     // the host keeps the spare parts
-  G.parts -= cost; kupGot(id, true);
+  // on a server the host keeps the spare parts: a guest's upgrade is put on at once and the host is only told what to take off
+  // (it never waits for an answer, so an older host can not leave the purchase hanging)
+  if(NET.guest) netSend({t:'kbuy', id, n:cost}); else G.parts -= cost;
+  kupGot(id, true);
 }
 function kupGot(id, ok){
-  KIOSK.wait = null;
   if(!ok){ sfx('err'); toast('Не хватает запчастей', true); return; }
   const it = KUP_LIST.find(u => u.id === id); if(!it) return;
   if(it.once){ if(id === 'med'){ P.hp = P.maxHp; P.hurt = 0; } }
@@ -6572,8 +6573,7 @@ function netOnMessage(m, from){
     case 'scrap': if(NET.host){ const w = wrecks.find(u => u.id === m.id); if(!w) break;
       if(P.repair && P.repair.w === w) cancelRepair();
       const n = scrapWreck(w); netSendTo(from, {t:'toast', m:`Робот разобран: +${n} ⚙ запчастей`}); } break;
-    case 'kbuy': if(NET.host && m.n > 0){ const ok = G.parts >= m.n; if(ok) G.parts -= m.n; netSendTo(from, {t:'kbuy', id:m.id, ok:ok ? 1 : 0}); }
-      else if(NET.guest) kupGot(m.id, !!m.ok); break;
+    case 'kbuy': if(NET.host && m.n > 0) G.parts = Math.max(0, G.parts - Math.min(m.n, 400)); break;
     case 'fix': if(NET.host){ const w = wrecks.find(u => u.id === m.id); if(!w) break;
       const cost = repairCost(w);
       if(allies.length >= ALLY_MAX){ netSendTo(from, {t:'toast', m:`Нельзя: союзников уже ${allies.length}, это предел. Запчасти не потрачены`, bad:1}); break; }
