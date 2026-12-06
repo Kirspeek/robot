@@ -1135,7 +1135,7 @@ nav{gap:12px}
     <section class="panel" id="pShop" hidden>
       <h2>Магазин <span class="mcbal"><b id="shopMc">0</b> ₴</span></h2>
       <p class="note">Гривны (₴) дают за каждую отбитую волну: чем дальше волна, тем больше.</p>
-      <div class="stabs" id="shopTabs"><button class="mini" data-t="guns">Оружие</button><button class="mini" data-t="ups">Прокачка</button><button class="mini" data-t="skins">Скины</button><button class="mini" data-t="hats">Шапки</button><button class="mini" data-t="cases">📦 Кейси</button><button class="mini" data-t="wsk">Скины оружия</button><button class="mini" data-t="trade">Обмены<i id="trBadge"></i></button></div>
+      <div class="stabs" id="shopTabs"><button class="mini" data-t="guns">Оружие</button><button class="mini" data-t="ups">Прокачка</button><button class="mini" data-t="skins">Скины</button><button class="mini" data-t="hats">Шапки</button><button class="mini" data-t="pets">🐾 Питомцы</button><button class="mini" data-t="cases">📦 Кейси</button><button class="mini" data-t="wsk">Скины оружия</button><button class="mini" data-t="trade">Обмены<i id="trBadge"></i></button></div>
       <div class="sgrid" id="shopBody"></div>
       <button class="btn back">Назад</button>
     </section>
@@ -1216,7 +1216,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06t';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06u';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1228,7 +1228,7 @@ const rr = (a, b) => a + rnd()*(b - a);
 const HALF_PI = Math.PI/2;
 
 // ---------- settings (saved in the browser) ----------
-const DEF = {sens:1, fov:70, shadows:true, hq:true, sound:true, sharp:TOUCH ? 1.25 : 1.25, fp:false, hat:'none', rhat:true, snow:true, music:true, mvol:.5};
+const DEF = {sens:1, fov:70, shadows:true, hq:true, sound:true, sharp:TOUCH ? 1.25 : 1.25, fp:false, hat:'none', pet:'none', rhat:true, snow:true, music:true, mvol:.5};
 const S = {...DEF};
 // graphics presets, picked by pictures on the first start (see openQuality at the end)
 const QUALS = [
@@ -3993,7 +3993,7 @@ const WSKIN = Object.fromEntries(WSKINS.map(s => [s.id, s]));
 const ECO = (() => {
   const s = store.get('forpost.eco'), e = s && typeof s === 'object' ? s : {}, o = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, a = x => Array.isArray(x) ? x : [];
   return {mc:Number.isFinite(e.mc) ? e.mc : 300, kills:e.kills | 0, skins:a(e.skins), skin:typeof e.skin === 'string' ? e.skin : '', own:o(e.own), gun:typeof e.gun === 'string' ? e.gun : '',
-    waves:e.waves | 0, food:o(e.food), hats:a(e.hats), lv:o(e.lv), wsk:a(e.wsk), wsel:o(e.wsel), tin:o(e.tin), tout:o(e.tout), tdone:o(e.tdone), ver:0};
+    waves:e.waves | 0, food:o(e.food), hats:a(e.hats), pets:a(e.pets), lv:o(e.lv), wsk:a(e.wsk), wsel:o(e.wsel), tin:o(e.tin), tout:o(e.tout), tdone:o(e.tdone), ver:0};
 })();
 const lvOf = key => ECO.lv[key] || {};
 const lvSum = key => UPS.reduce((n, u) => n + (lvOf(key)[u.k] | 0), 0);
@@ -4165,6 +4165,157 @@ function skinPic(ci, cv, hat){
       img = document.createElement('canvas'); img.width = 160; img.height = 200; img.getContext('2d').drawImage(renderer.domElement, 0, 0, 160, 200, 0, 0, 160, 200);
       if(R.hat){ R.hat.visible = hv; R.hat.geometry = hg; }
       sc.remove(R.root); R.root.position.copy(keepPos); R.root.rotation.copy(keepRot); if(was) was.add(R.root);
+      renderer.setClearColor(cc, ca); renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); resize();
+      SKINPIC.set(pk, img);
+    } catch(e){ return; }
+  }
+  cv.getContext('2d').drawImage(img, 0, 0);
+}
+// ---------- pets: Лелека (a white stork) and Петрик (a rooster) follow their owner ----------
+// The rooster walks behind on the ground, pecks when you stand and crows now and then; the stork circles over you
+// while you move and lands beside you when you stop, standing on one leg. Others on the server see your pet
+const PET_SHOP = [
+  {id:'stork', name:'Лелека', price:8000, desc:'белый аист: кружит над вами и садится рядом'},
+  {id:'rooster', name:'Петрик', price:5000, desc:'петух: ходит следом, клюёт и кукарекает'}];
+const PET_IDS = PET_SHOP.map(h => h.id);
+const petOwned = id => PET_IDS.includes(id) && ECO.pets.includes(id);
+function petMake(id){
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const M = (c, r = .8) => std(c, r, 0, {defines:{NOSNOW:''}});
+  const add = (par, geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; par.add(m); return m; };
+  const leg = (mat, x, len, th) => { const g = new THREE.Group(); g.position.set(x, len, 0); body.add(g);
+    add(g, new THREE.CylinderGeometry(th, th, len, 6), mat, 0, -len/2, 0);
+    const f = add(g, new THREE.BoxGeometry(th*5, th*.8, th*6), mat, 0, -len + th*.4, th*1.5); return g; };
+  const o = {id, root, body, t:Math.random()*9, p:new THREE.Vector3(), y:0, face:0, fly:0, walk:0, peck:0, crow:20 + Math.random()*20, on:false};
+  if(id === 'rooster'){
+    const red = M(0xd8231b, .6), yel = M(0xe8b020, .6), brown = M(0xb5561e), gold = M(0xe08a2a), dark = M(0x1f4a3a, .45);
+    o.legs = [leg(yel, -.07, .2, .018), leg(yel, .07, .2, .018)];
+    const b = add(body, new THREE.SphereGeometry(.17, 12, 10), brown, 0, .33, 0); b.scale.set(.9, .95, 1.25);
+    const breast = add(body, new THREE.SphereGeometry(.13, 10, 8), M(0x6a2a12), 0, .3, .1); breast.scale.set(1, 1.1, .8);
+    for(const sx of [-1, 1]){ const w = add(body, new THREE.SphereGeometry(.12, 8, 6), gold, sx*.13, .35, -.02); w.scale.set(.35, .7, 1.3); }
+    // the tail: a fan of dark green sickle feathers curving up
+    const tail = new THREE.Group(); tail.position.set(0, .4, -.17); body.add(tail); o.tail = tail;
+    for(let k = 0; k < 5; k++){ const f = add(tail, new THREE.TorusGeometry(.15 - k*.012, .022, 4, 10, Math.PI*.9), k % 2 ? dark : M(0x123628, .4), (k - 2)*.025, .02, -.06);
+      f.rotation.set(0, HALF_PI, -.4 + k*.18); f.scale.set(1, 1.3, 1); }
+    const head = new THREE.Group(); head.position.set(0, .5, .13); body.add(head); o.head = head;
+    add(head, new THREE.CylinderGeometry(.06, .09, .16, 8), gold, 0, -.06, -.02).rotation.x = .35;
+    add(head, new THREE.SphereGeometry(.075, 10, 8), gold, 0, .04, .02);
+    const beak = add(head, new THREE.ConeGeometry(.03, .08, 6), yel, 0, .03, .11); beak.rotation.x = HALF_PI;
+    for(let k = 0; k < 4; k++) add(head, new THREE.SphereGeometry(.03, 6, 5), red, 0, .1 + Math.sin(k)*.012, .07 - k*.04);   // the comb
+    add(head, new THREE.SphereGeometry(.025, 6, 5), red, 0, -.02, .08).scale.set(.8, 1.4, .8);                                  // the wattle
+    for(const sx of [-1, 1]) add(head, new THREE.SphereGeometry(.012, 5, 4), M(0x111111, .3), sx*.05, .06, .06);
+  } else {
+    const white = M(0xf2f0ea), black = M(0x161616, .6), red = M(0xd8381e, .5);
+    o.legs = [leg(red, -.07, .55, .016), leg(red, .07, .55, .016)];
+    const b = add(body, new THREE.SphereGeometry(.2, 12, 10), white, 0, .72, 0); b.scale.set(.85, .8, 1.6);
+    add(body, new THREE.ConeGeometry(.1, .2, 8), black, 0, .74, -.33).rotation.x = -HALF_PI*1.1;   // the black tail
+    // wings: a white inner half and black flight feathers, hinged at the shoulder so they can open and flap
+    o.wings = [];
+    for(const sx of [-1, 1]){
+      const w = new THREE.Group(); w.position.set(sx*.14, .8, .05); body.add(w);
+      const inn = add(w, new THREE.BoxGeometry(.32, .025, .34), white, sx*.16, 0, -.05);
+      const out = add(w, new THREE.BoxGeometry(.36, .02, .3), black, sx*.48, 0, -.08);
+      w.userData.sx = sx; o.wings.push(w);
+    }
+    const neck = new THREE.Group(); neck.position.set(0, .82, .25); body.add(neck); o.neck = neck;
+    add(neck, new THREE.CylinderGeometry(.04, .06, .34, 8), white, 0, .15, .03).rotation.x = .25;
+    const head = new THREE.Group(); head.position.set(0, .33, .08); neck.add(head); o.head = head;
+    add(head, new THREE.SphereGeometry(.065, 10, 8), white, 0, 0, 0);
+    const beak = add(head, new THREE.ConeGeometry(.026, .3, 6), red, 0, -.02, .18); beak.rotation.x = HALF_PI*1.08;
+    for(const sx of [-1, 1]) add(head, new THREE.SphereGeometry(.012, 5, 4), black, sx*.05, .02, .03);
+  }
+  return o;
+}
+function petPose(o, dt){
+  const L = o.legs, sw = Math.sin(o.walk)*.6*Math.min(1, o.spd || 0);
+  if(o.id === 'rooster'){
+    L[0].rotation.x = sw; L[1].rotation.x = -sw;
+    o.body.position.y = Math.abs(Math.sin(o.walk))*.02;
+    const pk = o.peck > 0 ? Math.sin(Math.min(1, o.peck)*Math.PI*3) : 0;     // the head bobbing down to peck
+    o.head.position.set(0, .5 - Math.abs(pk)*.2 + (o.crowT > 0 ? .04 : 0), .13 + Math.abs(pk)*.12 + Math.sin(o.walk*2)*.02*Math.min(1, o.spd || 0));
+    o.head.rotation.x = Math.abs(pk)*.9 - (o.crowT > 0 ? .7 : 0);
+    o.tail.rotation.x = Math.sin(o.t*2)*.05;
+  } else {
+    const f = o.fly;      // 0 standing, 1 flying
+    const flap = f > .5 ? Math.sin(o.t*(o.glide ? 2 : 9))*(o.glide ? .12 : .75) : 0;
+    for(const w of o.wings){ const sx = w.userData.sx; w.rotation.z = sx*(flap*f - (1 - f)*.12); w.rotation.y = sx*(1 - f)*1.5; w.scale.set(1 - (1 - f)*.5, 1, 1); }
+    // flying: legs trail backwards and the neck stretches forward; standing on one leg when idle
+    const idle = (1 - f)*Math.max(0, 1 - (o.spd || 0)*2);
+    L[0].rotation.x = f*1.4 + sw*(1 - f); L[1].rotation.x = f*1.4 - sw*(1 - f);
+    L[1].rotation.x -= idle*2.2;
+    o.body.rotation.x = f*.15;
+    o.neck.rotation.x = f*1.1 + (1 - f)*Math.sin(o.t*.7)*.08 + (o.clack > 0 ? -.6 : 0);
+    o.head.rotation.x = -f*.9 + (o.clack > 0 ? -.4 + Math.sin(o.t*40)*.15 : 0);
+  }
+}
+// moves a pet after its owner. op: where the owner is, of: the way they face, os: how fast they move. me: it is my pet (sounds)
+function petFollow(o, dt, op, of, os, me){
+  o.t += dt; const P_ = o.p, dx = op.x - P_.x, dz = op.z - P_.z, d = Math.hypot(dx, dz);
+  const gnd = (x, z, y) => { try { return groundAt({x, y:y + .6, z}); } catch(e){ return 0; } };
+  if(!o.on || d > 25 || Math.abs(op.y - o.y) > 12){       // first time out or left far behind: appear next to the owner
+    P_.set(op.x - Math.sin(of)*1.4 + Math.cos(of)*.6, 0, op.z - Math.cos(of)*1.4 - Math.sin(of)*.6); o.y = op.y; o.face = of; o.on = true; o.fly = 0;
+  }
+  if(o.id === 'rooster'){
+    const tx = op.x - Math.sin(of)*1.3 + Math.cos(of)*.55, tz = op.z - Math.cos(of)*1.3 - Math.sin(of)*.55;
+    const ex = tx - P_.x, ez = tz - P_.z, e = Math.hypot(ex, ez);
+    let spd = 0;
+    if(e > .35){ spd = Math.min(Math.max(os*1.1, 2), e*3, 9); P_.x += ex/e*spd*dt; P_.z += ez/e*spd*dt; o.face = turnTo(o.face, Math.atan2(ex, ez), dt*8); o.peck = 0; }
+    else { o.face = turnTo(o.face, Math.atan2(dx, dz), dt*2); if(o.peck > 0) o.peck += dt*1.2; if(o.peck > 1) o.peck = 0; if(o.peck <= 0 && Math.random() < dt*.35) o.peck = .001; }
+    o.spd = spd/3; o.walk += spd*dt*7;
+    const g = gnd(P_.x, P_.z, Math.max(o.y, op.y)); o.y += (g - o.y)*Math.min(1, dt*12);
+    if(o.crowT > 0) o.crowT -= dt;
+    if((o.crow -= dt) <= 0){ o.crow = 25 + Math.random()*25; o.crowT = 1.2; if(me) sfx('crow', .55); else sfxAt('crow', P_); }
+  } else {
+    const wantFly = os > 1.2 || d > 4 || op.y - o.y > 1.5;
+    o.fly += ((wantFly ? 1 : 0) - o.fly)*Math.min(1, dt*(wantFly ? 3 : 1.5));
+    let tx, tz, ty;
+    if(wantFly){ const a = o.t*.7; tx = op.x + Math.cos(a)*3; tz = op.z + Math.sin(a)*3; ty = op.y + 4 + Math.sin(o.t*.9)*.6; }
+    else { tx = op.x + Math.cos(of)*1.3 - Math.sin(of)*.3; tz = op.z - Math.sin(of)*1.3 - Math.cos(of)*.3; ty = gnd(tx, tz, op.y); }
+    const ex = tx - P_.x, ez = tz - P_.z, e = Math.hypot(ex, ez);
+    let spd = 0;
+    if(e > .15){ spd = Math.min(e*(wantFly ? 1.6 : 2.2), wantFly ? Math.max(os*1.3, 5) + 4 : 3); P_.x += ex/e*spd*dt; P_.z += ez/e*spd*dt; }
+    if(spd > .3) o.face = turnTo(o.face, Math.atan2(ex, ez), dt*(wantFly ? 3 : 6)); else o.face = turnTo(o.face, of, dt*1.5);
+    o.y += (ty - o.y)*Math.min(1, dt*(wantFly ? 1.5 : 2.5));
+    const g = gnd(P_.x, P_.z, o.y); if(o.y < g) o.y = g;
+    o.glide = wantFly && o.y > op.y + 3 && Math.sin(o.t*.5) > 0;
+    o.spd = wantFly ? 0 : spd/2; o.walk += spd*dt*5;
+    if(o.fly < .05 && o.landed === false){ o.landed = true; o.clack = 1.1; if(me) sfx('clatter', .5); else sfxAt('clatter', P_); }
+    if(o.fly > .5) o.landed = false;
+    if(o.clack > 0) o.clack -= dt;
+  }
+  o.root.position.set(P_.x, o.y, P_.z); o.root.rotation.y = o.face;
+  petPose(o, dt);
+}
+const turnTo = (a, b, k) => { let d = ((b - a + Math.PI) % (2*Math.PI) + 2*Math.PI) % (2*Math.PI) - Math.PI; return a + d*Math.min(1, k); };
+const PET = {o:null};
+function petSet(o0, id, par){
+  if(o0 && (!id || o0.id !== id)){ if(o0.root.parent) o0.root.parent.remove(o0.root); o0 = null; }
+  if(!o0 && id){ o0 = petMake(id); (par || scene).add(o0.root); }
+  return o0;
+}
+function petTick(dt){
+  dt = Math.min(dt, .1);
+  const id = petOwned(S.pet) && started ? S.pet : null;
+  PET.o = petSet(PET.o, id);
+  if(PET.o){ const pp = DRIVE ? DRIVE.p : P.pos; PET.o.root.visible = !P.dead || P.dead <= 0; petFollow(PET.o, dt, pp, DRIVE ? DRIVE.yaw : P.face, DRIVE ? Math.abs(DRIVE.spd || 0) : P.speed, true); }
+  for(const q of PEERS.values()){
+    const id2 = q.on && PET_IDS.includes(q.pet) ? q.pet : null;
+    q.petO = petSet(q.petO, id2);
+    if(q.petO) petFollow(q.petO, dt, q.p, q.face || 0, q.v ? Math.hypot(q.v.x, q.v.z) : 0, false);
+  }
+}
+// the picture of a pet in the shop, drawn once and kept
+function petPic(id, cv){
+  const pk = 'pet|' + id; let img = SKINPIC.get(pk);
+  if(!img){
+    try {
+      const o = petMake(id), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, .8, .05, 20);
+      sc.add(new THREE.HemisphereLight(0xffffff, 0x445040, 1.1)); const l = new THREE.DirectionalLight(0xffffff, 1.2); l.position.set(2, 3, 4); sc.add(l);
+      sc.add(o.root); o.root.rotation.y = .7; o.spd = 0; if(id === 'stork'){ o.fly = .35; o.t = 0; } petPose(o, 0);
+      if(id === 'stork'){ cam.position.set(0, .75, 3.6); cam.lookAt(0, .6, 0); } else { cam.position.set(0, .45, 2.3); cam.lookAt(0, .32, 0); }
+      const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+      renderer.setPixelRatio(1); renderer.setSize(160, 200, false); renderer.setClearColor(0x2a2f26, 1); renderer.render(sc, cam);
+      img = document.createElement('canvas'); img.width = 160; img.height = 200; img.getContext('2d').drawImage(renderer.domElement, 0, 0, 160, 200, 0, 0, 160, 200);
       renderer.setClearColor(cc, ca); renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); resize();
       SKINPIC.set(pk, img);
     } catch(e){ return; }
@@ -4363,6 +4514,16 @@ function renderShop(){
       else it.append(shopBtn(on ? 'Надета ✓' : 'Надеть', () => { S.hat = h.id; applySettings(); applyHats(); renderShop(); }, on ? '' : 'primary', on));
     }
     box.append(mk('p', 'note', 'Шапки только украшают. Их видят другие игроки на сервере.'));
+  } else if(SHOP_TAB === 'pets'){
+    const none = card('Без питомца', '', !petOwned(S.pet));
+    none.append(shopBtn(!petOwned(S.pet) ? 'Сейчас ✓' : 'Оставить дома', () => { S.pet = 'none'; applySettings(); renderShop(); }, '', !petOwned(S.pet)));
+    for(const h of PET_SHOP){
+      const has = petOwned(h.id), on = S.pet === h.id && has, it = card(h.name, has ? (on ? 'с вами' : 'куплен') : h.desc, on);
+      const view = mk('canvas', 'skinpic'); view.width = 160; view.height = 200; it.insertBefore(view, it.firstChild); petPic(h.id, view);
+      if(!has) it.append(shopBtn(`Купить за ${fmtMc(h.price)}`, () => { if(buy(h.price, h.name)){ ECO.pets.push(h.id); ecoSave(); S.pet = h.id; applySettings(); renderShop(); } }, 'primary', ECO.mc < h.price));
+      else it.append(shopBtn(on ? 'С вами ✓' : 'Взять с собой', () => { S.pet = h.id; applySettings(); renderShop(); }, on ? '' : 'primary', on));
+    }
+    box.append(mk('p', 'note', 'Питомцы ходят и летают за вами и не мешают в бою. Их видят другие игроки на сервере.'));
   } else if(SHOP_TAB === 'wsk'){
     box.append(mk('p', 'note', `Цвет выстрелов для оружия в руках: ${gunName(key)}. Купленный цвет можно поставить на любое ваше оружие.`));
     for(const s of WSKINS){
@@ -7123,6 +7284,13 @@ function sfx(kind, vol = 1){
     else if(kind === 'eshot'){ noise(0.07, 1800, 0.18); tone(260, 120, 0.06, 0.08, 'square'); }
     else if(kind === 'boom'){ noise(0.9, 600, 0.6); tone(60, 24, 0.7, 0.55); }
     else if(kind === 'punch'){ tone(110, 45, 0.15, 0.45); noise(0.1, 700, 0.35); }
+    else if(kind === 'crow'){ const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 1.2;
+      const N = [[0, 620, .13], [.17, 700, .13], [.34, 820, .15], [.53, 900, .55]];
+      for(const [d, fr, len] of N){ o.frequency.setValueAtTime(fr*.85, t + d); o.frequency.linearRampToValueAtTime(fr, t + d + .04); o.frequency.linearRampToValueAtTime(fr*(len > .3 ? .7 : .95), t + d + len);
+        g.gain.setValueAtTime(0.0001, t + d); g.gain.linearRampToValueAtTime(.28, t + d + .03); g.gain.setValueAtTime(.28, t + d + len - .05); g.gain.linearRampToValueAtTime(0.0001, t + d + len); }
+      o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 1.15); }
+    else if(kind === 'clatter'){ for(let i = 0; i < 12; i++){ const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = 900 + (i % 2)*300;
+      g.gain.setValueAtTime(.12, t + i*.07); g.gain.exponentialRampToValueAtTime(0.001, t + i*.07 + .03); o.connect(g).connect(out); o.start(t + i*.07); o.stop(t + i*.07 + .04); } }
     else if(kind === 'reload'){ tone(1200, 900, 0.03, 0.08, 'square'); setTimeout(() => sfx('tick'), 350); }
     else if(kind === 'alarm'){ for(let i = 0; i < 3; i++){ const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(440, t + i*0.5); o.frequency.setValueAtTime(330, t + i*0.5 + 0.25);
       g.gain.setValueAtTime(0.08, t + i*0.5); g.gain.setValueAtTime(0.0001, t + i*0.5 + 0.48); o.connect(g).connect(out); o.start(t + i*0.5); o.stop(t + i*0.5 + 0.5); } }
@@ -8030,7 +8198,7 @@ function getPeer(id){
 function peerGone(id, silent){
   dcClose(id);
   const q = PEERS.get(id); if(!q) return;
-  scene.remove(q.g, q.label); if(q.R) q.g.remove(q.R.root); if(q.dr) scene.remove(q.dr.g);
+  scene.remove(q.g, q.label); if(q.petO) scene.remove(q.petO.root); if(q.R) q.g.remove(q.R.root); if(q.dr) scene.remove(q.dr.g);
   PEERS.delete(id);
   if(NET.on && !silent) chatLine('', `${q.name || 'Игрок'} вышел`);
 }
@@ -8047,7 +8215,7 @@ function netOnPeer(id, m){
   q.rt = tn;
   q.on = true; q.seen = tn; q.t.set(m.x, m.y, m.z);
   if(m.vh) m.vh.at = tn; q.tface = m.f; q.walk = m.w; q.amt = m.a; q.air = m.air; q.build = !!m.b;
-  q.drs = Array.isArray(m.dr) ? m.dr : null; q.pitch = m.pi; q.place = m.pl; q.dead = !!m.d; q.fall = q.dead ? 1 : 0; q.talk = m.v ? performance.now() : q.talk;
+  q.pet = m.pt || null; q.drs = Array.isArray(m.dr) ? m.dr : null; q.pitch = m.pi; q.place = m.pl; q.dead = !!m.d; q.fall = q.dead ? 1 : 0; q.talk = m.v ? performance.now() : q.talk;
   { const was = q.vh ? VEH[q.vh[0]] : null, now_ = m.vh && VEH[m.vh[0]] ? VEH[m.vh[0]] : null; if(was && was !== now_) was.net = null;
     q.vh = now_ ? m.vh : null; if(now_ && now_.driver !== 'me') now_.net = m.vh; }
   if(m.c !== q.i && CHARS[m.c]){
@@ -8190,7 +8358,7 @@ function netTick(dt){
   if(NET.pT <= 0){
     NET.pT = direct ? 1/20 : 1/8;
     pub('p/' + NET.myId, {t:'p', x:r2(P.pos.x), y:r2(P.pos.y), z:r2(P.pos.z), vx:r1(DRIVE ? 0 : P.vel.x), vy:r1(DRIVE || P.onGround ? 0 : P.vel.y), vz:r1(DRIVE ? 0 : P.vel.z), f:r2(P.face), w:r2(P.walk), a:r2(Math.min(1, P.speed/rig.walk)), air:P.onGround ? 0 : 1,
-      b:build ? 1 : 0, pi:r2(pitch), pl:r2(P.place), c:cur, sk:ECO.skin, ht:hatOwned(S.hat) ? S.hat : 'none', d:P.dead > 0 ? 1 : 0, s:NET.shots.splice(0), v:VOICE.on ? 1 : 0, dr:DR.inv || !DR.g.parent ? 0 : [r1(DR.p.x), r1(DR.p.y), r1(DR.p.z), r2(DR.face), DR.beam || 0],
+      b:build ? 1 : 0, pi:r2(pitch), pl:r2(P.place), c:cur, sk:ECO.skin, ht:hatOwned(S.hat) ? S.hat : 'none', pt:petOwned(S.pet) ? S.pet : 0, d:P.dead > 0 ? 1 : 0, s:NET.shots.splice(0), v:VOICE.on ? 1 : 0, dr:DR.inv || !DR.g.parent ? 0 : [r1(DR.p.x), r1(DR.p.y), r1(DR.p.z), r2(DR.face), DR.beam || 0],
       vh:DRIVE ? [DRIVE.i, r2(DRIVE.p.x), r2(DRIVE.p.y), r2(DRIVE.p.z), r2(DRIVE.yaw), r2(DRIVE.pit), r2(DRIVE.rol), r2(DRIVE.steer), r2(DRIVE.spd), r2(DRIVE.rs)] : 0});
   }
   NET.presT -= dt; if(NET.presT <= 0) announce();
@@ -9418,7 +9586,7 @@ function frame(now){
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
-  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt);
+  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
   updateGhost();
