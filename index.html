@@ -1178,7 +1178,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06j';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06k';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -8359,21 +8359,26 @@ function drawSign(P_, title, line2, line3){
   g.fillStyle = '#a29d86'; g.font = '500 28px "Golos Text", system-ui, sans-serif'; g.fillText(tr(line3), w/2, 200, w - 40);
   P_.tex.needsUpdate = true;
 }
-// what every portal leads to: quick play, the busiest servers, and «make your own»
-function hubPortals(){
-  const list = [];
+// the first world that still has room (for «Быстрая игра» in the menu)
+function hubQuick(){
   let top = 1;
   for(const room of LOBBY.rooms.keys()) if(/^w\d+$/.test(room)) top = Math.max(top, +room.slice(1));
-  let quick = null;
-  for(let k = 1; k <= top + 1; k++){ const l = liveIn('w' + k); if(l.n < WORLD_MAX){ quick = 'w' + k; break; } }
-  list.push({kind:'room', room:quick || 'w1', name:'Быстрая игра', sub:'в свободный мир', ...liveIn(quick || 'w1')});
-  const rooms = [];
-  for(let k = 1; k <= top; k++){ const r = 'w' + k, l = liveIn(r); if(l.n || k === 1) rooms.push({kind:'room', room:r, name:'Мир ' + k, sub:'общая карта', ...l}); }
-  for(const [room, m] of LOBBY.meta){ if(!/^s[A-Z0-9]{5}$/.test(room)) continue; const l = liveIn(room); if(!l.n && Date.now() - m.h > 3*86400000) continue; rooms.push({kind:'room', room, name:m.n, sub:'сервер игрока', ...l}); }
-  rooms.sort((a, b) => b.n - a.n);
-  list.push(...rooms.slice(0, 5));
-  while(list.length < 6) list.push(null);
-  list.push({kind:'make', name:'Свой сервер', sub:'создать', n:0, names:[]});
+  for(let k = 1; k <= top + 1; k++) if(liveIn('w' + k).n < WORLD_MAX) return 'w' + k;
+  return 'w1';
+}
+// what every portal leads to: every gate is open and each leads to its own server, never two to the same one.
+// Servers with people on them come first (busiest first: player servers and shared worlds alike), the rest of the gates
+// lead to the shared worlds in order (Мир 1, Мир 2, …), so all seven are always lit
+function hubPortals(){
+  const N = HUB.portals.length || 7, seen = new Set(), live = [];
+  let top = 1;
+  for(const room of LOBBY.rooms.keys()) if(/^w\d+$/.test(room)) top = Math.max(top, +room.slice(1));
+  for(let k = 1; k <= top; k++){ const r = 'w' + k, l = liveIn(r); if(l.n) live.push({kind:'room', room:r, name:'Мир ' + k, sub:'общая карта', ...l}); }
+  for(const [room, m] of LOBBY.meta){ if(!/^s[A-Z0-9]{5}$/.test(room)) continue; const l = liveIn(room); if(!l.n && Date.now() - m.h > 3*86400000) continue; live.push({kind:'room', room, name:m.n, sub:'сервер игрока', ...l}); }
+  live.sort((a, b) => b.n - a.n || (a.room < b.room ? -1 : 1));
+  const list = [];
+  for(const w of live){ if(list.length >= N) break; if(seen.has(w.room)) continue; seen.add(w.room); list.push(w); }
+  for(let k = 1; list.length < N; k++){ const r = 'w' + k; if(seen.has(r)) continue; seen.add(r); list.push({kind:'room', room:r, name:'Мир ' + k, sub:'общая карта · свободно', ...liveIn(r)}); }
   return list;
 }
 function hubSpawn(){ P.pos.set(HUB.x + rr(-3, 3), 0, HUB.z + 11 + rr(-1, 1)); P.vel.set(0, 0, 0); P.face = Math.PI; yaw = 0; pitch = 0.25; heroGroup.position.copy(P.pos); }
@@ -8427,7 +8432,7 @@ function updateHub(dt){
       HUB.lastGo = performance.now();
       if(p.what.kind === 'make'){ P.pos.z = p.z + 3*Math.cos(p.face); P.pos.x = p.x + 3*Math.sin(p.face); openMenu(); showPanel('pNet'); setTimeout(() => $('srvName').focus(), 100); toast('Впишите название и нажмите «Создать»'); }
       else if(p.what.n >= WORLD_MAX) toast('Этот сервер полон', true);
-      else { sfx('ui'); goRoom(p.what.room, p.what.name === 'Быстрая игра' ? ('Мир ' + p.what.room.slice(1)) : p.what.name); }
+      else { sfx('ui'); goRoom(p.what.room, p.what.name); }
       return;
     }
   }
@@ -8488,7 +8493,7 @@ function renderNetPanel(){
     : `Вы на общем сервере «${NET.label}». Стены, ресурсы и волны общие для всех и сохраняются на сервере. Enter — чат, M — включить / выключить микрофон, C (держать) — говорить, пока держите. ★ — чьё устройство сейчас ведёт роботов.`;
   $('netName').textContent = myName();
 }
-$('bWorld').onclick = () => { sfx('ui'); const q = hubPortals()[0]; goRoom(q.room, 'Мир ' + q.room.slice(1)); };
+$('bWorld').onclick = () => { sfx('ui'); const q = hubQuick(); goRoom(q, 'Мир ' + q.slice(1)); };
 $('bSrvMake').onclick = () => { sfx('ui'); netMakeServer(); };
 $('srvName').addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Enter') netMakeServer(); });
 $('lobbyIn').addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Enter') lobbySay(); });
