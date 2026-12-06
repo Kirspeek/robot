@@ -1178,7 +1178,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06l';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06m';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1613,7 +1613,15 @@ const WT = [
       ...Array.from({length:10}, (_, i) => { const a = (i + .5)/10*Math.PI*2; return [part(new THREE.BoxGeometry(.95, .42, .5), Math.sin(a)*1.1, .63, Math.cos(a)*1.1, 0, a), 0xc4b385]; }),
       [part(new THREE.CylinderGeometry(.32, .45, 1.3, 10), 0, .65, 0), steel],
       [part(new THREE.BoxGeometry(1.6, .1, 1.6), 0, .02, 0), dark]]),
-      mat:new THREE.MeshStandardMaterial({map:TEX.metal, vertexColors:true, roughness:.6, metalness:.35})}
+      mat:new THREE.MeshStandardMaterial({map:TEX.metal, vertexColors:true, roughness:.6, metalness:.35})},
+    // a column on a corner of the grid (where walls meet): put a floor on columns and it is a roof, a wall on two columns is a lintel
+    {name:'Колонна', L:.7, H:3, T:.7, hp:350, cost:15, icon:'column', kind:'column', geo:mergeParts([
+      [part(new THREE.BoxGeometry(.7, .18, .7), 0, .09, 0), 0xb9b6ad],
+      [part(new THREE.CylinderGeometry(.25, .25, .12, 14), 0, .24, 0), 0xcfcdc5],
+      [part(new THREE.CylinderGeometry(.22, .25, 2.5, 14), 0, 1.5, 0), 0xe2dfd6],
+      [part(new THREE.CylinderGeometry(.3, .23, .16, 14), 0, 2.8, 0), 0xcfcdc5],
+      [part(new THREE.BoxGeometry(.7, .14, .7), 0, 2.93, 0), 0xb9b6ad]]),
+      mat:new THREE.MeshStandardMaterial({map:TEX.concrete, vertexColors:true, roughness:.88})}
   );
 }
 // the turret's swivelling head with two barrels (the barrels point along +z)
@@ -4708,12 +4716,12 @@ addEventListener('keydown', e => {
   if(e.code === 'Space') e.preventDefault();
 });
 function keyAction(code){
-  if(NET.hub && /^(KeyB|KeyT|KeyQ|KeyG|KeyR|KeyX|KeyF|Digit\d|Minus)$/.test(code)) return;     // the lobby: just walking and talking
+  if(NET.hub && /^(KeyB|KeyT|KeyQ|KeyG|KeyR|KeyX|KeyF|Digit\d|Minus|Equal)$/.test(code)) return;     // the lobby: just walking and talking
   const e = {code};
-  if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|Digit\d|Minus)$/.test(e.code)) return;
+  if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|Digit\d|Minus|Equal)$/.test(e.code)) return;
   if(e.code === 'KeyB'){ setBuild(!build); }
   else if(e.code === 'KeyR'){ if(build){ rot = WT[sel].kind === 'stairs' || WT[sel].kind === 'ramp' ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
-  else if(/^(Digit[0-9]|Minus)$/.test(e.code)){ const i = e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : +e.code[5] - 1; if(i < WT.length){ sel = i; if(!build) setBuild(true); renderBar(); sfx('tick'); } }
+  else if(/^(Digit[0-9]|Minus|Equal)$/.test(e.code)){ const i = e.code === 'Equal' ? 11 : e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : +e.code[5] - 1; if(i < WT.length){ sel = i; if(!build) setBuild(true); renderBar(); sfx('tick'); } }
   else if(e.code === 'KeyX' && build) removeAim();
   else if(e.code === 'KeyX' && P.dead <= 0 && !SH_FPV && !DRIVE && nearStation() >= 0) shahedFix(nearStation());
   else if(e.code === 'KeyX' && P.dead <= 0 && !PILOT && !P.repair && !DRIVE){ const w = nearWreck(); if(w) startScrap(w); }
@@ -5033,6 +5041,13 @@ const isCell = t => !!WT[t].cell;
 // does piece o (already built) touch the new piece with footprint f: as support (sup) or by taking its space (occ)?
 // two cell pieces only when they share the cell; a wall and a cell piece when the wall runs along or across the cell
 function touches(o, t, f, r, sup){
+  const oP = WT[o.t].kind === 'column', nP = WT[t].kind === 'column';
+  if(oP || nP){
+    if(oP && nP) return overlap2(grow(f, -.05), grow(o.col, -.05));
+    if(!sup) return false;
+    if(nP) return isCell(o.t) ? overlap2(grow(f, -.05), grow(o.col, .1)) : overlap2(grow(f, -.05), o.col);
+    return isCell(t) ? overlap2(grow(f, .25), o.col) : overlap2(f, grow(o.col, -.05));
+  }
   const oc = isCell(o.t), nc = isCell(t);
   if(oc && nc) return overlap2(grow(f, -0.3), grow(o.col, -0.3));
   if(!oc && !nc) return overlap2(shrunk(f, r), shrunk(o.col, o.r));
@@ -5105,13 +5120,14 @@ function computeAim(){
   const t = sel, w = WT[t], r = w.cell ? rot & 3 : rot & 1;
   let x, z;
   if(w.cell){ x = Math.floor(p.x/4)*4 + 2; z = Math.floor(p.z/4)*4 + 2; }
+  else if(w.kind === 'column'){ x = Math.round(p.x/4)*4; z = Math.round(p.z/4)*4; }
   else if(r === 0){ x = Math.floor(p.x/4)*4 + 2; z = Math.round(p.z/4)*4; }
   else { x = Math.round(p.x/4)*4; z = Math.floor(p.z/4)*4 + 2; }
   const f = w.cell ? {x0:x - 2, x1:x + 2, z0:z - 2, z1:z + 2} : footprint(t, x, z, r);
   // stand on the highest piece below the aimed point (aim at a wall to stack on top of it, or to lay a floor on the walls)
   let y = 0;
   // a floor, stairs or hatch aimed at the ground stays on the ground; aimed at a wall it goes on top of it
-  if(!(w.cell && !aimWall && p.y < 0.5)) for(const b of built) if(!WT[b.t].wire && b.y <= p.y + 0.35 && b.col.y1 > y && touches(b, t, f, r, true)) y = b.col.y1;
+  if(!((w.cell || w.kind === 'column') && !aimWall && p.y < 0.5)) for(const b of built) if(!WT[b.t].wire && b.y <= p.y + 0.35 && b.col.y1 > y && touches(b, t, f, r, true)) y = b.col.y1;
   let why = '';
   const top = y + w.H;
   if(Math.hypot(x - P.pos.x, z - P.pos.z) > Math.max(CR ? 40 : 16, rig.h*3.5)) why = 'Слишком далеко';
@@ -6657,6 +6673,7 @@ const ICONS = {
   wood:'<g fill="#b08a5a" stroke="#6a5034" stroke-width=".8"><rect x="3" y="7" width="7" height="24"/><rect x="11" y="5" width="7" height="26"/><rect x="19" y="7" width="7" height="24"/><rect x="27" y="6" width="7" height="25"/><rect x="35" y="5" width="7" height="26"/><rect x="43" y="7" width="7" height="24"/></g><rect x="2" y="12" width="50" height="3" fill="#7d6040"/><rect x="2" y="24" width="50" height="3" fill="#7d6040"/>',
   sand:'<g fill="#d3c294" stroke="#8d7b52" stroke-width=".8"><rect x="2" y="22" width="12" height="8" rx="4"/><rect x="15" y="22" width="12" height="8" rx="4"/><rect x="28" y="22" width="12" height="8" rx="4"/><rect x="41" y="22" width="12" height="8" rx="4"/><rect x="8" y="14" width="12" height="8" rx="4"/><rect x="21" y="14" width="12" height="8" rx="4"/><rect x="34" y="14" width="12" height="8" rx="4"/><rect x="15" y="6" width="12" height="8" rx="4"/><rect x="28" y="6" width="12" height="8" rx="4"/></g>'
   ,door:'<rect x="12" y="3" width="32" height="29" fill="#6e7570"/><rect x="17" y="8" width="22" height="24" fill="#8d968f" stroke="#d9b13a" stroke-width="1.5"/><path d="M19 15h18M19 21h18M19 27h18" stroke="#5b625d" stroke-width="1.5"/><circle cx="35" cy="20" r="1.6" fill="#2e312f"/>',
+  column:'<path d="M20 6h16v4H20zM20 28h16v4H20z" fill="#b9b6ad" stroke="#77746c" stroke-width="1"/><path d="M23 10h10v18H23z" fill="#e2dfd6" stroke="#8a877e" stroke-width="1"/><path d="M26 11v16M30 11v16" stroke="#b5b2a8" stroke-width="1"/>',
   floor:'<path d="M4 20 28 10 52 20 28 30Z" fill="#cfcdc5" stroke="#8a877e" stroke-width="1.2"/><path d="M4 20v4l24 10 24-10v-4L28 30Z" fill="#9a978e"/>',
   stairs:'<path d="M6 31h44V7h-9v6h-9v6h-9v6h-9v6z" fill="#d1cec5" stroke="#8a877e" stroke-width="1.2"/>',
   ramp:'<path d="M4 31 50 11v20z" fill="#b9b6ad" stroke="#6e7570" stroke-width="1.2"/><path d="M12 27.5 50 11M20 24 50 11" stroke="#d9b13a" stroke-width="1.6"/><path d="M30 31v-8.7M40 31v-13" stroke="#3a3e3b" stroke-width="1.4"/>',
@@ -6665,7 +6682,7 @@ const ICONS = {
   ,wire:'<g fill="none" stroke="#b4b8b8" stroke-width="1.1"><ellipse cx="10" cy="24" rx="7" ry="7"/><ellipse cx="16" cy="24" rx="7" ry="7"/><ellipse cx="22" cy="24" rx="7" ry="7"/><ellipse cx="28" cy="24" rx="7" ry="7"/><ellipse cx="34" cy="24" rx="7" ry="7"/><ellipse cx="40" cy="24" rx="7" ry="7"/><ellipse cx="46" cy="24" rx="7" ry="7"/><ellipse cx="16" cy="12" rx="6" ry="6"/><ellipse cx="24" cy="12" rx="6" ry="6"/><ellipse cx="32" cy="12" rx="6" ry="6"/><ellipse cx="40" cy="12" rx="6" ry="6"/></g><path d="M4 31V6M28 31V4M52 31V6" stroke="#4c5040" stroke-width="2"/>'
 };
 function renderBar(){
-  $('bar').innerHTML = WT.map((w, i) => `<div class="slot${i === sel ? ' on' : ''}"><i>${i < 9 ? i + 1 : i === 9 ? 0 : '-'}</i><svg viewBox="0 0 56 34" aria-hidden="true">${ICONS[w.icon]}</svg><b>${w.name}</b><small>◆ ${w.cost} · ${w.hp}</small></div>`).join('');
+  $('bar').innerHTML = WT.map((w, i) => `<div class="slot${i === sel ? ' on' : ''}"><i>${i < 9 ? i + 1 : i === 9 ? 0 : i === 10 ? '-' : '='}</i><svg viewBox="0 0 56 34" aria-hidden="true">${ICONS[w.icon]}</svg><b>${w.name}</b><small>◆ ${w.cost} · ${w.hp}</small></div>`).join('');
 }
 function setBuild(on){
   if(on && NET.hub) return;
@@ -6673,7 +6690,7 @@ function setBuild(on){
   $('mode').classList.toggle('build', on); $('modeName').textContent = on ? 'СТРОИТЕЛЬСТВО' : 'БОЙ';
   $('bar').classList.toggle('dim', !on);
   $('hint').innerHTML = on
-    ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить<br><kbd>R</kbd> повернуть · <kbd>1–0, −</kbd> тип · <kbd>B</kbd> к оружию'
+    ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить<br><kbd>R</kbd> повернуть · <kbd>1–0, −, =</kbd> тип · <kbd>B</kbd> к оружию'
     : '<kbd>ЛКМ</kbd> огонь · <kbd>R</kbd> перезарядка · <kbd>B</kbd> строить<br><kbd>F</kbd> починить робота<br><kbd>Q</kbd> ремонтный робот · <kbd>G</kbd> союзники';
   if(!on){ ghost.visible = false; $('tip').textContent = ''; }
   renderBar(); touchLabels();
@@ -6779,7 +6796,7 @@ function startPlay(){
   if(!started){ started = true; yaw = 0; pitch = 0.32; }
   state = 'play'; $('menu').hidden = true; $('hud').classList.remove('off');
   sfx('ui'); goFullscreen(); lock();
-  if(first && CR){ setBuild(true); banner('Креатив', 'B — строить, 1–0, − — что, пробел — лететь, Shift — вниз. Карта сохраняется сама'); }
+  if(first && CR){ setBuild(true); banner('Креатив', 'B — строить, 1–0, −, = — что, пробел — лететь, Shift — вниз. Карта сохраняется сама'); }
   else if(first && G.phase === 'build') banner(G.wave ? 'Передышка' : 'Подготовка', G.wave ? 'Чините стены, волна скоро' : `5 минут, чтобы укрепить ${BUNKER_ON ? 'базу и бункер' : 'базу'}. Потом пойдут роботы`);
 }
 function newGame(){
