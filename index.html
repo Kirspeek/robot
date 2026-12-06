@@ -287,6 +287,22 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .ic.mc{color:#ffd23a;font-weight:700}
 .mcbal{float:right;font:600 15px var(--f-body);color:#ffd23a}
 .stabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.case-ic{height:92px;border-radius:10px;display:grid;place-items:center;font-size:56px;background:linear-gradient(160deg,var(--c),#16191c 85%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.12)}
+.case-odds{display:flex;flex-wrap:wrap;gap:4px}
+.case-odds span{font:500 11px var(--f-body);padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.06);border-left:3px solid var(--r)}
+#caseRoll{position:fixed;inset:0;z-index:300;background:rgba(5,8,10,.84);display:grid;place-items:center}
+#caseRoll .cbox{width:min(94vw,780px);text-align:center;display:grid;gap:12px}
+#caseRoll h3{margin:0;font:700 22px var(--f-body)}
+#caseRoll .cview{position:relative;overflow:hidden;height:132px;border-radius:12px;border:1px solid var(--line);background:#14171a}
+#caseRoll .cview:after{content:'';position:absolute;left:50%;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#ffd23a;box-shadow:0 0 14px #ffd23a}
+#caseRoll .cstrip{display:flex;gap:6px;padding:12px 0;will-change:transform}
+#caseRoll .ccell{flex:0 0 96px;height:108px;box-sizing:border-box;border-radius:9px;display:grid;place-items:center;align-content:center;gap:4px;padding:0 4px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border-bottom:5px solid var(--r);font:600 11px/1.15 var(--f-body);color:#eee;overflow:hidden}
+#caseRoll .ccell i{font-style:normal;font-size:34px;line-height:1}
+#caseRoll .ccell.win{box-shadow:0 0 0 2px var(--r) inset,0 0 22px var(--r)}
+#caseRoll .cres{font:700 20px var(--f-body);min-height:52px}
+#caseRoll .cres small{display:block;font:500 13px var(--f-body);opacity:.8;margin-top:4px}
+#caseRoll .cbtns{display:flex;gap:8px;justify-content:center}
+#caseRoll .cbtns .btn{flex:0 1 240px;width:auto;justify-content:center;text-align:center}
 .stabs .mini.on{background:var(--accent);border-color:var(--accent);color:#1a1606}
 .stabs i{font-style:normal;color:#ff7a5a;font-weight:700}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;max-height:min(56vh,520px);overflow:auto;margin-bottom:10px}
@@ -686,7 +702,7 @@ nav{gap:12px}
   <div class="inv" id="inv">
     <div class="inv-h"><b>Инвентарь</b><kbd>I</kbd></div>
     <div class="it"><i class="ic parts">⚙</i><span>Запчасти<small>чинить роботов</small></span><b id="invParts">30</b></div>
-    <div class="it"><i class="ic mc">Ⓜ</i><span>Мегакоины<small>за волны · магазин в меню</small></span><b id="invMc">0</b></div>
+    <div class="it"><i class="ic mc">₴</i><span>Гривны<small>за волны · магазин в меню</small></span><b id="invMc">0</b></div>
     <div class="it"><i class="ic res">◆</i><span>Ресурсы<small>строить и чинить стены</small></span><b id="invRes">1500</b></div>
     <div class="it drone"><i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="13" rx="6" ry="3.4" fill="#d9a62a"/><circle cx="12" cy="13" r="1.3" fill="#7dff6a"/><path d="M3 8h5M16 8h5M5.5 8v3M18.5 8v3M12 16.4v3.6" stroke="#cfd3d4" stroke-width="1.4"/></svg></i>
       <span>Ремонтный робот<small id="invDrone">в инвентаре · Q — выпустить</small></span></div>
@@ -876,8 +892,8 @@ nav{gap:12px}
         <button class="btn tile" id="bCreative"><i aria-hidden="true">🧱</i><span>Креатив</span><small id="crTile">свои карты</small></button>
         <button class="btn tile" id="bVideos"><i aria-hidden="true">🎬</i><span>Видео</span><small id="vidCount">лента</small></button>
         <button class="btn tile" id="bControls"><i aria-hidden="true">🎮</i><span>Управление</span><small>клавиши</small></button>
-        <button class="btn tile" id="bQuests"><i aria-hidden="true">🏅</i><span>Задания</span><small id="questTile">награды Ⓜ</small></button>
-        <button class="btn tile" id="bShop"><i aria-hidden="true">🛒</i><span>Магазин</span><small id="shopTile">Ⓜ</small></button>
+        <button class="btn tile" id="bQuests"><i aria-hidden="true">🏅</i><span>Завдання</span><small id="questTile">нагороди ₴</small></button>
+        <button class="btn tile" id="bShop"><i aria-hidden="true">🛒</i><span>Магазин</span><small id="shopTile">₴</small></button>
         <button class="btn tile" id="bFood"><i aria-hidden="true" id="foodTileIc"></i><span>Їжа та напої</span><small id="foodTile">хрумки, борщ, живчик</small></button>
         <button class="btn tile" id="bAcc"><i aria-hidden="true">👤</i><span>Мой аккаунт</span><small>профиль и оружие</small></button>
         <button class="btn tile" id="bSettings"><i aria-hidden="true">⚙</i><span>Настройки</span><small>шапки, снег, звук</small></button>
@@ -1050,16 +1066,16 @@ nav{gap:12px}
     </section>
 
     <section class="panel" id="pShop" hidden>
-      <h2>Магазин <span class="mcbal"><b id="shopMc">0</b> Ⓜ</span></h2>
-      <p class="note">Мегакоины (Ⓜ) дают за каждую отбитую волну: чем дальше волна, тем больше.</p>
-      <div class="stabs" id="shopTabs"><button class="mini" data-t="guns">Оружие</button><button class="mini" data-t="ups">Прокачка</button><button class="mini" data-t="skins">Скины</button><button class="mini" data-t="hats">Шапки</button><button class="mini" data-t="wsk">Скины оружия</button><button class="mini" data-t="trade">Обмены<i id="trBadge"></i></button></div>
+      <h2>Магазин <span class="mcbal"><b id="shopMc">0</b> ₴</span></h2>
+      <p class="note">Гривны (₴) дают за каждую отбитую волну: чем дальше волна, тем больше.</p>
+      <div class="stabs" id="shopTabs"><button class="mini" data-t="guns">Оружие</button><button class="mini" data-t="ups">Прокачка</button><button class="mini" data-t="skins">Скины</button><button class="mini" data-t="hats">Шапки</button><button class="mini" data-t="cases">📦 Кейси</button><button class="mini" data-t="wsk">Скины оружия</button><button class="mini" data-t="trade">Обмены<i id="trBadge"></i></button></div>
       <div class="sgrid" id="shopBody"></div>
       <button class="btn back">Назад</button>
     </section>
 
     <section class="panel" id="pQuests" hidden>
-      <h2>Задания</h2>
-      <p class="note">За каждое выполненное задание — мегакоины Ⓜ (на них покупают оружие, шапки и еду в меню). Выполнено: <b id="qDone">0</b></p>
+      <h2>Завдання</h2>
+      <p class="note">За кожне виконане завдання — гривні ₴ (на них купують зброю, шапки, кейси та їжу в меню). Виконано: <b id="qDone">0</b></p>
       <div class="kgrid" id="qBody"></div>
       <button class="btn back">Назад</button>
     </section>
@@ -1091,7 +1107,7 @@ nav{gap:12px}
     </section>
 
     <section class="panel" id="pFood" hidden>
-      <h2>Їжа та напої <span class="mcbal"><b id="foodMc">0</b> Ⓜ</span></h2>
+      <h2>Їжа та напої <span class="mcbal"><b id="foodMc">0</b> ₴</span></h2>
       <p class="note">Їжа лікує, Живчик ще й додає швидкості. Після напоїв захочеться в туалет. У грі: <b>H</b> — вибрати, <b>J</b> — з’їсти чи випити, <b>L</b> — пописати. На телефоні — кнопка «⋯».</p>
       <div class="sgrid" id="foodBody"></div>
       <button class="btn back">Назад</button>
@@ -1109,7 +1125,7 @@ nav{gap:12px}
     <section class="panel" id="pChar" hidden>
       <h2>Персонаж</h2>
       <div class="chars" id="charList"></div>
-      <p class="note">Скины только меняют внешний вид. Новые покупаются за мегакоины в «Магазине».</p>
+      <p class="note">Скины только меняют внешний вид. Новые покупаются за гривны в «Магазине».</p>
       <button class="btn back">Назад</button>
     </section>
 
@@ -1133,7 +1149,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06a';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06b';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -3689,10 +3705,10 @@ const HUMANS = CHARS.map((c, i) => c.human ? i : -1).filter(i => i >= 0);
 const ECO_OWN = () => ECO.skins;   // ECO is declared just below; this is only called later
 const ownsChar = i => !!CHARS[i] && CHARS[i].human && (!CHARS[i].price || ECO_OWN().includes(CHARS[i].skin));
 const RIGS = CHARS.map(c => c.make());
-// ---------- Мегакоины (Ⓜ): the account's own money, kept on this device. Earned for every robot destroyed and every wave held.
+// ---------- Гривны (₴): the account's own money, kept on this device. Earned for every robot destroyed and every wave held.
 // Spent in the shop on skins for the player's characters (looks only), weapons (the stronger, the dearer), upgrades for every
 // weapon and colours for the shots; bought weapons can be swapped with other players by a request sent through the DM mailbox ----------
-const MCS = 'Ⓜ';
+const MCS = '₴';
 const GUNS = [
   {id:'osa',    name:'Пистолет «Оса»',          desc:'лёгкий и быстрый',               price:150,   w:{dmg:18,  rate:5,   mag:15,  reload:1.1, spread:.01,   wallF:.1,  snd:'shot',   col:0xffe08a}},
   {id:'bear',   name:'Дробовик «Медведь»',      desc:'8 дробин за выстрел, вблизи',     price:400,   w:{dmg:14,  rate:1.4, mag:6,   reload:2.2, spread:.06,   wallF:.2,  snd:'cannon', col:0xffd080, pel:8}},
@@ -3745,37 +3761,38 @@ function ecoUI(){
 function ecoEarn(n, why){
   n = Math.max(0, Math.min(2000, Math.round(n))); if(!n) return;
   ECO.mc += n; if(why === 'wave') ECO.waves = (ECO.waves | 0) + 1;
-  ecoSave(); if(why === 'wave') toast(`+${n} ${MCS} мегакоинов за волну`);
+  ecoSave(); if(why === 'wave') toast(`+${n} ${MCS} гривен за волну`);
 }
 // ---------- quests: things to do for megacoins. Progress is kept on this device (and in the account), each quest pays once
 const QUESTS = [
-  {id:'kill25',  ic:'🎯', name:'Первая кровь',      desc:'Уничтожьте 25 роботов',                          st:'kills',   goal:25,  mc:100},
-  {id:'kill200', ic:'🎯', name:'Охотник',           desc:'Уничтожьте 200 роботов',                         st:'kills',   goal:200, mc:400},
-  {id:'kill1000',ic:'💀', name:'Гроза машин',       desc:'Уничтожьте 1000 роботов',                        st:'kills',   goal:1000,mc:1500},
-  {id:'wave5',   ic:'🛡', name:'Держим оборону',    desc:'Дойдите до 5-й волны',                           st:'wave',    goal:5,   mc:150},
-  {id:'wave10',  ic:'🛡', name:'Дожать до десятой', desc:'Дойдите до 10-й волны',                          st:'wave',    goal:10,  mc:400},
-  {id:'wave20',  ic:'🏰', name:'Несокрушимый',      desc:'Дойдите до 20-й волны',                          st:'wave',    goal:20,  mc:1200},
-  {id:'boss',    ic:'👑', name:'Победитель Колосса',desc:'Уничтожьте босса (он приходит на 10-й волне)',   st:'boss',    goal:1,   mc:500},
-  {id:'boss3',   ic:'👑', name:'Охотник на боссов', desc:'Уничтожьте босса 3 раза',                        st:'boss',    goal:3,   mc:1000},
-  {id:'clean',   ic:'✨', name:'Без царапин',       desc:'Отбейте волну, ни разу не погибнув',             st:'clean',   goal:1,   mc:150},
-  {id:'clean5',  ic:'✨', name:'Неуязвимый',        desc:'Отбейте 5 волн, ни разу не погибнув в них',      st:'clean',   goal:5,   mc:400},
-  {id:'drift1',  ic:'🌀', name:'Дрифтер',           desc:'Сделайте полный круг дрифтом на машине (Space на скорости)', st:'drift', goal:1, mc:150},
-  {id:'drift5',  ic:'🌀', name:'Король дрифта',     desc:'Сделайте 5 кругов дрифтом',                      st:'drift',   goal:5,   mc:400},
-  {id:'air',     ic:'🚀', name:'Каскадёр',          desc:'Пролетите на машине больше секунды в воздухе (трамплин!)', st:'air', goal:1, mc:200},
-  {id:'air10',   ic:'🚀', name:'Летучий водитель',  desc:'10 прыжков на машине с трамплина',               st:'air',     goal:10,  mc:400},
-  {id:'ram',     ic:'🚚', name:'Таран',             desc:'Собейте машиной 25 роботов',                     st:'ram',     goal:25,  mc:250},
-  {id:'heli',    ic:'🚁', name:'Пилот',             desc:'Пролетите 60 секунд на вертолёте',               st:'heli',    goal:60,  mc:200},
-  {id:'fix',     ic:'🔧', name:'Механик',           desc:'Почините 5 подбитых роботов',                    st:'fix',     goal:5,   mc:200},
-  {id:'scrap',   ic:'⚙',  name:'Разборщик',         desc:'Разберите 10 роботов на запчасти',               st:'scrap',   goal:10,  mc:200},
-  {id:'build',   ic:'🧱', name:'Строитель',         desc:'Поставьте 50 укреплений',                        st:'build',   goal:50,  mc:200},
-  {id:'build300',ic:'🏗', name:'Архитектор',        desc:'Поставьте 300 укреплений',                       st:'build',   goal:300, mc:600},
-  {id:'turret',  ic:'🔫', name:'Оператор турелей',  desc:'Ваши турели уничтожают 30 роботов',              st:'turret',  goal:30,  mc:300},
-  {id:'kiosk',   ic:'🏪', name:'Покупатель',        desc:'Купите улучшение в Военторге на базе',           st:'kiosk',   goal:1,   mc:100},
-  {id:'rust',    ic:'💦', name:'Ржавчина',          desc:'Пописайте на 10 роботов, пока они не заржавеют насмерть (L)', st:'rust', goal:10, mc:300},
-  {id:'eat',     ic:'🍲', name:'Перекус',           desc:'Съешьте или выпейте 5 раз (J)',                  st:'eat',     goal:5,   mc:100},
-  {id:'team',    ic:'🤝', name:'Командная игра',    desc:'Отбейте волну вместе с другим игроком на сервере', st:'team', goal:1,   mc:200},
-  {id:'team10',  ic:'🤝', name:'Боевое братство',   desc:'Отбейте 10 волн вместе с другими игроками',      st:'team',    goal:10,  mc:600},
-  {id:'secret',  ic:'❓', name:'Секретное слово',    desc:'Найдите на сервере слово для чата, которое меняет весь мир', st:'block', goal:1, mc:150}
+  {id:'kill25',  ic:'🎯', name:'Перша кров',      desc:'Знищте 25 роботів',                          st:'kills',   goal:25,  mc:100},
+  {id:'kill200', ic:'🎯', name:'Мисливець',           desc:'Знищте 200 роботів',                         st:'kills',   goal:200, mc:400},
+  {id:'kill1000',ic:'💀', name:'Гроза машин',       desc:'Знищте 1000 роботів',                        st:'kills',   goal:1000,mc:1500},
+  {id:'wave5',   ic:'🛡', name:'Тримаємо оборону',    desc:'Дійдіть до 5-ї хвилі',                           st:'wave',    goal:5,   mc:150},
+  {id:'wave10',  ic:'🛡', name:'Дотиснути до десятої', desc:'Дійдіть до 10-ї хвилі',                          st:'wave',    goal:10,  mc:400},
+  {id:'wave20',  ic:'🏰', name:'Незламний',      desc:'Дійдіть до 20-ї хвилі',                          st:'wave',    goal:20,  mc:1200},
+  {id:'boss',    ic:'👑', name:'Переможець Колоса',desc:'Знищте боса (він приходить на 10-й хвилі)',   st:'boss',    goal:1,   mc:500},
+  {id:'boss3',   ic:'👑', name:'Мисливець на босів', desc:'Знищте боса 3 рази',                        st:'boss',    goal:3,   mc:1000},
+  {id:'clean',   ic:'✨', name:'Без подряпин',       desc:'Відбийте хвилю, жодного разу не загинувши',             st:'clean',   goal:1,   mc:150},
+  {id:'clean5',  ic:'✨', name:'Невразливий',        desc:'Відбийте 5 хвиль, жодного разу не загинувши в них',      st:'clean',   goal:5,   mc:400},
+  {id:'drift1',  ic:'🌀', name:'Дрифтер',           desc:'Зробіть повне коло дрифтом на машині (Space на швидкості)', st:'drift', goal:1, mc:150},
+  {id:'drift5',  ic:'🌀', name:'Король дрифту',     desc:'Зробіть 5 кіл дрифтом',                      st:'drift',   goal:5,   mc:400},
+  {id:'air',     ic:'🚀', name:'Каскадер',          desc:'Пролетіть на машині понад секунду в повітрі (трамплін!)', st:'air', goal:1, mc:200},
+  {id:'air10',   ic:'🚀', name:'Літаючий водій',  desc:'10 стрибків на машині з трампліна',               st:'air',     goal:10,  mc:400},
+  {id:'ram',     ic:'🚚', name:'Таран',             desc:'Збийте машиною 25 роботів',                     st:'ram',     goal:25,  mc:250},
+  {id:'heli',    ic:'🚁', name:'Пілот',             desc:'Пролетіть 60 секунд на гелікоптері',               st:'heli',    goal:60,  mc:200},
+  {id:'fix',     ic:'🔧', name:'Механік',           desc:'Полагодьте 5 підбитих роботів',                    st:'fix',     goal:5,   mc:200},
+  {id:'scrap',   ic:'⚙',  name:'Розбирач',         desc:'Розберіть 10 роботів на запчастини',               st:'scrap',   goal:10,  mc:200},
+  {id:'build',   ic:'🧱', name:'Будівельник',         desc:'Поставте 50 укріплень',                        st:'build',   goal:50,  mc:200},
+  {id:'build300',ic:'🏗', name:'Архітектор',        desc:'Поставте 300 укріплень',                       st:'build',   goal:300, mc:600},
+  {id:'turret',  ic:'🔫', name:'Оператор турелей',  desc:'Ваші турелі знищують 30 роботів',              st:'turret',  goal:30,  mc:300},
+  {id:'kiosk',   ic:'🏪', name:'Покупець',        desc:'Купіть покращення у Військторзі на базі',           st:'kiosk',   goal:1,   mc:100},
+  {id:'case',    ic:'📦', name:'Щасливчик',         desc:'Відкрийте 5 кейсів у магазині',                   st:'case',    goal:5,   mc:150},
+  {id:'rust',    ic:'💦', name:'Іржа',          desc:'Попісяйте на 10 роботів, поки вони не заіржавіють насмерть (L)', st:'rust', goal:10, mc:300},
+  {id:'eat',     ic:'🍲', name:'Перекус',           desc:'З\'їжте або випийте 5 разів (J)',                  st:'eat',     goal:5,   mc:100},
+  {id:'team',    ic:'🤝', name:'Командна гра',    desc:'Відбийте хвилю разом з іншим гравцем на сервері', st:'team', goal:1,   mc:200},
+  {id:'team10',  ic:'🤝', name:'Бойове братерство',   desc:'Відбийте 10 хвиль разом з іншими гравцями',      st:'team',    goal:10,  mc:600},
+  {id:'secret',  ic:'❓', name:'Секретне слово',    desc:'Знайдіть на сервері слово для чату, яке змінює весь світ', st:'block', goal:1, mc:150}
 ];
 const QS = (() => { const q = store.get('forpost.quests') || {}; return {s:q.s && typeof q.s === 'object' ? q.s : {}, d:q.d && typeof q.d === 'object' ? q.d : {}}; })();
 const QT = {died:false, phase:'', drift:0, driftOff:0, saveT:0, dirty:false};
@@ -3784,7 +3801,7 @@ function qCheck(st){
   for(const q of QUESTS){
     if(q.st !== st || QS.d[q.id] || (QS.s[st] || 0) < q.goal) continue;
     QS.d[q.id] = Date.now(); ecoEarn(q.mc, 'quest'); qSave();
-    banner('Задание выполнено', `${q.ic} ${q.name} · +${q.mc} ${MCS}`); sfx('ui'); questTile();
+    banner('Завдання виконано', `${q.ic} ${q.name} · +${q.mc} ${MCS}`); sfx('ui'); questTile();
   }
 }
 function qAdd(st, n = 1){ if(CR) return; QS.s[st] = (QS.s[st] || 0) + n; QT.dirty = true; qCheck(st); }
@@ -3801,10 +3818,10 @@ function questTick(dt){
 }
 // a drift circle: the car's nose turns a full 360° while it slides (short breaks in the slide are forgiven)
 function questDrift(v, dy, dt){
-  if(v.drift){ QT.drift += dy; QT.driftOff = 0; if(Math.abs(QT.drift) >= Math.PI*2){ QT.drift = 0; qAdd('drift'); toast('🌀 Круг дрифтом!'); } }
+  if(v.drift){ QT.drift += dy; QT.driftOff = 0; if(Math.abs(QT.drift) >= Math.PI*2){ QT.drift = 0; qAdd('drift'); toast('🌀 Коло дрифтом!'); } }
   else { QT.driftOff += dt; if(QT.driftOff > 1.2) QT.drift = 0; }
 }
-function questTile(){ const n = QUESTS.filter(q => QS.d[q.id]).length; const t = $('questTile'); if(t) t.textContent = `выполнено ${n} из ${QUESTS.length}`; }
+function questTile(){ const n = QUESTS.filter(q => QS.d[q.id]).length; const t = $('questTile'); if(t) t.textContent = `виконано ${n} з ${QUESTS.length}`; }
 function renderQuests(){
   const box = $('qBody'); box.textContent = '';
   const list = QUESTS.slice().sort((a, b) => (!!QS.d[a.id]) - (!!QS.d[b.id]));
@@ -3871,7 +3888,7 @@ function gunAdd(id, lv){
 function gunRemove(id){ delete ECO.own[id]; delete ECO.lv[id]; delete ECO.wsel[id]; if(ECO.gun === id){ ECO.gun = ''; weaponReset(); } }
 const lockedGuns = () => new Set(Object.values(ECO.tout).map(o => o.give));
 function buy(price, what){
-  if(ECO.mc < price){ toast(`Не хватает мегакоинов: нужно ${fmtMc(price)}, есть ${fmtMc(ECO.mc)}`, true); sfx('err'); return false; }
+  if(ECO.mc < price){ toast(`Не хватает гривен: нужно ${fmtMc(price)}, есть ${fmtMc(ECO.mc)}`, true); sfx('err'); return false; }
   ECO.mc -= price; sfx('ui'); toast(`Куплено: ${what}`); return true;
 }
 const upCost = (key, k) => { const base = GUN[key] ? GUN[key].price : CH_PRICE; return Math.max(50, Math.round(base*.2*((lvOf(key)[k] | 0) + 1))); };
@@ -3902,6 +3919,104 @@ function skinPic(ci, cv, hat){
 // ---- the shop panel
 let SHOP_TAB = 'guns';
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if(cls) e.className = cls; if(text !== undefined) e.textContent = text; return e; };
+// ---------- кейси: ящики за гривні з випадковою нагородою. Три види: дешевий, середній і дорогий; що дорожчий ящик, то кращі речі
+// в ньому. Нагорода вирішується одразу при відкритті (закрити вікно під час прокрутки нічого не змінює), а річ, яка вже є,
+// повертається гривнями: половина її ціни
+const RAR = [{n:'звичайне', c:'#9aa3ad'}, {n:'рідкісне', c:'#4a9dff'}, {n:'епічне', c:'#b56bff'}, {n:'легендарне', c:'#ffc23a'}];
+const CASES = [
+  {id:'cheap', name:'Дешевий ящик', ic:'📦', c:'#6e7680', price:150, loot:[
+    {w:34, r:0, k:'mc', a:50, b:120}, {w:22, r:0, k:'food', ids:['hrumky', 'gazyava', 'zhyvchyk'], n:2}, {w:14, r:1, k:'mc', a:150, b:280},
+    {w:9, r:1, k:'wsk', ids:['ice']}, {w:6, r:1, k:'wsk', ids:['toxic', 'blood']}, {w:6, r:1, k:'hat', ids:['party', 'santa', 'snow']},
+    {w:4, r:1, k:'gun', ids:['osa']}, {w:3, r:2, k:'hat', ids:['elf', 'goblin']}, {w:2, r:3, k:'mc', a:600, b:900}]},
+  {id:'mid', name:'Середній ящик', ic:'🎁', c:'#2f6fc0', price:500, loot:[
+    {w:30, r:0, k:'mc', a:200, b:400}, {w:15, r:0, k:'food', ids:['zhyvchyk', 'borshch', 'kotleta'], n:3}, {w:12, r:1, k:'mc', a:450, b:750},
+    {w:10, r:1, k:'wsk', ids:['violet', 'white']}, {w:8, r:1, k:'hat', ids:['elf', 'goblin', 'cowboy']}, {w:7, r:2, k:'gun', ids:['bear', 'vihr']},
+    {w:6, r:2, k:'wsk', ids:['gold']}, {w:5, r:2, k:'skin'}, {w:4, r:2, k:'gun', ids:['igla']}, {w:3, r:3, k:'mc', a:1500, b:2500}]},
+  {id:'rich', name:'Дорогий ящик', ic:'💎', c:'#b08a1c', price:1500, loot:[
+    {w:28, r:0, k:'mc', a:700, b:1300}, {w:14, r:1, k:'mc', a:1400, b:2200}, {w:12, r:1, k:'hat', ids:['viking', 'crown']},
+    {w:10, r:1, k:'wsk', ids:['gold', 'rainbow']}, {w:9, r:2, k:'skin'}, {w:9, r:2, k:'gun', ids:['shkval', 'grom']}, {w:7, r:2, k:'gun', ids:['avrora']},
+    {w:5, r:3, k:'gun', ids:['molot']}, {w:4, r:3, k:'mc', a:4000, b:6000}, {w:2, r:3, k:'gun', ids:['mega']}]}
+];
+const pickOf = a => a[Math.floor(Math.random()*a.length)];
+const KIND_IC = {mc:'💰', food:'🍲', wsk:'✨', hat:'🎩', gun:'🔫', skin:'🧍'};
+const KIND_N = {mc:'гривні', food:'їжа', wsk:'колір пострілів', hat:'шапка', gun:'зброя', skin:'скін'};
+// what one entry of the list turns into: an amount, a few foods or one exact thing
+function caseRoll(cs){
+  let t = Math.random()*cs.loot.reduce((n, l) => n + l.w, 0), l = cs.loot[0];
+  for(const x of cs.loot){ t -= x.w; if(t < 0){ l = x; break; } }
+  const it = {k:l.k, r:l.r};
+  if(l.k === 'mc') it.n = Math.round((l.a + Math.random()*(l.b - l.a))/10)*10;
+  else if(l.k === 'food'){ it.f = {}; for(let i = 0; i < l.n; i++){ const id = pickOf(l.ids); it.f[id] = (it.f[id] || 0) + 1; } }
+  else if(l.k === 'skin') it.id = pickOf(HUMANS.filter(i => CHARS[i].price > 0));
+  else it.id = pickOf(l.ids);
+  return it;
+}
+function caseLabel(it){
+  if(it.k === 'mc') return fmtMc(it.n);
+  if(it.k === 'food') return Object.entries(it.f).map(([id, n]) => FOODS.find(f => f.id === id).name + (n > 1 ? ' ×' + n : '')).join(', ');
+  if(it.k === 'wsk') return 'Колір «' + WSKIN[it.id].name + '»';
+  if(it.k === 'hat') return HAT_SHOP.find(h => h.id === it.id).name;
+  if(it.k === 'gun') return GUN[it.id].name;
+  return 'Скін «' + CHARS[it.id].name + '»';
+}
+// gives the prize; a thing already owned comes back as half its price
+function caseGive(it){
+  let dup = 0;
+  if(it.k === 'mc') ECO.mc += it.n;
+  else if(it.k === 'food') for(const id in it.f) ECO.food[id] = (ECO.food[id] | 0) + it.f[id];
+  else if(it.k === 'wsk'){ if(ECO.wsk.includes(it.id)) dup = WSKIN[it.id].price; else ECO.wsk.push(it.id); }
+  else if(it.k === 'hat'){ if(hatOwned(it.id)) dup = HAT_SHOP.find(h => h.id === it.id).price; else ECO.hats.push(it.id); }
+  else if(it.k === 'gun'){ if(ECO.own[it.id]) dup = GUN[it.id].price; else gunAdd(it.id, {}); }
+  else if(it.k === 'skin'){ if(ownsChar(it.id)) dup = CHARS[it.id].price; else ECO.skins.push(CHARS[it.id].skin); }
+  dup = Math.round(dup*.5); ECO.mc += dup; ecoSave(); foodUI();
+  return dup;
+}
+function renderCases(box){
+  box.append(mk('p', 'note', 'Відкрийте ящик за гривні: у ньому випадкова нагорода. Що дорожчий ящик, то кращі речі. Якщо випала річ, яка у вас уже є, повертається половина її ціни гривнями.'));
+  for(const cs of CASES){
+    const total = cs.loot.reduce((n, l) => n + l.w, 0), c = mk('div', 'sitem');
+    const ic = mk('div', 'case-ic', cs.ic); ic.style.setProperty('--c', cs.c);
+    const odds = mk('div', 'case-odds');
+    for(const l of cs.loot){
+      const what = l.k === 'mc' ? `${l.a}–${l.b} ₴` : l.k === 'skin' ? 'скін людини' : l.k === 'food' ? 'їжа ×' + l.n
+        : l.ids.map(id => l.k === 'gun' ? GUN[id].name : l.k === 'hat' ? HAT_SHOP.find(h => h.id === id).name : WSKIN[id].name).join(' / ');
+      const sp = mk('span', '', `${KIND_IC[l.k]} ${what} · ${Math.round(l.w/total*1000)/10}%`); sp.style.setProperty('--r', RAR[l.r].c); odds.append(sp);
+    }
+    c.append(ic, mk('b', '', `${cs.name} · ${fmtMc(cs.price)}`), odds, shopBtn(`Відкрити за ${fmtMc(cs.price)}`, () => caseOpen(cs), 'primary', ECO.mc < cs.price));
+    box.appendChild(c);
+  }
+}
+// opening: a strip of prizes runs under a marker and slows down onto the one that was won
+function caseOpen(cs){
+  if(ECO.mc < cs.price){ toast(`Бракує гривень: потрібно ${fmtMc(cs.price)}, є ${fmtMc(ECO.mc)}`, true); sfx('err'); return; }
+  if($('caseRoll')) return;
+  ECO.mc -= cs.price;
+  const win = caseRoll(cs), dup = caseGive(win); qAdd('case'); sfx('ui');
+  const ov = mk('div'); ov.id = 'caseRoll';
+  const bx = mk('div', 'cbox'), view = mk('div', 'cview'), strip = mk('div', 'cstrip'), res = mk('div', 'cres', ''), btns = mk('div', 'cbtns');
+  const N = 46, WIN = 40, CW = 102;
+  for(let i = 0; i < N; i++){
+    const it = i === WIN ? win : caseRoll(cs), cell = mk('div', 'ccell');
+    cell.style.setProperty('--r', RAR[it.r].c); cell.append(mk('i', '', KIND_IC[it.k]), mk('span', '', caseLabel(it))); strip.append(cell);
+  }
+  view.append(strip); bx.append(mk('h3', '', `${cs.ic} ${cs.name}`), view, res, btns); ov.append(bx); document.body.append(ov);
+  const close = () => { cancelAnimationFrame(raf); ov.remove(); renderShop(); };
+  const w = view.clientWidth, end = w/2 - (WIN*CW + 48) - (Math.random()*70 - 35);
+  strip.style.transform = 'translateX(0px)';
+  let raf = 0, last = -1;
+  const tick = () => { const x = new DOMMatrix(getComputedStyle(strip).transform).m41, i = Math.floor((w/2 - x)/CW); if(i !== last){ last = i; sfx('tick', .5); } raf = requestAnimationFrame(tick); };
+  requestAnimationFrame(() => requestAnimationFrame(() => { strip.style.transition = 'transform 5.5s cubic-bezier(.08,.6,.12,1)'; strip.style.transform = `translateX(${end}px)`; raf = requestAnimationFrame(tick); }));
+  const done = () => {
+    if(ov.dataset.done) return; ov.dataset.done = 1; cancelAnimationFrame(raf); btns.textContent = '';
+    strip.children[WIN].classList.add('win'); sfx(win.r >= 2 ? 'place' : 'ui');
+    res.textContent = '';
+    const b = mk('div', '', `${KIND_IC[win.k]} ${caseLabel(win)}`); b.style.color = RAR[win.r].c;
+    res.append(b, mk('small', '', dup ? `${RAR[win.r].n} · вже є — повернуто ${fmtMc(dup)}` : `${RAR[win.r].n} · ${win.k === 'mc' ? 'зараховано на рахунок' : KIND_N[win.k] + ' — уже ваше'}`));
+    btns.append(shopBtn('Забрати', close, 'primary'), shopBtn(`Ще один за ${fmtMc(cs.price)}`, () => { close(); caseOpen(cs); }, '', ECO.mc < cs.price));
+  };
+  strip.addEventListener('transitionend', done); setTimeout(done, 6000);
+  btns.append(shopBtn('Пропустити', () => { strip.style.transition = 'none'; strip.style.transform = `translateX(${end}px)`; done(); }));
+}
 function shopBtn(text, fn, cls = '', off = false){ const b = mk('button', 'btn ' + cls, text); b.disabled = off; b.onclick = () => { fn(); }; return b; }
 function statLine(w){ return `урон ${Math.round(w.dmg)}${w.pel ? '×' + w.pel : ''} · ${+w.rate.toFixed(1)}/с · магазин ${w.mag} · перезарядка ${w.reload.toFixed(1)} с${w.splash ? ' · взрыв ' + w.splash + ' м' : ''}`; }
 function powerBar(w){ const b = mk('i', 'pbar'), f = mk('em'); f.style.width = Math.max(4, Math.round(Math.min(1, dpsOf(w)/DPS_MAX)*100)) + '%'; b.appendChild(f); return b; }
@@ -3964,6 +4079,7 @@ function renderShop(){
       if(!has) c.append(shopBtn(`Купить за ${fmtMc(s.price)}`, () => { if(buy(s.price, 'скин оружия «' + s.name + '»')){ ECO.wsk.push(s.id); ECO.wsel[key] = s.id; ecoSave(); weaponReset(); renderShop(); } }, 'primary', ECO.mc < s.price));
       else c.append(shopBtn(on ? 'Стоит ✓' : 'Поставить на ' + (GUN[key] ? GUN[key].name : 'своё оружие'), () => { if(s.id) ECO.wsel[key] = s.id; else delete ECO.wsel[key]; ecoSave(); weaponReset(); renderShop(); }, on ? '' : 'primary', on));
     }
+  } else if(SHOP_TAB === 'cases'){ renderCases(box);
   } else if(SHOP_TAB === 'trade'){
     const tin = Object.entries(ECO.tin), tout = Object.entries(ECO.tout);
     box.append(mk('p', 'note', 'Чтобы предложить обмен, откройте профиль игрока: наведитесь на него и нажмите Y (или «Все игроки» → 👤) → «Предложить обмен». Меняться можно купленным оружием, вместе с его прокачкой.'));
@@ -4034,7 +4150,7 @@ function renderProfile(d){
   const p = d === DEV ? ecoProfile() : userOf(d).p;
   if(!p || typeof p !== 'object'){ box.append(mk('p', 'note', 'Аккаунт этого игрока появится, когда он обновит игру.')); return; }
   const row = (a, b) => { const r = mk('div', 'prow'); r.append(mk('span', '', a), b instanceof Node ? b : mk('b', '', b)); box.append(r); };
-  row('Мегакоины', fmtMc(+p.mc || 0)); row('Отбито волн', String(p.k | 0));
+  row('Гривны', fmtMc(+p.mc || 0)); row('Отбито волн', String(p.k | 0));
   const hs = CHARS.find(c => c.human && c.skin === p.sk); row('Скин', hs ? hs.name : 'Солдат');
   row('В руках', p.w && GUN[p.w] ? GUN[p.w].name : 'своё оружие персонажа');
   const g = Array.isArray(p.g) ? p.g.filter(x => Array.isArray(x) && GUN[x[0]]) : [];
@@ -4223,7 +4339,7 @@ function rustTint(u){
   u.rustK = u.rust;
 }
 function rustHit(u){
-  if(!u.rust && !FD.rustTip){ FD.rustTip = 1; toast('💦 Робот ржавеет!'); }
+  if(!u.rust && !FD.rustTip){ FD.rustTip = 1; toast('💦 Робот іржавіє!'); }
   u.rust = Math.min(1, (u.rust || 0) + 1/rustNeed(u)); u.myRust = 1;
   if(NET.guest){ FD.rq = FD.rq || {}; FD.rq[u.id] = (FD.rq[u.id] || 0) + 1; } else u.rustBy = 'player';
   if(Math.abs(u.rust - (u.rustK || 0)) > .03 || (u.rust >= 1 && u.rustK < 1)) rustTint(u);
@@ -6421,7 +6537,7 @@ function sfx(kind, vol = 1){
 function updateCharUI(){
   $('charName').textContent = CHARS[cur].name;
   $('charList').innerHTML = HUMANS.map(i => { const c = CHARS[i], own = ownsChar(i);
-    return `<button class="chr${i === cur ? ' on' : ''}${own ? '' : ' lock'}" data-i="${i}"><b>${c.name}</b><small>${own ? (i === cur ? 'надет' : 'надеть') : '🔒 ' + c.price + ' Ⓜ — купить в магазине'}</small></button>`; }).join('');
+    return `<button class="chr${i === cur ? ' on' : ''}${own ? '' : ' lock'}" data-i="${i}"><b>${c.name}</b><small>${own ? (i === cur ? 'надет' : 'надеть') : '🔒 ' + c.price + ' ₴ — купить в магазине'}</small></button>`; }).join('');
 }
 $('charList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; const i = +b.dataset.i; if(!ownsChar(i)){ sfx('ui'); openShop('skins'); return; } pilotOut(false); setCharacter(i); sfx('ui'); };
 $('bChar').onclick = () => { sfx('ui'); showPanel('pChar'); };
@@ -9251,7 +9367,7 @@ function accClear(){
 function accOpen(mode){
   ACC.mode = mode; const login = mode === 'login', a = store.get('forpost.acc');
   $('accTitle').textContent = login ? 'Вход в аккаунт' : a ? 'Сменить пароль' : 'Придумайте пароль';
-  $('accNote').textContent = login ? 'Введите ник и пароль аккаунта, которые вы придумали в игре. Мегакоины, покупки, друзья и ник перейдут на это устройство.'
+  $('accNote').textContent = login ? 'Введите ник и пароль аккаунта, которые вы придумали в игре. Гривны, покупки, друзья и ник перейдут на это устройство.'
     : `Пароль для аккаунта «${myName()}». С ним можно войти в этот аккаунт на любом устройстве. Не меньше 6 символов. Запишите его: восстановить пароль нельзя.`;
   $('accNick').hidden = !login; $('accNick').value = ''; $('accPass').value = ''; $('accPass2').value = ''; $('accPass2').hidden = login;
   $('accPass').autocomplete = login ? 'current-password' : 'new-password'; $('accShow').checked = false; accShow();
@@ -9301,7 +9417,7 @@ async function accLogin(){
   const mine = store.get('forpost.acc');
   if(data['forpost.dev'] !== DEV){
     if(mine) await accUpload(true);       // the account we leave is saved first
-    else if(store.get('forpost.name') && !confirm('У текущего аккаунта нет пароля. Если войти в другой, текущий (ник, мегакоины, покупки, друзья) будет потерян. Продолжить?')){ accSay(''); return; }
+    else if(store.get('forpost.name') && !confirm('У текущего аккаунта нет пароля. Если войти в другой, текущий (ник, гривны, покупки, друзья) будет потерян. Продолжить?')){ accSay(''); return; }
   }
   accClear();
   for(const [k, v] of Object.entries(data)) if(ACC_KEYS.includes(k)) store.set(k, v);
@@ -9314,7 +9430,7 @@ async function accLogin(){
 async function accLogout(){
   const a = store.get('forpost.acc');
   if(!a){
-    if(!confirm('У аккаунта нет пароля. После выхода войти в него будет нельзя: ник, мегакоины, покупки и друзья пропадут. Сначала придумайте пароль (Отмена) — или всё равно выйти (ОК)?')){ accOpen('pass'); return; }
+    if(!confirm('У аккаунта нет пароля. После выхода войти в него будет нельзя: ник, гривны, покупки и друзья пропадут. Сначала придумайте пароль (Отмена) — или всё равно выйти (ОК)?')){ accOpen('pass'); return; }
   } else {
     if(!confirm(`Выйти из аккаунта «${myName()}»? Войти обратно можно с ником и паролем.`)) return;
     toast('Сохраняю аккаунт…');
