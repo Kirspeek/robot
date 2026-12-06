@@ -115,6 +115,9 @@ button{font:inherit;color:inherit}
 .krow .lv{color:var(--accent)}.krow .btn{width:auto;white-space:nowrap;padding:8px 12px}
 .krow .btn[disabled]{opacity:.55;cursor:default}
 .krow .btn.poor{opacity:.6}
+.qrow .qbar{display:block;height:5px;border-radius:3px;margin-top:6px;background:linear-gradient(90deg,var(--accent) var(--p),rgba(255,255,255,.1) var(--p))}
+.qrow .qmc{font:600 13px var(--f-mono);color:var(--accent);white-space:nowrap}
+.qrow.done{opacity:.6}.qrow.done .qmc{color:#8fd16a;font-size:18px}
 .kmsg{margin:0;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
 .kmsg.ok{color:#9fe8a0;border-color:rgba(120,220,120,.4)}.kmsg.bad{color:#ffb3a8;border-color:rgba(255,110,90,.45)}
 /* the mini-boss's lives, across the top of the screen under the wave timer */
@@ -873,6 +876,7 @@ nav{gap:12px}
         <button class="btn tile" id="bCreative"><i aria-hidden="true">🧱</i><span>Креатив</span><small id="crTile">свои карты</small></button>
         <button class="btn tile" id="bVideos"><i aria-hidden="true">🎬</i><span>Видео</span><small id="vidCount">лента</small></button>
         <button class="btn tile" id="bControls"><i aria-hidden="true">🎮</i><span>Управление</span><small>клавиши</small></button>
+        <button class="btn tile" id="bQuests"><i aria-hidden="true">🏅</i><span>Задания</span><small id="questTile">награды Ⓜ</small></button>
         <button class="btn tile" id="bShop"><i aria-hidden="true">🛒</i><span>Магазин</span><small id="shopTile">Ⓜ</small></button>
         <button class="btn tile" id="bFood"><i aria-hidden="true" id="foodTileIc"></i><span>Їжа та напої</span><small id="foodTile">хрумки, борщ, живчик</small></button>
         <button class="btn tile" id="bAcc"><i aria-hidden="true">👤</i><span>Мой аккаунт</span><small>профиль и оружие</small></button>
@@ -1053,6 +1057,13 @@ nav{gap:12px}
       <button class="btn back">Назад</button>
     </section>
 
+    <section class="panel" id="pQuests" hidden>
+      <h2>Задания</h2>
+      <p class="note">За каждое выполненное задание — мегакоины Ⓜ (на них покупают оружие, шапки и еду в меню). Выполнено: <b id="qDone">0</b></p>
+      <div class="kgrid" id="qBody"></div>
+      <button class="btn back">Назад</button>
+    </section>
+
     <section class="panel" id="pKiosk" hidden>
       <h2>Военторг</h2>
       <p class="note">Продавец на базе меняет запчасти на улучшения. Купленное остаётся у вас навсегда и срабатывает сразу. Запчасти: <b id="kParts">0</b> ⚙</p>
@@ -1122,7 +1133,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05p';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-05q';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1922,6 +1933,7 @@ function vehDrive(v, dt){
     if(v.drift && !hb && Math.abs(v.lat) < 1.2) v.drift = false;
     const sw = st*D.steer/(1 + Math.abs(v.spd)*(v.drift ? .015 : .05)); v.steer += clamp(sw - v.steer, -(v.drift ? 5 : 3)*dt, (v.drift ? 5 : 3)*dt);
     const yawRate = v.spd*Math.tan(v.steer)/D.wb*(hb ? 1.9 : v.drift ? 1.45 : 1), dy = yawRate*dt, ny = v.yaw + dy;
+    questDrift(v, dy, dt);
     { const F = v.spd, L = v.lat, cs = Math.cos(dy), sn = Math.sin(dy);
       v.spd = F*cs + L*sn; v.lat = L*cs - F*sn;
       const grip = hb ? 1.6 : v.drift ? 3 : 14, keep = Math.exp(-grip*dt), lost = Math.abs(v.lat)*(1 - keep);
@@ -1937,11 +1949,11 @@ function vehDrive(v, dt){
     { const g = vehGround(v); if(v.vy === undefined){ v.vy = 0; v.air = false; }
       if(!v.air){
         if(g > v.p.y - .3){ v.vy = clamp((g - v.p.y)/Math.max(dt, 1e-3), -20, 16); v.p.y = g; }
-        else { v.air = true; if(v.vy > 1) v.vy *= 1.3; }      // off the end of a ramp: a little extra lift
+        else { v.air = true; v.airT = 0; if(v.vy > 1) v.vy *= 1.3; }      // off the end of a ramp: a little extra lift
       }
       if(v.air){
-        v.vy -= 22*dt; v.p.y += v.vy*dt;
-        if(v.p.y <= g){ if(v.vy < -7){ sfxAt('stomp', v.p); shakeAt(v.p, .4); emit(PUFF, v.p.x, g + .2, v.p.z, 12, 0x9a8f78, 4, 1, -0.2, .6); }
+        v.vy -= 22*dt; v.p.y += v.vy*dt; v.airT = (v.airT || 0) + dt;
+        if(v.p.y <= g){ if(v.airT > 1){ qAdd('air'); toast('🚀 Прыжок: ' + v.airT.toFixed(1) + ' с в воздухе'); } v.airT = 0; if(v.vy < -7){ sfxAt('stomp', v.p); shakeAt(v.p, .4); emit(PUFF, v.p.x, g + .2, v.p.z, 12, 0x9a8f78, 4, 1, -0.2, .6); }
           v.p.y = g; v.vy = 0; v.air = false; }
       }
       const fx_ = Math.sin(v.yaw)*D.len*.4, fz_ = Math.cos(v.yaw)*D.len*.4, hf = rampAt(v.p.x + fx_, v.p.z + fz_), hb = rampAt(v.p.x - fx_, v.p.z - fz_);
@@ -1956,7 +1968,7 @@ function vehDrive(v, dt){
     for(const e of enemies){
       if(e.dead) continue; const dx = e.p.x - v.p.x, dz = e.p.z - v.p.z, al = dx*fx + dz*fz, sd = dx*fz - dz*fx;
       if(Math.abs(al) > D.len/2 + e.R.r*.6 || Math.abs(sd) > D.wid/2 + e.R.r*.6) continue;
-      if((e.runT || 0) <= 0 && Math.abs(v.spd) > 3){ e.runT = .7; damageEnemy(e, Math.abs(v.spd)*D.ram*(KUP.spike ? 2.5 : 1), 'player'); hitMark(false); sfxAt('crash', e.p); shakeAt(e.p, .4);
+      if((e.runT || 0) <= 0 && Math.abs(v.spd) > 3){ e.runT = .7; qAdd('ram'); damageEnemy(e, Math.abs(v.spd)*D.ram*(KUP.spike ? 2.5 : 1), 'player'); hitMark(false); sfxAt('crash', e.p); shakeAt(e.p, .4);
         emit(SPARK, e.p.x, e.R.h*.4, e.p.z, 18, 0xffd080, 6, .4); }
       const push = Math.sign(sd || 1)*(D.wid/2 + e.R.r*.6 - Math.abs(sd)); if(!e.dead){ e.p.x += fz*push*.5; e.p.z -= fx*push*.5; }
       v.spd *= KUP.spike ? (e.R.r > 1.2 ? .35 : .97) : e.R.r > 1.2 ? -.3 : .9;     // the spiked shield cuts through instead of bouncing
@@ -3735,6 +3747,78 @@ function ecoEarn(n, why){
   ECO.mc += n; if(why === 'wave') ECO.waves = (ECO.waves | 0) + 1;
   ecoSave(); if(why === 'wave') toast(`+${n} ${MCS} мегакоинов за волну`);
 }
+// ---------- quests: things to do for megacoins. Progress is kept on this device (and in the account), each quest pays once
+const QUESTS = [
+  {id:'kill25',  ic:'🎯', name:'Первая кровь',      desc:'Уничтожьте 25 роботов',                          st:'kills',   goal:25,  mc:100},
+  {id:'kill200', ic:'🎯', name:'Охотник',           desc:'Уничтожьте 200 роботов',                         st:'kills',   goal:200, mc:400},
+  {id:'kill1000',ic:'💀', name:'Гроза машин',       desc:'Уничтожьте 1000 роботов',                        st:'kills',   goal:1000,mc:1500},
+  {id:'wave5',   ic:'🛡', name:'Держим оборону',    desc:'Дойдите до 5-й волны',                           st:'wave',    goal:5,   mc:150},
+  {id:'wave10',  ic:'🛡', name:'Дожать до десятой', desc:'Дойдите до 10-й волны',                          st:'wave',    goal:10,  mc:400},
+  {id:'wave20',  ic:'🏰', name:'Несокрушимый',      desc:'Дойдите до 20-й волны',                          st:'wave',    goal:20,  mc:1200},
+  {id:'boss',    ic:'👑', name:'Победитель Колосса',desc:'Уничтожьте босса (он приходит на 10-й волне)',   st:'boss',    goal:1,   mc:500},
+  {id:'boss3',   ic:'👑', name:'Охотник на боссов', desc:'Уничтожьте босса 3 раза',                        st:'boss',    goal:3,   mc:1000},
+  {id:'clean',   ic:'✨', name:'Без царапин',       desc:'Отбейте волну, ни разу не погибнув',             st:'clean',   goal:1,   mc:150},
+  {id:'clean5',  ic:'✨', name:'Неуязвимый',        desc:'Отбейте 5 волн, ни разу не погибнув в них',      st:'clean',   goal:5,   mc:400},
+  {id:'drift1',  ic:'🌀', name:'Дрифтер',           desc:'Сделайте полный круг дрифтом на машине (Space на скорости)', st:'drift', goal:1, mc:150},
+  {id:'drift5',  ic:'🌀', name:'Король дрифта',     desc:'Сделайте 5 кругов дрифтом',                      st:'drift',   goal:5,   mc:400},
+  {id:'air',     ic:'🚀', name:'Каскадёр',          desc:'Пролетите на машине больше секунды в воздухе (трамплин!)', st:'air', goal:1, mc:200},
+  {id:'air10',   ic:'🚀', name:'Летучий водитель',  desc:'10 прыжков на машине с трамплина',               st:'air',     goal:10,  mc:400},
+  {id:'ram',     ic:'🚚', name:'Таран',             desc:'Собейте машиной 25 роботов',                     st:'ram',     goal:25,  mc:250},
+  {id:'heli',    ic:'🚁', name:'Пилот',             desc:'Пролетите 60 секунд на вертолёте',               st:'heli',    goal:60,  mc:200},
+  {id:'fix',     ic:'🔧', name:'Механик',           desc:'Почините 5 подбитых роботов',                    st:'fix',     goal:5,   mc:200},
+  {id:'scrap',   ic:'⚙',  name:'Разборщик',         desc:'Разберите 10 роботов на запчасти',               st:'scrap',   goal:10,  mc:200},
+  {id:'build',   ic:'🧱', name:'Строитель',         desc:'Поставьте 50 укреплений',                        st:'build',   goal:50,  mc:200},
+  {id:'build300',ic:'🏗', name:'Архитектор',        desc:'Поставьте 300 укреплений',                       st:'build',   goal:300, mc:600},
+  {id:'turret',  ic:'🔫', name:'Оператор турелей',  desc:'Ваши турели уничтожают 30 роботов',              st:'turret',  goal:30,  mc:300},
+  {id:'kiosk',   ic:'🏪', name:'Покупатель',        desc:'Купите улучшение в Военторге на базе',           st:'kiosk',   goal:1,   mc:100},
+  {id:'eat',     ic:'🍲', name:'Перекус',           desc:'Съешьте или выпейте 5 раз (J)',                  st:'eat',     goal:5,   mc:100},
+  {id:'team',    ic:'🤝', name:'Командная игра',    desc:'Отбейте волну вместе с другим игроком на сервере', st:'team', goal:1,   mc:200},
+  {id:'team10',  ic:'🤝', name:'Боевое братство',   desc:'Отбейте 10 волн вместе с другими игроками',      st:'team',    goal:10,  mc:600},
+  {id:'secret',  ic:'❓', name:'Секретное слово',    desc:'Найдите на сервере слово для чата, которое меняет весь мир', st:'block', goal:1, mc:150}
+];
+const QS = (() => { const q = store.get('forpost.quests') || {}; return {s:q.s && typeof q.s === 'object' ? q.s : {}, d:q.d && typeof q.d === 'object' ? q.d : {}}; })();
+const QT = {died:false, phase:'', drift:0, driftOff:0, saveT:0, dirty:false};
+function qSave(){ store.set('forpost.quests', QS); QT.dirty = false; }
+function qCheck(st){
+  for(const q of QUESTS){
+    if(q.st !== st || QS.d[q.id] || (QS.s[st] || 0) < q.goal) continue;
+    QS.d[q.id] = Date.now(); ecoEarn(q.mc, 'quest'); qSave();
+    banner('Задание выполнено', `${q.ic} ${q.name} · +${q.mc} ${MCS}`); sfx('ui'); questTile();
+  }
+}
+function qAdd(st, n = 1){ if(CR) return; QS.s[st] = (QS.s[st] || 0) + n; QT.dirty = true; qCheck(st); }
+function qMax(st, v){ if(CR || v <= (QS.s[st] || 0)) return; QS.s[st] = v; QT.dirty = true; qCheck(st); }
+// what is watched every frame: the wave reached, a wave won (alone without dying, or together on a server), helicopter time
+function questTick(dt){
+  if(state !== 'play' || CR || NET.hub) return;
+  qMax('wave', G.wave | 0);
+  if(QT.phase === 'wave' && G.phase === 'build'){ if(!QT.died) qAdd('clean'); if(NET.on && NET.peer) qAdd('team'); }
+  if(G.phase === 'wave' && QT.phase !== 'wave') QT.died = P.dead > 0;
+  QT.phase = G.phase;
+  if(DRIVE && DRIVE.D.heli && DRIVE.p.y - vehGround(DRIVE) > 1) qAdd('heli', dt);
+  QT.saveT -= dt; if(QT.saveT <= 0){ QT.saveT = 5; if(QT.dirty) qSave(); }
+}
+// a drift circle: the car's nose turns a full 360° while it slides (short breaks in the slide are forgiven)
+function questDrift(v, dy, dt){
+  if(v.drift){ QT.drift += dy; QT.driftOff = 0; if(Math.abs(QT.drift) >= Math.PI*2){ QT.drift = 0; qAdd('drift'); toast('🌀 Круг дрифтом!'); } }
+  else { QT.driftOff += dt; if(QT.driftOff > 1.2) QT.drift = 0; }
+}
+function questTile(){ const n = QUESTS.filter(q => QS.d[q.id]).length; const t = $('questTile'); if(t) t.textContent = `выполнено ${n} из ${QUESTS.length}`; }
+function renderQuests(){
+  const box = $('qBody'); box.textContent = '';
+  const list = QUESTS.slice().sort((a, b) => (!!QS.d[a.id]) - (!!QS.d[b.id]));
+  for(const q of list){
+    const v = Math.min(q.goal, Math.floor(QS.s[q.st] || 0)), done = !!QS.d[q.id];
+    const row = document.createElement('div'); row.className = 'krow qrow' + (done ? ' done' : '');
+    const l = document.createElement('div'), b = document.createElement('b'), sm = document.createElement('small'), bar = document.createElement('i');
+    b.textContent = `${q.ic} ${q.name}`; sm.textContent = q.id === 'secret' && !done ? q.desc : `${q.desc} · ${v} / ${q.goal}`;
+    bar.className = 'qbar'; bar.style.setProperty('--p', (v/q.goal*100).toFixed(1) + '%');
+    l.append(b, sm, bar);
+    const r = document.createElement('span'); r.className = 'qmc'; r.textContent = done ? '✓' : `+${q.mc} ${MCS}`;
+    row.append(l, r); box.appendChild(row);
+  }
+  $('qDone').textContent = `${QUESTS.filter(q => QS.d[q.id]).length} / ${QUESTS.length}`;
+}
 const killMc = T => Math.max(1, Math.round((T.reward || 6)/6));
 const waveMc = w => 50 + w*25;
 // the stats of a weapon (a bought one by its id, a character's own by «ch» + its number) with its upgrades and shot colour
@@ -4062,7 +4146,7 @@ function foodUse(){
   if(P.dead > 0 || DRIVE || PILOT){ toast('Зараз не вийде', true); sfx('err'); return; }
   foodSelFix(); const f = FOODS[FD.sel];
   if(!foodN(f.id)){ toast('Немає їжі: купіть у меню «Їжа та напої»', true); sfx('err'); return; }
-  ECO.food[f.id] = foodN(f.id) - 1; if(!ECO.food[f.id]) delete ECO.food[f.id]; ecoSave();
+  ECO.food[f.id] = foodN(f.id) - 1; if(!ECO.food[f.id]) delete ECO.food[f.id]; ecoSave(); qAdd('eat');
   const before = P.hp; P.hp = Math.min(P.maxHp, P.hp + f.hp);
   if(f.drink) P.bl = Math.min(1, (P.bl || 0) + f.drink);
   if(f.fast) P.fast = Math.max(P.fast || 0, f.fast);
@@ -4709,6 +4793,7 @@ function computeAim(){
 function placeWall(){
   if(!aim){ toast('Наведите прицел на землю', true); sfx('err'); return; }
   if(aim.why){ toast(aim.why, true); sfx('err'); return; }
+  qAdd('build');
   if(NET.guest){ netSend({t:'place', a:[aim.t, aim.x, aim.y, aim.z, aim.r]}); sfx('place'); P.place = 1; return; }
   addWall(aim.t, aim.x, aim.y, aim.z, aim.r); G.res -= WT[aim.t].cost; saveWalls(); saveGame(); sfx('place'); P.place = 1;
 }
@@ -5585,6 +5670,7 @@ function explode(pt, rad, dmg, src){
 }
 // the mini-boss goes up in a big blast (only for show: it hurts no one) and leaves nothing behind
 function bossDown(e){
+  qAdd('boss');
   const pt = new THREE.Vector3(e.p.x, e.R.h*.4, e.p.z);
   burst(pt.x, pt.y, pt.z, 90, 0xb44bff, 12, 1.6); burst(pt.x, pt.y, pt.z, 60, 0xff9a3a, 9, 1.2); emit(PUFF, pt.x, pt.y, pt.z, 30, 0x45424c, 4, 3, -0.6, 1);
   boomLight.position.copy(pt); boomLight.intensity = 5; sfxAt('boom', pt); shakeAt(pt, 1); if(NET.host) netFx(1, pt);
@@ -5604,6 +5690,7 @@ function damageEnemy(e, d, by = 'player'){
 function killReward(e, by){
   const T = e.T, parts = by === 'wire' ? Math.ceil(T.parts/2) : T.parts;
   G.res += T.reward; G.parts += parts; G.kills++;
+  if(by === 'player') qAdd('kills'); else if(by === 'turret') qAdd('turret');
   if(by === 'player') hitMark(true);
   const text = `${tname(T)}: +${T.reward} ◆ +${parts} ⚙`, who = {player:'вы', ally:'союзник', wire:'проволока', turret:'турель'};
   const pid = String(by).startsWith('peer:') ? by.slice(5) : by === 'player' ? NET.myId : '';
@@ -5629,7 +5716,7 @@ function damagePlayer(d, quiet){
   P.hp -= d; if(!quiet) P.hurt = Math.min(1, P.hurt + d/P.maxHp*3 + .15);
   if(P.hp <= 0 && PILOT){ pilotOut(true); return; }
   if(P.hp <= 0){
-    P.hp = 0; P.dead = 3.6; firing = false; if(build) setBuild(false);
+    P.hp = 0; P.dead = 3.6; firing = false; if(build) setBuild(false); QT.died = true;
     if(DRIVE) vehExit(true);
     deathShow(!NET.on);
     burst(P.pos.x, P.pos.y + 1, P.pos.z, 30, 0xff6a3a, 6, 1); sfx('boom');
@@ -5734,7 +5821,7 @@ const repairCost = w => Math.round(w.T.parts*1.5);           // in spare parts
 const scrapGain = w => Math.max(1, Math.round(w.T.parts));    // a wreck taken apart gives its spare parts back
 // take a wreck apart instead of repairing it: a moment with the tools, then spare parts and the wreck is gone
 function startScrap(w){
-  if(NET.guest){ netSend({t:'scrap', id:w.id}); sfx('weld'); return; }
+  if(NET.guest){ netSend({t:'scrap', id:w.id}); sfx('weld'); qAdd('scrap'); return; }
   P.repair = {w, t:0, total:1.4 + w.R.h*.3, cost:0, scrap:true};
   toast(`Разборка: ${tname(w.T)}. Не отходите`); sfx('tick');
 }
@@ -5752,7 +5839,7 @@ function nearWreck(){
   return best;
 }
 function startRepair(w){
-  if(NET.guest){ netSend({t:'fix', id:w.id}); sfx('weld'); return; }
+  if(NET.guest){ netSend({t:'fix', id:w.id}); sfx('weld'); qAdd('fix'); return; }
   if(allies.length >= ALLY_MAX){ toast(`Нельзя: союзников уже ${allies.length}, это предел. Запчасти не потрачены`, true); sfx('err'); return; }
   const cost = repairCost(w);
   if(G.parts < cost){ toast(`Для ремонта нужно ${cost} ⚙ запчастей, есть ${Math.floor(G.parts)}`, true); sfx('err'); return; }
@@ -5767,7 +5854,7 @@ function updateRepair(dt){
   r.t += dt; P.place = Math.max(P.place, .5);
   if(rnd() < dt*14) emit(SPARK, w.p.x + rr(-w.R.r, w.R.r), rr(.2, w.R.h*.35), w.p.z + rr(-w.R.r, w.R.r), 5, r.scrap ? 0xffb050 : 0x9fe8ff, 3, .3);
   if(rnd() < dt*5) sfxAt('weld', w.p);
-  if(r.t >= r.total){ P.repair = null; if(r.scrap) scrapWreck(w); else reviveAlly(w); }
+  if(r.t >= r.total){ P.repair = null; if(r.scrap){ scrapWreck(w); qAdd('scrap'); } else { reviveAlly(w); qAdd('fix'); } }
 }
 function reviveAlly(w){
   const i = wrecks.indexOf(w); if(i >= 0) wrecks.splice(i, 1);
@@ -6003,7 +6090,7 @@ function updateDrone(dt){
         else if(G.parts < t.cost){ DR.task = null; droneWarn(`Для ремонта нужно ${t.cost} ⚙`); }
         else { if(NET.guest) t.guest = true; else G.parts -= t.cost; t.paid = true; t.t = 0; t.total = (2.5 + r.R.h*0.7)*1.3; }
       }
-      if(t.paid){ t.t += dt; work = true; if(t.t >= t.total){ DR.task = null; if(NET.guest){ netSend({t:'fix', id:r.id}); DR.waitT = 2; } else reviveAlly(r); } }
+      if(t.paid){ t.t += dt; work = true; if(t.t >= t.total){ DR.task = null; qAdd('fix'); if(NET.guest){ netSend({t:'fix', id:r.id}); DR.waitT = 2; } else reviveAlly(r); } }
     } else {
       const dhp = Math.min(r.max - r.hp, r.max*0.12*dt), cost = WT[r.t].cost*dhp/r.max;
       if(G.res < cost){ DR.task = null; droneWarn('Ремонтному роботу не хватает ресурсов ◆ на стены'); }
@@ -6310,7 +6397,7 @@ $('bNet').onclick = () => { sfx('ui'); if(!$('nickDlg').hidden) return; if(NET.o
 $('bNetOff').onclick = () => { sfx('ui'); if(NET.hub) netLeave(); else enterHub(); };
 $('mapList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; if(b.dataset.map === MAP){ sfx('ui'); showPanel('pMain'); return; } pickMap(b.dataset.map); };
 if(BUNKER_ON) $('lede').textContent = 'У вас 5 минут, чтобы укрепить базу и бункер стенами и колючей проволокой. Потом роботы пойдут с юга на базу и по радиоактивной улице к бункеру: ворота на восток ведут к нему. Не наступайте в зелёные лужи — там радиация.';
-function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pKiosk', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
+function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pQuests', 'pKiosk', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
 function openMenu(){
   document.documentElement.classList.remove('playing');
   if(NET.joining) NET.paused = true;
@@ -6463,7 +6550,7 @@ function kupBuy(id){
 function kMsg(t, bad, ok){ const el = $('kMsg'); el.textContent = t; el.classList.toggle('bad', !!bad); el.classList.toggle('ok', !!ok); if($('pKiosk').hidden) toast(t, bad); }
 function kupGot(id, ok){
   if(!ok){ sfx('err'); toast('Не хватает запчастей', true); return; }
-  const it = KUP_LIST.find(u => u.id === id); if(!it) return;
+  const it = KUP_LIST.find(u => u.id === id); if(!it) return; qAdd('kiosk');
   if(it.once){ if(id === 'med'){ P.hp = P.maxHp; P.hurt = 0; } }
   else { KUP[id] = (KUP[id] | 0) + 1; store.set('forpost.kup', KUP); kupApply(); }
   sfx('place'); renderKiosk(); kMsg(it.once ? `${it.name}: готово, здоровье полное` : id === 'spike' ? 'Куплено: щит с шипами уже стоит спереди на всех грузовиках и джипах' : `Куплено: ${it.name}. Уже работает`, false, true);
@@ -6529,6 +6616,8 @@ function guestReset(by){
   if(state !== 'play') startPlay();
 }
 $('bControls').onclick = () => { sfx('ui'); showPanel('pControls'); };
+$('bQuests').onclick = () => { sfx('ui'); renderQuests(); showPanel('pQuests'); };
+questTile();
 $('bSettings').onclick = () => { sfx('ui'); syncSettings(); showPanel('pSettings'); };
 document.querySelectorAll('.back').forEach(b => b.onclick = () => { sfx('ui'); showPanel('pMain'); });
 function syncSettings(){
@@ -6889,7 +6978,7 @@ function netOnMessage(m, from){
     case 'banner': banner(m.a, m.b); if(m.s) sfx(m.s); break;
     case 'toast': toast(m.m, !!m.bad); if(m.bad) sfx('err'); break;
     case 'mc': if(!NET.host) ecoEarn(Math.min(500, +m.n || 0), m.k ? 'kill' : 'wave'); break;
-    case 'feed': if(m.k === NET.myId){ feed(m.x, 'вы', 'player'); hitMark(true); } else feed(m.x, m.w, 'ally'); break;
+    case 'feed': if(m.k === NET.myId){ feed(m.x, 'вы', 'player'); hitMark(true); qAdd('kills'); } else feed(m.x, m.w, 'ally'); break;
     case 'hurt': damagePlayer(m.d); break;
     case 'pilotok': if(NET.guest && !pilotStart(m)) netSend({...m, t:'unpilot', d:0}); break;
     // requests to the leader
@@ -7082,7 +7171,7 @@ function netApplySnap(m){
     Object.assign(u, {tx:x, tz:z, tface:face, hp, max, tfall:fall}); u.punch = Math.max(u.punch, punch);
     netSetState(u, st === 0 ? 'enemy' : st === 1 ? 'ally' : 'wreck');
   }
-  for(const [id, u] of NET.units) if(!seen.has(id)){ removeUnit(u); NET.units.delete(id); }
+  for(const [id, u] of NET.units) if(!seen.has(id)){ if(u.type === 'boss' && u.state === 'enemy' && u.hp < u.max*.15 && m.g[0] !== 'build') qAdd('boss'); removeUnit(u); NET.units.delete(id); }
   for(const f of m.fx || []){
     if(f[0] === 0){ _a.set(f[1], f[2], f[3]); _b.set(f[4], f[5], f[6]); tracer(_a, _b, f[7]); sfxAt('eshot', _a); }
     else if(f[0] === 2){ rocketMake(f[1], f[2], f[3], f[4], f[5], f[6], f[7], false); emit(PUFF, f[1], f[2], f[3], 8, 0xd8d4cc, 3, 1, -0.3, .6); _a.set(f[1], f[2], f[3]); sfxAt('rocket', _a); }
@@ -7186,7 +7275,7 @@ function closeChat(){ const inp = $('chatIn'); inp.blur(); inp.hidden = true; $(
 function sendChat(){
   const text = $('chatIn').value.replace(/\s+/g, ' ').trim().slice(0, 160);
   closeChat(); if(!text || !NET.on) return;
-  pub('c', {x:text}); chatLine(myName(), text); sfx('tick'); blockChat(text, myName());
+  pub('c', {x:text}); chatLine(myName(), text); sfx('tick'); blockChat(text, myName()); if(BLOCK_WORD.test(text)) qAdd('block');
 }
 $('chatIn').addEventListener('keydown', e => {
   e.stopPropagation();
@@ -7943,7 +8032,7 @@ function frame(now){
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); updateDrone(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); unitShadows(dt); }
-  blockTick(dt);
+  blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
   updateWorld(dt);
   updateCamera(dt);
@@ -9064,7 +9153,7 @@ setTimeout(function recheck(){
 // parcel kept on the brokers under the nickname. With the nickname and the password it opens on any device; logging out saves it
 // and clears this device. The password never leaves the device: it only makes the key (PBKDF2, 250 000 rounds) ----------
 const ACC_KEYS = ['forpost.dev', 'forpost.first', 'forpost.key', 'forpost.name', 'forpost.nickKey', 'forpost.nickOk', 'forpost.eco', 'forpost.char',
-  'forpost.friends', 'forpost.freqIn', 'forpost.freqOut', 'forpost.unread', 'forpost.ct', 'forpost.kup'];
+  'forpost.friends', 'forpost.freqIn', 'forpost.freqOut', 'forpost.unread', 'forpost.ct', 'forpost.kup', 'forpost.quests'];
 const ACC = {key:null, last:'', saved:0, wait:null, busy:false, mode:'login'};
 async function accDerive(pass, salt){
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
