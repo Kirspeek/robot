@@ -1172,7 +1172,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06f';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06g';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4637,7 +4637,8 @@ const keys = {};
 let state = 'menu', started = false, locked = false;
 let yaw = 0, pitch = 0.32, dist = 5.5, distWant = 5.5, lookT = -9;   // lookT: when the player last turned the camera by hand
 // how far the view can tilt: in first person you can look up at the sky, from behind the camera stays above the ground
-const PITCH_MIN = () => S.fp ? -1.35 : -0.45, PITCH_MAX = () => S.fp ? 1.35 : 1.25;
+let SH_FPV = null;     // the shahed this player steers by hand
+const PITCH_MIN = () => S.fp || SH_FPV ? -1.35 : -0.45, PITCH_MAX = () => S.fp ? 1.35 : 1.25;
 function setView(fp){ S.fp = !!fp; if(!S.fp) pitch = clamp(pitch, -0.45, 1.25); store.set('forpost.settings', S); syncSettings && syncSettings(); toast(S.fp ? 'Вид от первого лица' : 'Вид от третьего лица'); sfx('tick'); }
 let build = false, sel = 0, rot = 0;
 addEventListener('keydown', e => {
@@ -4660,14 +4661,16 @@ function keyAction(code){
   else if(e.code === 'KeyX' && build) removeAim();
   else if(e.code === 'KeyX' && P.dead <= 0 && !PILOT && !P.repair && !DRIVE){ const w = nearWreck(); if(w) startScrap(w); }
   else if(e.code === 'KeyF' && build) repairAim();
+  else if(e.code === 'KeyF' && P.dead <= 0 && !SH_FPV && nearStation() >= 0) shahedUse(nearStation(), true);
   else if(e.code === 'KeyF' && P.dead <= 0 && !PILOT && !P.repair){ const w = nearWreck(); if(w) startRepair(w); }
   else if(e.code === 'KeyT' && G.phase === 'build' && !CR){ if(NET.guest) netSend({t:'wave'}); else G.timer = 0; }
+  else if(e.code === 'KeyE' && SH_FPV) shahedDet();
   else if(e.code === 'KeyE' && P.dead <= 0){
     if(P.repair) cancelRepair('Ремонт отменён, запчасти возвращены');
     else if(DRIVE) vehExit(false);
     else if(PILOT) pilotOut(false);
     else if(HOLD) dropItem(false);
-    else if(nearStation() >= 0) shahedUse(nearStation());
+    else if(nearStation() >= 0) shahedUse(nearStation(), false);
     else if(nearKiosk()) openKiosk();
     else { const a = null, w = nearWreck(), h = w ? null : nearHatch(); if(w){ toast(`Починить робота: F (⚙ ${repairCost(w)}) · Разобрать на запчасти: X (+${scrapGain(w)} ⚙)`); } else if(h) toggleHatch(h);
       else { const n = nearSlot(); if(n){ setCharacter(n.i, true); sfx('stomp'); toast(`Вы управляете: ${CHARS[n.i].name}`); } else { const vh = nearVeh(); if(vh) vehEnter(vh); else pickItem(nearItem()); } } }
@@ -4840,24 +4843,25 @@ if(TOUCH){
   // the yellow buttons appear only when there is something to do: get into a robot, repair it, swap characters
   let ctxKey = '';
   touchCtx = () => {
-    let use = '', fix = '', scrap = '';
+    let use = '', fix = '', scrap = '', fixB = '';
     if(state === 'play' && P.dead <= 0 && !build){
-      if(P.repair) use = 'Отмена';
+      if(SH_FPV) use = 'Взорвать';
+      else if(P.repair) use = 'Отмена';
       else if(DRIVE) use = 'Выйти';
       else if(PILOT) use = 'Вылезти';
       else if(HOLD) use = 'Положить';
-      else if(nearStation() >= 0) use = 'Шахед';
+      else if(nearStation() >= 0){ use = 'Автоприцел'; fix = 'шахед'; fixB = 'Навести'; }
       else if(nearKiosk()) use = 'Военторг';
       else { const a = null, w = nearWreck(), h = w ? null : nearHatch(), n = w || h ? null : nearSlot(), vh = w || a || h || n ? null : nearVeh(), it = w || a || h || n || vh ? null : nearItem();
         use = a ? 'Залезть' : h ? (h.open ? 'Закрыть люк' : 'Открыть люк') : n ? (n.dyn ? 'Надеть' : 'Пересесть') : vh ? 'Сесть' : it ? 'Взять' : ''; fix = w ? (allies.length >= ALLY_MAX ? 'предел' : '⚙ ' + repairCost(w)) : ''; scrap = w ? '+' + scrapGain(w) + ' ⚙' : ''; }
     }
     const down = !!(DRIVE && DRIVE.D.heli && state === 'play');
     const mode = state === 'play' && DRIVE ? (DRIVE.D.heli ? 'heli' : 'car') : '';
-    const key = use + fix + scrap + down + mode; if(key === ctxKey) return; ctxKey = key;
+    const key = use + fix + fixB + scrap + down + mode; if(key === ctxKey) return; ctxKey = key;
     $('tc').classList.toggle('car', mode === 'car'); $('tc').classList.toggle('heli', mode === 'heli');
     touchLabels();
     $('tUse').hidden = !use; if(use) $('tUse').firstChild.textContent = use;
-    $('tFix').hidden = !fix; if(fix) $('tFix').querySelector('small').textContent = fix; $('tDown').hidden = !down;
+    $('tFix').hidden = !fix; if(fix){ $('tFix').querySelector('small').textContent = fix; $('tFix').querySelector('b').textContent = fixB || 'Починить'; } $('tDown').hidden = !down;
     $('tScrap').hidden = !scrap; if(scrap) $('tScrap').querySelector('small').textContent = scrap;
   };
 }
@@ -6426,7 +6430,7 @@ function updateGame(dt){
   if(P.reload > 0){ P.reload -= dt; if(P.reload <= 0){ P.reload = 0; P.ammo = curW().mag; } }
   if(P.dead > 0){ P.dead -= dt; if(P.dead <= 0){ if(NET.on){ P.dead = 1e9; deathReady(); } else playerLost(); } }   // online: stay dead until «Заново» on the death screen
   else if(G.phase === 'build' && P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + P.maxHp*0.05*dt);
-  if(firing && !build){ if(DRIVE){ if(DRIVE.D.heli && DRIVE.p.y > .5) vehFire(DRIVE, dt); } else if(HOLD){ dropItem(true); firing = false; } else playerFire(); }
+  if(firing && !build && !SH_FPV){ if(DRIVE){ if(DRIVE.D.heli && DRIVE.p.y > .5) vehFire(DRIVE, dt); } else if(HOLD){ dropItem(true); firing = false; } else playerFire(); }
   updateRepair(dt);
   if(hitT > 0){ hitT -= dt; if(hitT <= 0) $('cross').classList.remove('hit'); }
   if(BUNKER_ON) updateRadiation(dt);
@@ -6798,7 +6802,7 @@ kupApply();
 // ---------- shahed stations: two launchers on the base, three kamikaze drones on the rails of each ----------
 // E by the console sends one drone at the strongest robot: it leaves the rail on a booster, climbs, flies over, dives and blows up.
 // The rails are filled again after every wave beaten off. In a game together the host flies the drones and everyone sees them
-const SHAHED = [{x:-20, z:-36}, {x:20, z:-32}], SH_N = 3, SH_OX = [-2.9, 0, 2.9], SH_TILT = .45;
+const SHAHED = [{x:-20, z:-36}, {x:20, z:-32}], SH_R = 12, SH_N = 3, SH_OX = [-2.9, 0, 2.9], SH_TILT = .45;
 const SHD = []; let SHD_ID = 0;
 const SH_NS = {defines:{NOSNOW:''}}, SHM = {body:std(0x7d8278, .6, .25, SH_NS), dark:std(0x2a2d2a, .7, .3, SH_NS), nose:std(0x3d4239, .55, .3, SH_NS), prop:std(0x151515, .6, .2, SH_NS), fire:new THREE.MeshBasicMaterial({color:0xffb347})};
 const SH_GEO = (() => {
@@ -6855,48 +6859,120 @@ function nearStation(){
   for(let i = 0; i < SHAHED.length; i++){ const st = SHAHED[i]; if(Math.hypot(P.pos.x - st.x, P.pos.z - (st.z - 4.3)) < 2.6) return i; }
   return -1;
 }
-// the strongest robot alive is the target: the boss first, then whoever has the most armour left
-function shahedTarget(){ let best = null; for(const e of enemies) if(!e.dead && (!best || e.hp > best.hp)) best = e; return best; }
-function shahedUse(i){
-  const st = SHAHED[i]; if(!st) return;
-  if(st.n <= 0){ sfx('err'); toast('Шахеды кончились. Станция перезарядится, когда волна будет отбита', true); return; }
-  if(!enemies.some(e => !e.dead)){ sfx('err'); toast('Целей нет: роботов на карте пока нет', true); return; }
-  if(NET.guest){ if(performance.now() - (st.sent || 0) < 900) return; st.sent = performance.now(); netSend({t:'shahed', s:i}); qAdd('shahed'); toast('Шахед запущен'); return; }
-  if(shahedLaunch(i, 'player')){ qAdd('shahed'); toast(`Шахед запущен. Осталось на станции: ${st.n}`); }
+// auto-aim: the robot with the most others around it (one blast takes the whole crowd); a boss counts extra, armour breaks ties
+function shahedTarget(){
+  let best = null, bs = -1;
+  for(const e of enemies){ if(e.dead) continue; let sc = e.T.boss ? 3 : 0; for(const o of enemies) if(!o.dead && Math.hypot(o.p.x - e.p.x, o.p.z - e.p.z) < SH_R*.75) sc += 1; sc += Math.min(1, e.hp/2000)*.5; if(sc > bs){ bs = sc; best = e; } }
+  return best;
 }
-function shahedLaunch(i, by){
-  const st = SHAHED[i]; if(!st || st.n <= 0 || st.cd > 0) return false;
-  const tgt = shahedTarget(); if(!tgt) return false;
+function shahedUse(i, man){
+  const st = SHAHED[i]; if(!st || SH_FPV) return;
+  if(st.n <= 0){ sfx('err'); toast('Шахеды кончились. Станция перезарядится, когда волна будет отбита', true); return; }
+  if(!man && !enemies.some(e => !e.dead)){ sfx('err'); toast('Целей нет: роботов на карте пока нет', true); return; }
+  if(NET.guest){ if(performance.now() - (st.sent || 0) < 900) return; st.sent = performance.now(); netSend({t:'shahed', s:i, m:man ? 1 : 0}); qAdd('shahed');
+    if(man){ SHAHED.wait = performance.now(); toast('Шахед взлетает…'); } else toast('Шахед запущен'); return; }
+  const d = shahedLaunch(i, 'player', man); if(!d) return;
+  qAdd('shahed');
+  if(man) shahedTake(d); else toast(`Шахед полетел в самую большую толпу роботов. Осталось на станции: ${st.n}`);
+}
+// steering by hand: the camera rides behind the drone, the mouse (or a finger on the screen) is the rudder
+function shahedTake(d){
+  SH_FPV = d; d.man = true; SHAHED.sy = yaw; SHAHED.sp = pitch;
+  yaw = Math.atan2(-d.v.x, -d.v.z); pitch = -Math.atan2(d.v.y, Math.hypot(d.v.x, d.v.z));
+  toast(TOUCH ? 'Вы ведёте шахед: водите пальцем по экрану — руль, «Взорвать» или огонь — подорвать' : 'Вы ведёте шахед: мышь — руль, ЛКМ или E — подорвать');
+}
+function shahedRelease(){
+  if(!SH_FPV) return; SH_FPV = null;
+  if(SHAHED.sy !== undefined){ yaw = SHAHED.sy; pitch = clamp(SHAHED.sp, PITCH_MIN(), PITCH_MAX()); }
+}
+function shahedDet(){ if(SH_FPV) SH_FPV.det = true; }
+function shahedLaunch(i, by, man){
+  const st = SHAHED[i]; if(!st || st.n <= 0 || st.cd > 0) return null;
+  const tgt = shahedTarget(); if(!tgt && !man) return null;
   st.n--; st.cd = .8;
   const rack = st.racks[st.n], g = shahedMesh();
   rack.updateWorldMatrix(true, false); rack.getWorldPosition(g.position); scene.add(g);
   const p = new THREE.Vector3(g.position.x - WOX, g.position.y, g.position.z - WOZ);
   const v = new THREE.Vector3(0, Math.sin(SH_TILT), Math.cos(SH_TILT)).multiplyScalar(9);
-  SHD.push({id:++SHD_ID, g, p, v, by, tgt, t:0});
+  const d = {id:++SHD_ID, g, p, v, by, tgt, t:0, man:!!man, steer:v.clone().normalize()}; SHD.push(d);
   emit(PUFF, p.x, p.y, p.z, 14, 0xd8d4cc, 3, 1.2, -0.3, .8); emit(SPARK, p.x, p.y, p.z, 16, 0xffb347, 6, .4);
   sfxAt('rocket', p); shahedShow();
-  return true;
+  return d;
+}
+const SH_CRATER_TEX = canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2);
+  g.addColorStop(0, 'rgba(8,6,4,.95)'); g.addColorStop(.35, 'rgba(20,15,10,.9)'); g.addColorStop(.6, 'rgba(45,35,25,.6)'); g.addColorStop(1, 'rgba(60,50,40,0)'); c.clearRect(0, 0, w, h); c.fillStyle = g; c.fillRect(0, 0, w, h);
+  c.fillStyle = 'rgba(0,0,0,.5)'; for(let i = 0; i < 40; i++){ const a = Math.random()*6.28, r = w*(.25 + Math.random()*.2); c.beginPath(); c.arc(w/2 + Math.cos(a)*r, h/2 + Math.sin(a)*r, 2 + Math.random()*5, 0, 6.28); c.fill(); } });
+const SH_CRATER_GEO = new THREE.PlaneGeometry(1, 1).rotateX(-HALF_PI), SH_BALL_GEO = new THREE.SphereGeometry(1, 14, 10);
+const CRATERS = [], SHFX = [];
+// the look of a shahed going off: a fireball that swells and fades, a ring of fire, smoke, debris and a crater. Hosts and guests both draw it
+function shahedBlastFx(x, y, z){
+  const gy = Math.max(.4, y);
+  burst(x, gy, z, 90, 0xffc060, 14, 1.4); burst(x, gy, z, 60, 0xff6a20, 9, 1.1); emit(PUFF, x, gy, z, 40, 0x3a3632, 5, 3.5, -0.5, 1.5);
+  for(let i = 0; i < 16; i++){ const a = i/16*6.283; emit(PUFF, x + Math.cos(a)*SH_R*.6, .5, z + Math.sin(a)*SH_R*.6, 2, 0x6a5e50, 3, 2.2, -0.3, .6); }
+  debris(x, gy, z, 16, 0x55594f, 10, .2); shakeAt({x, z}, 1); SHAKE = Math.min(1, SHAKE + .35);
+  boomLight.position.set(x, gy + 2, z); boomLight.intensity = 6;
+  const ball = new THREE.Mesh(SH_BALL_GEO, new THREE.MeshBasicMaterial({color:0xffb040, transparent:true, opacity:.9, depthWrite:false}));
+  ball.position.set(x + WOX, gy, z + WOZ); scene.add(ball); SHFX.push({m:ball, t:0});
+  // the crater: always on the ground under the blast, it fades away after a minute and a half
+  const c = new THREE.Mesh(SH_CRATER_GEO, new THREE.MeshBasicMaterial({map:SH_CRATER_TEX, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}));
+  const sz = SH_R*1.2*(y < 4 ? 1 : .8); c.scale.set(sz, 1, sz); c.rotation.y = Math.random()*6.28; c.position.set(x + WOX, .04 + CRATERS.length*.002, z + WOZ); c.renderOrder = 1; scene.add(c);
+  CRATERS.push({m:c, t:0}); if(CRATERS.length > 12){ const o = CRATERS.shift(); scene.remove(o.m); o.m.material.dispose(); }
 }
 function shahedBoom(d){
   const pt = d.p.clone(); pt.y = Math.max(.4, pt.y);
-  const dmg = 650*(1 + waveHard(Math.max(1, G.wave))*HP_UP);
-  explode(pt, 6.5, dmg, d.by, true);
-  burst(pt.x, pt.y, pt.z, 50, 0xffc060, 11, 1.2); debris(pt.x, pt.y, pt.z, 8, 0x55594f, 7, .15); shakeAt(pt, .9);
-  scene.remove(d.g);
+  const dmg = 4000*(1 + waveHard(Math.max(1, G.wave))*HP_UP);
+  explode(pt, SH_R, dmg, d.by, true);
+  shahedBlastFx(pt.x, pt.y, pt.z);
+  scene.remove(d.g); if(d === SH_FPV) shahedRelease();
+}
+// the buzz of a shahed: two rough saws a hair apart, rattled by a fast tremble, like a small two-stroke engine. Louder the closer it flies
+const BUZZ = {idle:0};
+function shahedBuzz(dt){
+  let dmin = 1e9, sp = 0;
+  for(const d of SHD){ const q = d.g.position.distanceTo(camera.position); if(q < dmin){ dmin = q; sp = d.v.length(); } }
+  const want = S.sound && SHD.length && state === 'play' ? Math.pow(clamp(1 - dmin/160, 0, 1), 1.6)*(SH_FPV ? .16 : .28) : 0;
+  if(!BUZZ.o1 && want <= 0) return;
+  try {
+    const ac = audioCtx(), t = ac.currentTime;
+    if(!BUZZ.o1){
+      BUZZ.g = ac.createGain(); BUZZ.g.gain.value = 0; BUZZ.g.connect(ac.destination);
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1300; lp.Q.value = 2; lp.connect(BUZZ.g);
+      const am = ac.createGain(); am.gain.value = .6; am.connect(lp);
+      BUZZ.o1 = ac.createOscillator(); BUZZ.o1.type = 'sawtooth'; BUZZ.o2 = ac.createOscillator(); BUZZ.o2.type = 'sawtooth';
+      const m1 = ac.createGain(); m1.gain.value = .5; BUZZ.o1.connect(m1); BUZZ.o2.connect(m1); m1.connect(am);
+      BUZZ.lfo = ac.createOscillator(); BUZZ.lfo.type = 'square'; BUZZ.lfo.frequency.value = 31; const ld = ac.createGain(); ld.gain.value = .35; BUZZ.lfo.connect(ld); ld.connect(am.gain);
+      for(const o of [BUZZ.o1, BUZZ.o2, BUZZ.lfo]) o.start();
+    }
+    const f = 88 + sp*1.5 + Math.sin(t*3)*2;
+    BUZZ.o1.frequency.setTargetAtTime(f, t, .15); BUZZ.o2.frequency.setTargetAtTime(f*1.013, t, .15); BUZZ.lfo.frequency.setTargetAtTime(26 + sp*.25, t, .2);
+    BUZZ.g.gain.setTargetAtTime(want, t, .1);
+    if(want <= 0){ BUZZ.idle += dt; if(BUZZ.idle > 1.5){ for(const o of [BUZZ.o1, BUZZ.o2, BUZZ.lfo]) o.stop(); BUZZ.g.disconnect(); BUZZ.o1 = null; BUZZ.idle = 0; } } else BUZZ.idle = 0;
+  } catch(e){}
 }
 const _shd = new THREE.Vector3();
 function shahedPose(g, v){ g.rotation.set(-Math.atan2(v.y, Math.hypot(v.x, v.z)), Math.atan2(v.x, v.z), 0, 'YXZ'); }
 function shahedTick(dt){
   for(const st of SHAHED) if(st.cd > 0) st.cd -= dt;
+  shahedBuzz(dt);
+  for(let i = SHFX.length - 1; i >= 0; i--){ const f = SHFX[i]; f.t += dt; const k = f.t/.7; f.m.scale.setScalar(1.5 + k*SH_R*.8); f.m.material.opacity = Math.max(0, .9*(1 - k)); f.m.material.color.setHex(k < .4 ? 0xffc050 : 0xff6a20); if(k >= 1){ scene.remove(f.m); f.m.material.dispose(); SHFX.splice(i, 1); } }
+  for(const c of CRATERS){ c.t += dt; if(c.t > 75) c.m.material.opacity = Math.max(0, 1 - (c.t - 75)/15); }
+  if(SH_FPV && (P.dead > 0 || state !== 'play')){ SH_FPV.man = false; shahedRelease(); }
+  if(SH_FPV && firing){ shahedDet(); firing = false; }
   if(NET.guest){
+    if(SH_FPV){ const d = SH_FPV; d.steer.set(-Math.sin(yaw)*Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch));
+      if(performance.now() - (d.sent || 0) > 90 || d.det){ d.sent = performance.now(); netSend({t:'shsteer', id:d.id, d:[r2(d.steer.x), r2(d.steer.y), r2(d.steer.z)], b:d.det ? 1 : 0}); } }
     for(const d of SHD){ d.p.addScaledVector(d.v, dt); d.g.position.lerp(_shd.set(d.p.x + WOX, d.p.y, d.p.z + WOZ), Math.min(1, dt*10)); shahedPose(d.g, d.v); d.g.prop.rotation.z += dt*60; d.g.fire.visible = d.boost; }
     return;
   }
   for(let i = SHD.length - 1; i >= 0; i--){
     const d = SHD[i], p = d.p, v = d.v; d.t += dt;
     if(!d.tgt || d.tgt.dead || enemies.indexOf(d.tgt) < 0) d.tgt = shahedTarget();
-    const boost = d.t < 1.1; d.boost = boost;
+    const boost = d.t < (d.man ? .5 : 1.1); d.boost = boost;
     if(boost){ _shd.copy(v).normalize(); v.addScaledVector(_shd, 15*dt); }
+    else if(d.man){
+      if(d === SH_FPV) d.steer.set(-Math.sin(yaw)*Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch));
+      _shd.copy(d.steer).normalize().multiplyScalar(30); v.lerp(_shd, Math.min(1, dt*3));
+    }
     else if(d.tgt){
       const e = d.tgt, tx = e.p.x, tz = e.p.z, ty = e.R.h*.5, hd = Math.hypot(tx - p.x, tz - p.z);
       const dive = hd < Math.max(14, p.y*1.1), spd = dive ? 36 : 26;
@@ -6906,24 +6982,28 @@ function shahedTick(dt){
     p.addScaledVector(v, dt);
     d.g.position.set(p.x + WOX, p.y, p.z + WOZ); shahedPose(d.g, v); d.g.prop.rotation.z += dt*60; d.g.fire.visible = boost;
     if(rnd() < dt*(boost ? 60 : 18)) emit(PUFF, p.x, p.y, p.z, 1, boost ? 0xe8e2d6 : 0x9a968e, .4, boost ? 1.4 : .8, -0.15, .3);
-    let hit = d.t > 30 || (p.y <= .3 && d.t > 1.5);
+    const arm = d.man ? .6 : 1.5;
+    let hit = d.det || d.t > (d.man ? 45 : 30) || (p.y <= .3 && d.t > arm);
+    if(!hit && d.man && d.t > arm) for(const c of COLS){ if(c.item || passable(c)) continue; if(p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1 && p.y > c.y0 && p.y < c.y1){ hit = true; break; } }
+    if(!hit && d.man) d.tgt = null;
     if(!hit && d.tgt){ const e = d.tgt; if(Math.hypot(e.p.x - p.x, e.p.z - p.z) < e.R.r + 1.2 && p.y < e.R.h + 1) hit = true; }
-    if(!hit && d.t > 1.5) for(const e of enemies){ if(!e.dead && Math.hypot(e.p.x - p.x, e.p.z - p.z) < e.R.r + .6 && p.y < e.R.h){ hit = true; break; } }
+    if(!hit && d.t > arm) for(const e of enemies){ if(!e.dead && Math.hypot(e.p.x - p.x, e.p.z - p.z) < e.R.r + .6 && p.y < e.R.h){ hit = true; break; } }
     if(!hit) continue;
     shahedBoom(d); SHD.splice(i, 1);
   }
 }
-function shahedClear(){ for(const d of SHD) scene.remove(d.g); SHD.length = 0; shahedRefill(); }
+function shahedClear(){ shahedRelease(); for(const d of SHD) scene.remove(d.g); SHD.length = 0; for(const c of CRATERS){ scene.remove(c.m); c.m.material.dispose(); } CRATERS.length = 0; shahedRefill(); }
 // the guest sees the drones and the stations as the host has them
 function shahedSnap(m){
   if(m.sa) m.sa.forEach((n, i) => { if(SHAHED[i]) SHAHED[i].n = n; });
   shahedShow();
   const want = new Map((m.sh || []).map(a => [a[0], a]));
-  for(let i = SHD.length - 1; i >= 0; i--){ const d = SHD[i]; if(!want.has(d.id)){ burst(d.p.x, Math.max(.4, d.p.y), d.p.z, 50, 0xffc060, 11, 1.2); shakeAt(d.p, .9); scene.remove(d.g); SHD.splice(i, 1); } }
+  for(let i = SHD.length - 1; i >= 0; i--){ const d = SHD[i]; if(!want.has(d.id)){ shahedBlastFx(d.p.x, d.p.y, d.p.z); sfxAt('boom', d.p); scene.remove(d.g); SHD.splice(i, 1); if(d === SH_FPV) shahedRelease(); } }
   for(const [id, a] of want){
     let d = SHD.find(q => q.id === id);
-    if(!d){ const g = shahedMesh(); scene.add(g); g.position.set(a[1] + WOX, a[2], a[3] + WOZ); d = {id, g, p:new THREE.Vector3(a[1], a[2], a[3]), v:new THREE.Vector3()}; SHD.push(d); sfxAt('rocket', d.p); }
+    if(!d){ const g = shahedMesh(); scene.add(g); g.position.set(a[1] + WOX, a[2], a[3] + WOZ); d = {id, g, p:new THREE.Vector3(a[1], a[2], a[3]), v:new THREE.Vector3(), steer:new THREE.Vector3(0, 0, 1)}; SHD.push(d); sfxAt('rocket', d.p); }
     d.p.set(a[1], a[2], a[3]); d.v.set(a[4], a[5], a[6]); d.boost = !!a[7];
+    if(a[8] && a[8] === 'peer:' + NET.myId && !SH_FPV && SHAHED.wait && performance.now() - SHAHED.wait < 5000){ SHAHED.wait = 0; shahedTake(d); }
   }
 }
 // close to the counter: E opens the kiosk
@@ -6934,7 +7014,7 @@ function nearKiosk(){
 function kioskTick(){
   const R = KIOSK.R; if(R){ const d = Math.hypot(P.pos.x - KIOSK.x - .9, P.pos.z - KIOSK.z); if(d < 14) R.root.rotation.y = clamp(Math.atan2(P.pos.x - KIOSK.x - .9, P.pos.z - KIOSK.z), HALF_PI - .9, HALF_PI + .9); }     // turns to watch you, within the counter
   const n = nearKiosk(); if(n && !KIOSK.near) toast(TOUCH ? 'Военторг: нажмите «Военторг»' : 'Военторг: E — открыть'); KIOSK.near = n;
-  const sn = nearStation(); if(sn >= 0 && SHAHED.near !== sn) toast(`Станция шахедов: ${SHAHED[sn].n} из ${SH_N}. ` + (TOUCH ? 'Нажмите «Шахед» — он полетит в самого сильного робота' : 'E — запустить в самого сильного робота')); SHAHED.near = sn;
+  const sn = nearStation(); if(sn >= 0 && SHAHED.near !== sn) toast(`Станция шахедов: ${SHAHED[sn].n} из ${SH_N}. ` + (TOUCH ? '«Автоприцел» — в самую толпу роботов, «Навести» — вести самому' : 'E — автоприцел в самую толпу роботов, F — навести самому')); SHAHED.near = sn;
 }
 function openKiosk(){ sfx('ui'); if(state === 'play') openMenu(); renderKiosk(); const el = $('kMsg'); el.classList.remove('ok', 'bad'); el.textContent = (TOUCH ? 'Запчасти ⚙ дают за каждого подбитого робота и за отбитую волну. Подбитого робота можно разобрать: подойдите и нажмите «Разобрать».' : 'Запчасти ⚙ дают за каждого подбитого робота и за отбитую волну. Подбитого робота можно разобрать: подойдите и нажмите X.'); showPanel('pKiosk'); }
 function renderKiosk(){
@@ -7439,7 +7519,8 @@ function netOnMessage(m, from){
       if(P.repair && P.repair.w === w) cancelRepair();
       G.parts -= cost; reviveAlly(w); } break;
     case 'wave': if(NET.host && G.phase === 'build') G.timer = 0; break;
-    case 'shahed': if(NET.host) shahedLaunch(m.s | 0, 'peer:' + from); break;
+    case 'shahed': if(NET.host) shahedLaunch(m.s | 0, 'peer:' + from, !!m.m); break;
+    case 'shsteer': if(NET.host){ const d = SHD.find(q => q.id === m.id && q.by === 'peer:' + from); if(d && d.man && Array.isArray(m.d)){ d.steer.set(+m.d[0] || 0, +m.d[1] || 0, +m.d[2] || 0); if(m.b) d.det = true; } } break;
     case 'again': if(NET.host && G.phase === 'over') newGame(); break;
     case 'reset': if(NET.host && from !== NET.myId) hostReset(pName(from)); else if(NET.guest && from === NET.leader) guestReset(String(m.by || pName(from)).slice(0, 18)); break;
   }
@@ -7538,7 +7619,7 @@ function netSendSnap(){
   const u = [];
   for(const [list, st] of [[enemies, 0], [allies, 1], [wrecks, 2]]) for(const e of list)
     u.push([e.id, e.type, st, r1(e.p.x), r1(e.p.z), r2(e.face), Math.round(e.hp), Math.round(e.max), r2(e.fall || 0), r1(e.punch || 0), Math.round((e.rust || 0)*100)]);
-  netSend({t:'s', g:[G.phase, r1(G.timer), G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], u, fx:NET.fx.splice(0), bm:BLOCK.on ? 1 : 0, sa:SHAHED.map(st => st.n), sh:SHD.map(d => [d.id, r1(d.p.x), r1(d.p.y), r1(d.p.z), r1(d.v.x), r1(d.v.y), r1(d.v.z), d.boost ? 1 : 0])});
+  netSend({t:'s', g:[G.phase, r1(G.timer), G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], u, fx:NET.fx.splice(0), bm:BLOCK.on ? 1 : 0, sa:SHAHED.map(st => st.n), sh:SHD.map(d => [d.id, r1(d.p.x), r1(d.p.y), r1(d.p.z), r1(d.v.x), r1(d.v.y), r1(d.v.z), d.boost ? 1 : 0, d.man ? d.by : 0])});
 }
 function netFx(kind, a, b, col){ if(NET.fx.length < 60) NET.fx.push(kind ? [1, r1(a.x), r1(a.y), r1(a.z)] : [0, r1(a.x), r1(a.y), r1(a.z), r1(b.x), r1(b.y), r1(b.z), col]); }
 function netWallSig(){ let s = built.length; for(const b of built) s += b.id*7919 + Math.round(b.hp); return s; }
@@ -8309,7 +8390,7 @@ function updatePlayer(dt){
   fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); right.set(Math.cos(yaw), 0, -Math.sin(yaw));
   if(DRIVE){ vehDrive(DRIVE, dt); return; }
   move.set(0, 0, 0);
-  if(state === 'play' && P.dead <= 0){
+  if(state === 'play' && P.dead <= 0 && !SH_FPV){
     if(keys.KeyW || keys.ArrowUp) move.add(fwd); if(keys.KeyS || keys.ArrowDown) move.sub(fwd);
     if(keys.KeyD || keys.ArrowRight) move.add(right); if(keys.KeyA || keys.ArrowLeft) move.sub(right);
     if(JOY.on && JOY.m > 0.15){ move.addScaledVector(fwd, -JOY.y); move.addScaledVector(right, JOY.x); }
@@ -8381,6 +8462,13 @@ function updatePlayer(dt){
 function updateCamera(dt){
   if(state === 'menu' && !started){     // the main menu shows a still picture over the map: the camera stays put
     camera.position.set(0, 46, 115); camera.lookAt(0, 4, 0);
+    return;
+  }
+  if(SH_FPV && SH_FPV.g){
+    heroGroup.visible = !DRIVE; const g = SH_FPV.g.position;
+    camWant.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
+    camera.position.copy(g).addScaledVector(camWant, 5.5); camera.position.y += 1.3; if(camera.position.y < .5) camera.position.y = .5;
+    _cr.copy(g).addScaledVector(camWant, -12); camera.lookAt(_cr);
     return;
   }
   heroGroup.visible = !S.fp && !DRIVE;
