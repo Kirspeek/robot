@@ -1216,7 +1216,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06v';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06w';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1310,7 +1310,12 @@ THREE.ShaderChunk.emissivemap_fragment = `
     vec2 rUv = ( snP.xz - uRoofB.xy ) * uRoofB.zw;
     if( rUv.x > 0.0 && rUv.x < 1.0 && rUv.y > 0.0 && rUv.y < 1.0 && snP.y < texture2D( uRoof, rUv ).r * 31.875 - 0.12 ) snK = 0.0;
   }
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.84, 0.89 ) * ( 0.93 + 0.07 * sn2 ), snK );
+  vec3 snC = vec3( 0.80, 0.84, 0.89 ) * ( 0.93 + 0.07 * sn2 );
+  snC = mix( snC, vec3( 0.31, 0.40, 0.12 ) * ( 0.8 + 0.35 * sn2 ), uWorld.x );
+  snC = mix( snC, vec3( 0.12, 0.10, 0.09 ) * ( 0.8 + 0.4 * sn2 ), uWorld.y );
+  diffuseColor.rgb = mix( diffuseColor.rgb, snC, snK );
+  if( uWorld.x > 0.0 ) totalEmissiveRadiance += vec3( 0.32, 0.95, 0.08 ) * smoothstep( 0.8, 0.86, sn1 ) * snK * uWorld.x * ( 0.65 + 0.35 * sin( uWorld.z * 2.0 + sn2 * 6.0 ) );
+  if( uWorld.y > 0.0 ) totalEmissiveRadiance += vec3( 1.0, 0.32, 0.04 ) * ( 1.0 - smoothstep( 0.0, 0.04, abs( sn1 - 0.5 ) ) ) * snK * uWorld.y * ( 0.75 + 0.25 * sin( uWorld.z * 1.5 + sn2 * 5.0 ) );
   #ifdef STANDARD
   roughnessFactor = mix( roughnessFactor, 0.82, snK ); metalnessFactor = mix( metalnessFactor, 0.0, snK );
   #endif
@@ -1319,13 +1324,15 @@ THREE.ShaderChunk.emissivemap_fragment = `
 ` + THREE.ShaderChunk.emissivemap_fragment;
 // things that move (vehicles, items) get their own copies of their materials with an amount of snow the code can turn down:
 // when the snow flies off them, the white on top goes too, and it settles back slowly
-THREE.ShaderChunk.emissivemap_pars_fragment = 'uniform sampler2D uRoof; uniform vec4 uRoofB;\n' + THREE.ShaderChunk.emissivemap_pars_fragment;
+THREE.ShaderChunk.emissivemap_pars_fragment = 'uniform sampler2D uRoof; uniform vec4 uRoofB; uniform vec3 uWorld;\n' + THREE.ShaderChunk.emissivemap_pars_fragment;
 // ---------- the roof map: for every half metre of the world, the top of the highest roof, ceiling or raised floor over it ----------
 // Built from the solid things above head height (building roofs and floors, rooms, the floors/roofs the player builds) and redrawn
 // whenever something is built or broken. Snow does not settle under a roof and snowflakes do not fall below one
 const ROOF = {data:null, w:0, h:0, x0:0, z0:0, C:.5, sig:-1, t:0, tex:null};
 const ROOF_U = {tex:{value:null}, b:{value:new THREE.Vector4(0, 0, 0, 0)}};
-THREE.Material.prototype.onBeforeCompile = function(sh){ sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; };
+// the world the base is in: x 1 in the radioactive world, y 1 in the lava world, z the clock (for the glow)
+const WORLD_U = {value:new THREE.Vector3(0, 0, 0)};
+THREE.Material.prototype.onBeforeCompile = function(sh){ sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.uniforms.uWorld = WORLD_U; };
 function roofAt(x, z){
   const R = ROOF; if(!R.data) return 0;
   const i = Math.floor((x - R.x0)/R.C), j = Math.floor((z - R.z0)/R.C);
@@ -1424,7 +1431,7 @@ function digLos(a, b){
   for(let s = 1; s < n; s++){ const f = s/n; if(digIn(a.x + (b.x - a.x)*f, a.y + (b.y - a.y)*f, a.z + (b.z - a.z)*f)) return true; }
   return false;
 }
-const SNOW_OBC = function(sh){ sh.uniforms.uSnowAmt = this.userData.snowU; sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.uniforms.uDig = DIG_U.tex; sh.uniforms.uDigB = DIG_U.b; sh.fragmentShader = 'uniform float uSnowAmt;\n' + sh.fragmentShader; };
+const SNOW_OBC = function(sh){ sh.uniforms.uSnowAmt = this.userData.snowU; sh.uniforms.uWorld = WORLD_U; sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.uniforms.uDig = DIG_U.tex; sh.uniforms.uDigB = DIG_U.b; sh.fragmentShader = 'uniform float uSnowAmt;\n' + sh.fragmentShader; };
 function snowLayer(root){
   const u = {value:1}, copies = new Map();
   root.traverse(o => {
@@ -1452,16 +1459,19 @@ function resize(){
 addEventListener('resize', resize); resize();
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.ShaderMaterial({
-  side:THREE.BackSide, depthWrite:false, fog:false, uniforms:{uWar:{value:0}, uFlash:{value:0}},
+  side:THREE.BackSide, depthWrite:false, fog:false, uniforms:{uWar:{value:0}, uFlash:{value:0}, uWorld:WORLD_U},
   vertexShader:'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader:'uniform float uWar, uFlash; varying vec3 vP; void main(){ float h = vP.y; ' + 'vec3 top = vec3(.42,.55,.70), hor = vec3(.80,.83,.85), gnd = vec3(.78,.80,.82);'
+  fragmentShader:'uniform float uWar, uFlash; uniform vec3 uWorld; varying vec3 vP; void main(){ float h = vP.y; ' + 'vec3 top = vec3(.42,.55,.70), hor = vec3(.80,.83,.85), gnd = vec3(.78,.80,.82);'
     + ' vec3 c = h > 0. ? mix(hor, top, pow(h, .55)) : mix(hor, gnd, min(1., -h*5.));'
     + ' float sun = max(0., dot(vP, normalize(vec3(-.45,.8,.35)))); c += vec3(1.,.9,.7)*pow(sun, 300.)*1.2 + vec3(.25,.2,.1)*pow(sun, 8.)*.4;'
     + ' vec3 wT = vec3(.12,.09,.11), wH = vec3(.95,.40,.16), wG = vec3(.33,.20,.16);'
     + ' vec3 w = h > 0. ? mix(wH, wT, pow(h, .38)) : mix(wH, wG, min(1., -h*5.));'
     + ' float sm = .5 + .5*sin(vP.x*11. + vP.z*6. + sin(vP.z*8. + vP.x*3.)*2.3)*sin(vP.y*17. + vP.x*4. - vP.z*5.);'
     + ' w = mix(w, w*.45, sm*smoothstep(.03, .45, h)*.85); w += vec3(1.,.45,.15)*pow(sun, 10.)*.55;'
-    + ' c = mix(c, w, uWar); c += vec3(.6,.62,.75)*uFlash*(.3 + max(0., h));'
+    + ' vec3 tx = h > 0. ? mix(vec3(.78,.86,.36), vec3(.30,.40,.16), pow(h, .5)) : mix(vec3(.78,.86,.36), vec3(.25,.3,.1), min(1., -h*5.)); tx += vec3(.5,.8,.2)*pow(sun, 12.)*.4;'
+    + ' vec3 lv = h > 0. ? mix(vec3(.95,.32,.08), vec3(.10,.03,.03), pow(h, .35)) : mix(vec3(.95,.32,.08), vec3(.2,.05,.02), min(1., -h*5.)); lv += vec3(1.,.4,.1)*pow(sun, 10.)*.5;'
+    + ' c = mix(c, tx, uWorld.x); c = mix(c, lv, uWorld.y);'
+    + ' c = mix(c, w, uWar*(1. - .6*max(uWorld.x, uWorld.y))); c += vec3(.6,.62,.75)*uFlash*(.3 + max(0., h));'
     + ' gl_FragColor = vec4(c, 1.); }'
 }));
 sky.renderOrder = -1; scene.add(sky);
@@ -5808,8 +5818,28 @@ const ETYPES = {
   brute:  {c:-1, name:'Молот', make:mkBrute, hp:950, speed:2.7, dmg:75, rate:.6, range:2.4, melee:true, splash:2.2, reward:140, parts:35},
   titan:  {c:6, rk:[2, 90, 4], hp:2200, speed:2.3, dmg:120, rate:.5,  range:3,   melee:true, reward:300, parts:80, splash:3.5},
   // the mini-boss of every 10th wave: a titan 1.4 times bigger with violet lights; it is not left as a wreck (no repairing or climbing in)
-  boss:   {c:-1, name:'Колосс', make:mkBoss, rk:[3, 110, 4.5], hp:4500, speed:2.1, dmg:150, rate:.5, range:3.6, melee:true, reward:1500, parts:200, splash:4.5, boss:true}
+  boss:   {c:-1, name:'Колосс', make:mkBoss, rk:[3, 110, 4.5], hp:4500, speed:2.1, dmg:150, rate:.5, range:3.6, melee:true, reward:1500, parts:200, splash:4.5, boss:true},
+  // the boss of the radioactive world (wave 20): bigger, green, poisons everything near him and sends out radiation blasts
+  boss2:  {c:-1, name:'Радиоактивный Колосс', make:() => mkBossX(1.65, 0x5aff2a, 'toxic'), rk:[4, 130, 5], hp:6500, speed:2.3, dmg:190, rate:.55, range:4, melee:true, reward:3000, parts:400, splash:5, boss:true, power:'toxic', glow:0x5aff2a},
+  // the boss of the lava world (wave 30 and every 10th after): the biggest, leaves burning lava behind and calls meteors down on the players
+  boss3:  {c:-1, name:'Лавовый Колосс', make:() => mkBossX(1.85, 0xff5a10, 'lava'), rk:[6, 160, 5.5], hp:9500, speed:2.4, dmg:240, rate:.6, range:4.4, melee:true, reward:5000, parts:700, splash:5.5, boss:true, power:'lava', glow:0xff5a10}
 };
+function mkBossX(k, col, kind){
+  const R = CHARS[6].make(), h0 = R.h, r0 = R.r;
+  R.root.scale.setScalar(k); R.r *= k; R.h *= k; if(R.stride) R.stride /= k;
+  const em = new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:1.3, roughness:.4, defines:{NOSNOW:''}});
+  const dark = new THREE.MeshStandardMaterial({color:kind === 'lava' ? 0x2a1a14 : 0x2c3326, roughness:.85, metalness:.3, defines:{NOSNOW:''}});
+  const g = new THREE.Group(); g.position.set(0, h0*.62, -r0*.6); R.root.add(g);
+  if(kind === 'toxic'){      // two glowing canisters of radioactive waste on his back
+    for(const sx of [-1, 1]){ const c = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .75, 12), em); c.position.set(sx*.28, 0, 0); g.add(c);
+      for(const y of [-.4, .4]){ const r = new THREE.Mesh(new THREE.CylinderGeometry(.23, .23, .08, 12), dark); r.position.set(sx*.28, y, 0); g.add(r); } }
+  } else {                   // rock spikes with molten tips on his back and shoulders
+    for(const [x, y, z, sc] of [[-.45, .3, .2, 1], [.45, .3, .2, 1], [0, .45, -.05, 1.35], [-.25, .05, -.15, .85], [.25, .05, -.15, .85]]){
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(.15*sc, .6*sc, 5), dark); sp.position.set(x, y, z); sp.rotation.set(-.45, 0, -x*.9); g.add(sp);
+      const t = new THREE.Mesh(new THREE.ConeGeometry(.07*sc, .26*sc, 5), em); t.position.set(0, .22*sc, 0); sp.add(t); }
+  }
+  return R;
+}
 function mkBoss(){
   const R = CHARS[6].make(), k = 1.4;
   R.root.scale.setScalar(k); R.r *= k; R.h *= k; if(R.stride) R.stride /= k;
@@ -5841,7 +5871,7 @@ function waveList(n){
   // lighter rounds: about a third fewer robots in every wave
   L.length = Math.max(3, Math.round(L.length*WAVE_N));
   // every 10th wave: practically only the mini-boss, with two light scouts at his side
-  if(n % 10 === 0) return ['boss', 'scout', 'scout'];
+  if(n % 10 === 0) return n >= 30 ? ['boss3', 'red', 'red', 'guard', 'guard'] : n === 20 ? ['boss2', 'guard', 'guard', 'scout', 'scout'] : ['boss', 'scout', 'scout'];
   return L;
 }
 
@@ -5858,7 +5888,7 @@ const SNOWF = (() => {
   const mat = new THREE.PointsMaterial({color:0xffffff, size:.16, map:DOT, transparent:true, opacity:.9, depthWrite:false, sizeAttenuation:true});
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
   let t = 0;
-  return {update(dt, cam){
+  return {mat, update(dt, cam){
     roofTick(dt);
     const on = !!S.snow; pts.visible = on && ROOM_LIGHT.k < .95; if(!pts.visible) return;
     mat.opacity = .9*(1 - ROOM_LIGHT.k);
@@ -6295,8 +6325,9 @@ function spawnEnemy(type){
   Object.assign(e, {rockets:T.rk ? T.rk[0] : 0, rT:rr(2, 5), state:'enemy', hp:T.hp*k, max:T.hp*k, face:Math.PI, walk:0, cd:rr(.5, 1.5), dead:false, chkT:1.2, cx:e.p.x, cz:e.p.z, sideT:0, side:1, punch:0, fall:0});
   setGlow(e, 'enemy'); tintRig(e.R, 1); e.R.root.rotation.set(0, 0, 0); e.R.root.position.y = 0;
   if(elite) for(const m of e.R.glow){ m.color.setHex(0xffb020); m.emissive.setHex(0xffb020); }
-  if(T.boss){ for(const m of e.R.glow){ m.color.setHex(0xb44bff); m.emissive.setHex(0xb44bff); }
-    banner('Мини-босс!', `${tname(T)} идёт на вас. Его жизни — вверху экрана`); sfx('alarm');
+  if(T.boss){ for(const m of e.R.glow){ m.color.setHex(T.glow || 0xb44bff); m.emissive.setHex(T.glow || 0xb44bff); }
+    if(T.power) banner('Босс!', `${tname(T)} идёт на вас. ${T.power === 'toxic' ? 'Не стойте рядом: он отравляет всё вокруг. Зелёный круг — убегайте' : 'Не наступайте на лаву за ним. Красный круг на земле — сейчас упадёт метеорит'}`);
+    else banner('Мини-босс!', `${tname(T)} идёт на вас. Его жизни — вверху экрана`); sfx('alarm');
     netSend({t:'banner', a:$('bannerT').textContent, b:$('bannerS').textContent, s:'alarm'}); }
   e.g.position.copy(e.p); e.g.rotation.y = e.face; e.bg.visible = e.fill.visible = false;
   scene.add(e.g, e.bg, e.fill); enemies.push(e); hitTargets.push(e.hit);
@@ -6403,6 +6434,7 @@ function updateEnemies(dt){
   for(const e of enemies.slice()){
     if(e.dead) continue;
     const T = e.T, R = e.R, p = e.p;
+    if(T.power) bossPower(e, dt);
     // target: the robots hunt the players wherever they are (and a repaired robot only when it is close and nearer);
     // they never attack the headquarters. With every player down they gather by the base and wait
     let foe = null, fd = Infinity;
@@ -6599,10 +6631,10 @@ function explode(pt, rad, dmg, src, safe){
 function bossDown(e){
   qAdd('boss');
   const pt = new THREE.Vector3(e.p.x, e.R.h*.4, e.p.z);
-  burst(pt.x, pt.y, pt.z, 90, 0xb44bff, 12, 1.6); burst(pt.x, pt.y, pt.z, 60, 0xff9a3a, 9, 1.2); emit(PUFF, pt.x, pt.y, pt.z, 30, 0x45424c, 4, 3, -0.6, 1);
+  burst(pt.x, pt.y, pt.z, 90, e.T.glow || 0xb44bff, 12, 1.6); burst(pt.x, pt.y, pt.z, 60, 0xff9a3a, 9, 1.2); emit(PUFF, pt.x, pt.y, pt.z, 30, 0x45424c, 4, 3, -0.6, 1);
   boomLight.position.copy(pt); boomLight.intensity = 5; sfxAt('boom', pt); shakeAt(pt, 1); if(NET.host) netFx(1, pt);
   removeUnit(e);
-  banner('Мини-босс повержен!', `${tname(e.T)} уничтожен: +${e.T.reward} ◆ +${e.T.parts} ⚙`);
+  banner(e.T.power ? 'Босс повержен!' : 'Мини-босс повержен!', `${tname(e.T)} уничтожен: +${e.T.reward} ◆ +${e.T.parts} ⚙`);
   netSend({t:'banner', a:$('bannerT').textContent, b:$('bannerS').textContent});
 }
 // a destroyed robot does not blow up: it falls and stays as a wreck that can be repaired
@@ -7298,6 +7330,7 @@ function sfx(kind, vol = 1){
     else if(kind === 'eshot'){ noise(0.07, 1800, 0.18); tone(260, 120, 0.06, 0.08, 'square'); }
     else if(kind === 'boom'){ noise(0.9, 600, 0.6); tone(60, 24, 0.7, 0.55); }
     else if(kind === 'punch'){ tone(110, 45, 0.15, 0.45); noise(0.1, 700, 0.35); }
+    else if(kind === 'warp'){ tone(140, 1900, 1.1, .35, 'sawtooth'); tone(70, 900, 1.2, .3); noise(1.3, 3000, .35); }
     else if(kind === 'clatter'){ for(let i = 0; i < 12; i++){ const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = 900 + (i % 2)*300;
       g.gain.setValueAtTime(.12, t + i*.07); g.gain.exponentialRampToValueAtTime(0.001, t + i*.07 + .03); o.connect(g).connect(out); o.start(t + i*.07); o.stop(t + i*.07 + .04); } }
     else if(kind === 'reload'){ tone(1200, 900, 0.03, 0.08, 'square'); setTimeout(() => sfx('tick'), 350); }
@@ -8135,6 +8168,7 @@ function netOnMessage(m, from){
       const why = q ? digWhy(i, j, k, {x:q.p.x, y:q.p.y || 0, z:q.p.z}) : 'нет игрока';
       if(why) netSendTo(from, {t:'toast', m:why, bad:1}); else digCell(i, j, k); } break;
     case 'banner': banner(m.a, m.b); if(m.s) sfx(m.s); break;
+    case 'bfx': bfx(m.k, m.x, m.z, m.r, 0, true); break;
     case 'toast': toast(m.m, !!m.bad); if(m.bad) sfx('err'); break;
     case 'mc': if(!NET.host) ecoEarn(Math.min(500, +m.n || 0), m.k ? 'kill' : 'wave'); break;
     case 'feed': if(m.k === NET.myId){ feed(m.x, 'вы', 'player'); hitMark(true); qAdd('kills'); } else feed(m.x, m.w, 'ally'); break;
@@ -8336,7 +8370,7 @@ function netApplySnap(m){
     netSetState(u, st === 0 ? 'enemy' : st === 1 ? 'ally' : 'wreck');
     if(a[10] !== undefined && st === 0){ const r = a[10]/100; if(r > (u.rust || 0) || r === 0) u.rust = r; if(Math.abs((u.rust || 0) - (u.rustK || 0)) > .02) rustTint(u); }
   }
-  for(const [id, u] of NET.units) if(!seen.has(id)){ if(u.type === 'boss' && u.state === 'enemy' && u.hp < u.max*.15 && m.g[0] !== 'build') qAdd('boss'); removeUnit(u); NET.units.delete(id); }
+  for(const [id, u] of NET.units) if(!seen.has(id)){ if(ETYPES[u.type] && ETYPES[u.type].boss && u.state === 'enemy' && u.hp < u.max*.15 && m.g[0] !== 'build') qAdd('boss'); removeUnit(u); NET.units.delete(id); }
   for(const f of m.fx || []){
     if(f[0] === 0){ _a.set(f[1], f[2], f[3]); _b.set(f[4], f[5], f[6]); tracer(_a, _b, f[7]); sfxAt('eshot', _a); }
     else if(f[0] === 2){ rocketMake(f[1], f[2], f[3], f[4], f[5], f[6], f[7], false); emit(PUFF, f[1], f[2], f[3], 8, 0xd8d4cc, 3, 1, -0.3, .6); _a.set(f[1], f[2], f[3]); sfxAt('rocket', _a); }
@@ -9560,6 +9594,107 @@ function xmasTick(dt){
     c.setHex(col).multiplyScalar(on ? 1 : .18); L.setColorAt(k, c); }
   L.instanceColor.needsUpdate = true;
 }
+// ---------- worlds: beat the boss of the 10th wave and the base is teleported to a radioactive world,
+// beat the 20th wave's boss and it goes on to a lava world. The same base, but the sky, the light, the fog
+// and the ground change: green sludge with glowing puddles, then black ash split by glowing lava
+const WORLDS = [
+  {name:'Зимний мир'},
+  {name:'Радиоактивный мир', sub:'Волны 11–20. На 20-й волне — Радиоактивный Колосс',
+   fog:0x8a9a52, near:55, far:330, sky:0xc8e07a, gnd:0x3c4a1c, sun:0xd4ff8a, si:.6, flake:0xb6ff4a, fx:0x8aff3a},
+  {name:'Лавовый мир', sub:'Волны 21–30 и дальше. На 30-й волне — Лавовый Колосс',
+   fog:0x5c2a1a, near:50, far:300, sky:0xff9a5a, gnd:0x3a1a10, sun:0xff8a4a, si:.72, flake:0xff7a2a, fx:0xff6a1e}];
+const WORLD = {i:-1, ready:false, base:null, t:0, tk:0, fx:[]};
+// the world follows from the waves already beaten: 0–9 winter, 10–19 radioactive, 20 and on lava
+const worldNow = () => { if(NET.hub) return 0; const done = G.phase === 'wave' ? G.wave - 1 : G.wave; return Math.max(0, Math.min(2, Math.floor(done/10))); };
+function worldApply(i){
+  if(!WORLD.base) WORLD.base = [LOOK_A, LOOK_B].map(L => ({fog:L.fog.clone(), near:L.near, far:L.far, sky:L.sky.clone(), gnd:L.gnd.clone(), sun:L.sun.clone(), si:L.si}));
+  const W = WORLDS[i];
+  [LOOK_A, LOOK_B].forEach((L, k) => { const B = WORLD.base[k];
+    if(!i){ L.fog.copy(B.fog); L.near = B.near; L.far = B.far; L.sky.copy(B.sky); L.gnd.copy(B.gnd); L.sun.copy(B.sun); L.si = B.si; }
+    else { L.fog.setHex(W.fog); L.near = W.near; L.far = W.far; L.sky.setHex(W.sky); L.gnd.setHex(W.gnd); L.sun.setHex(W.sun); L.si = W.si; } });
+  WORLD_U.value.x = i === 1 ? 1 : 0; WORLD_U.value.y = i === 2 ? 1 : 0;
+  try { SNOWF.mat.color.setHex(W.flake || 0xffffff); } catch(e){}
+  WORLD.i = i; lookK = -1; try { updateLook(P.pos.x); } catch(e){}
+}
+// the teleport: a white flash, a shake, the player back at the start, and a banner with the new world
+function worldJump(i){
+  const W = WORLDS[i];
+  WAR.white = 1; SHAKE = Math.min(1, SHAKE + .6); sfx('warp');
+  if(P.dead <= 0 && !DRIVE && !PILOT){ P.pos.set(0, 0, -36); P.vel.set(0, 0, 0); collideXZ(P.pos); }
+  burst(P.pos.x, P.pos.y + 1, P.pos.z, 70, W.fx, 9, 1.5);
+  setTimeout(() => banner('Телепорт: ' + W.name, W.sub), 600);
+}
+function worldTick(dt){
+  WORLD.t += dt; WORLD_U.value.z = WORLD.t % 1000;
+  const i = started ? worldNow() : 0;
+  if(i !== WORLD.i){ const jump = WORLD.ready && WORLD.i >= 0 && i > WORLD.i && state === 'play'; worldApply(i); if(jump) worldJump(i); }
+  WORLD.ready = started;
+  // motes in the air: green specks drifting up in the radioactive world, embers in the lava world
+  if(WORLD.i > 0 && state === 'play'){ const c = P.pos, n = S.lite ? 5 : 14;
+    if(rnd() < dt*n){ const a = rnd()*6.283, r = rr(2, 22); emit(SPARK, c.x + Math.cos(a)*r, rr(0, 1.5), c.z + Math.sin(a)*r, 1, WORLDS[WORLD.i].fx, .35, 2.6, WORLD.i === 2 ? -1.6 : -.5, .9); } }
+  bfxTick(dt);
+}
+// ---------- what the big bosses do ----------
+// hurts the players and repaired robots within rad of a point (the player's own screen only reddens a little: it ticks often)
+function hurtNear(x, z, rad, d){
+  if(P.dead <= 0 && Math.hypot(P.pos.x - x, P.pos.z - z) < rad){ damagePlayer(d, true); P.hurt = Math.min(1, P.hurt + .1); }
+  for(const a of NET.host ? allies.concat(peerList()) : allies.slice()) if(!a.dead && Math.hypot(a.p.x - x, a.p.z - z) < rad + (a.R ? a.R.r : 0)) damageAlly(a, d);
+}
+function bossPower(e, dt){
+  const T = e.T, p = e.p, X = e.px || (e.px = {pulse:rr(4, 6), trail:0, met:rr(3, 5), aura:0, lx:p.x, lz:p.z});
+  if(T.power === 'toxic'){
+    // a poisonous cloud around him: everyone within 6.5 m loses health; every 6–8 s a radiation blast (a green circle fills, then it hits)
+    if(rnd() < dt*30) emit(SPARK, p.x + rr(-3, 3), rr(.3, e.R.h), p.z + rr(-3, 3), 1, 0x7aff2a, .6, 1.2, -1, .6);
+    if((X.aura -= dt) <= 0){ X.aura = .5; hurtNear(p.x, p.z, 6.5, 7*e.dk); }
+    if((X.pulse -= dt) <= 0){ X.pulse = rr(6, 8); bfx('ring', p.x, p.z, 12, 40*e.dk); }
+  } else if(T.power === 'lava'){
+    // burning lava where he walks; every 4.5–6 s meteors at every player (a red circle first)
+    if(rnd() < dt*25) emit(SPARK, p.x + rr(-2, 2), rr(.5, e.R.h), p.z + rr(-2, 2), 1, rnd() < .5 ? 0xff5a10 : 0xffb030, .8, 1, -2, 1);
+    X.trail -= dt;
+    if(X.trail <= 0 && Math.hypot(p.x - X.lx, p.z - X.lz) > 1.2){ X.trail = .5; X.lx = p.x; X.lz = p.z; bfx('pool', p.x, p.z, 1.7, 4*e.dk); }
+    if((X.met -= dt) <= 0){ X.met = rr(4.5, 6);
+      const tg = []; if(P.dead <= 0) tg.push(P.pos); if(NET.host) for(const q of peerList()) if(!q.dead) tg.push(q.p);
+      for(const t of tg.slice(0, 4)) for(let k = 0; k < 2; k++) bfx('met', t.x + rr(-3.5, 3.5), t.z + rr(-3.5, 3.5), 4.2, 85*e.dk); }
+  }
+}
+// boss hazards on the ground: the host makes them and does the damage, everyone else sees the same thing
+let BFX_G = null;
+function bfx(k, x, z, r, d, remote){
+  if(!remote && NET.host) netSend({t:'bfx', k, x:r1(x), z:r1(z), r});
+  if(!BFX_G){ BFX_G = {disc:new THREE.CircleGeometry(1, 28).rotateX(-HALF_PI), ring:new THREE.RingGeometry(.93, 1, 40).rotateX(-HALF_PI), ball:new THREE.SphereGeometry(.7, 12, 8)}; }
+  const mat = c => new THREE.MeshBasicMaterial({color:c, transparent:true, opacity:.8, depthWrite:false, fog:false, blending:THREE.AdditiveBlending});
+  const y = (() => { try { return groundAt({x, y:.5, z}) + .04; } catch(e){ return .04; } })();
+  const o = {k, x, z, r, d:remote ? 0 : d, t:0, y, parts:[]};
+  const add = (geo, c, sc) => { const m = new THREE.Mesh(geo, mat(c)); m.position.set(x, y, z); m.scale.setScalar(sc); m.renderOrder = 4; scene.add(m); o.parts.push(m); return m; };
+  if(k === 'ring'){ o.life = 1.6; o.edge = add(BFX_G.ring, 0x7aff2a, r); o.fill = add(BFX_G.disc, 0x3aff10, .01); }
+  else if(k === 'pool'){ o.life = 8; o.fill = add(BFX_G.disc, 0xff4a08, r); o.fill.material.blending = THREE.NormalBlending; o.fill.material.opacity = .9; o.hot = add(BFX_G.disc, 0xffc040, r*.55); o.hot.position.y += .01; }
+  else if(k === 'met'){ o.life = 1.4; o.edge = add(BFX_G.ring, 0xff2a10, r); o.ball = add(BFX_G.ball, 0xffa030, 1); o.ball.position.y = y + 34; o.ball.material.blending = THREE.NormalBlending; o.ball.material.opacity = 1; }
+  WORLD.fx.push(o);
+  while(WORLD.fx.filter(f => f.k === 'pool').length > 40){ const i = WORLD.fx.findIndex(f => f.k === 'pool'); bfxDrop(WORLD.fx[i]); WORLD.fx.splice(i, 1); }
+}
+function bfxDrop(o){ for(const m of o.parts){ scene.remove(m); m.material.dispose(); } }
+function bfxTick(dt){
+  const L = WORLD.fx; if(!L.length) return;
+  const host = !NET.guest; WORLD.tk -= dt; const tick = WORLD.tk <= 0; if(tick) WORLD.tk = .25;
+  for(let i = L.length - 1; i >= 0; i--){
+    const o = L[i]; o.t += dt; const f = o.t/o.life;
+    if(o.k === 'ring'){
+      o.fill.scale.setScalar(Math.max(.01, o.r*Math.min(1, f/.85))); o.edge.material.opacity = .5 + .4*Math.sin(o.t*20);
+      if(f >= 1){ burst(o.x, o.y + 1, o.z, 50, 0x7aff2a, 10, 1.2); sfxAt('boom', o); if(host) hurtNear(o.x, o.z, o.r, o.d); }
+    } else if(o.k === 'pool'){
+      const a = f > .8 ? (1 - f)/.2 : 1; o.fill.material.opacity = .9*a; o.hot.material.opacity = (.5 + .3*Math.sin(o.t*6 + o.x))*a;
+      if(rnd() < dt*2) emit(SPARK, o.x + rr(-1, 1), o.y + .1, o.z + rr(-1, 1), 1, 0xff7a20, .4, .8, -2, .8);
+      if(host && tick && a > .3) hurtNear(o.x, o.z, o.r*.9, o.d);
+    } else if(o.k === 'met'){
+      o.edge.material.opacity = .4 + .5*Math.abs(Math.sin(o.t*12)); o.ball.position.y = o.y + 34*(1 - f*f);
+      if(rnd() < .6) emit(SPARK, o.x, o.ball.position.y + .5, o.z, 1, 0xff7a20, .5, .5, -1, 1);
+      if(f >= 1){ const pt = new THREE.Vector3(o.x, o.y + .3, o.z);
+        if(host) explode(pt, o.r, o.d, 'enemy'); else { burst(pt.x, pt.y, pt.z, 30, 0xff9a3a, 9, 1); sfxAt('boom', pt); }
+        bfx('pool', o.x, o.z, 1.4, 6*(o.d/85 || 1), true); if(host) L[L.length - 1].d = o.d/14; }
+    }
+    if(f >= 1){ bfxDrop(o); L.splice(L.indexOf(o), 1); }
+  }
+}
 function updateWorld(dt){
   updateDoors(dt); syncStatues(); updateVehicles(dt);
   if(BUNKER_ON){ updateBunkerWorld(dt); updateLook(camera.position.x); }
@@ -9580,7 +9715,7 @@ function bossUI(){
   if(state === 'play' && !NET.hub) for(const u of NET.guest ? NET.units.values() : enemies) if(u.T.boss && u.state === 'enemy' && !u.dead && u.hp > 0){ b = u; break; }
   const el = $('bossBar');
   if(!b){ if(!el.hidden) el.hidden = true; return; }
-  if(el.hidden){ el.hidden = false; $('bossName').textContent = 'Мини-босс · ' + tname(b.T); }
+  if(el.hidden || el.dataset.t !== b.T.name){ el.hidden = false; el.dataset.t = b.T.name; $('bossName').textContent = (b.T.power ? 'Босс · ' : 'Мини-босс · ') + tname(b.T); $('bossName').style.color = b.T.glow ? '#' + b.T.glow.toString(16).padStart(6, '0') : ''; }
   $('bossFill').style.width = (100*clamp(b.hp/b.max, 0, 1)).toFixed(1) + '%';
   $('bossHp').textContent = `${Math.ceil(b.hp)} / ${Math.ceil(b.max)}`;
 }
@@ -9595,7 +9730,7 @@ function frame(now){
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
-  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt);
+  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt); worldTick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
   updateGhost();
