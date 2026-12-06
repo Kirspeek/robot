@@ -1216,7 +1216,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06u';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06v';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -3993,7 +3993,7 @@ const WSKIN = Object.fromEntries(WSKINS.map(s => [s.id, s]));
 const ECO = (() => {
   const s = store.get('forpost.eco'), e = s && typeof s === 'object' ? s : {}, o = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, a = x => Array.isArray(x) ? x : [];
   return {mc:Number.isFinite(e.mc) ? e.mc : 300, kills:e.kills | 0, skins:a(e.skins), skin:typeof e.skin === 'string' ? e.skin : '', own:o(e.own), gun:typeof e.gun === 'string' ? e.gun : '',
-    waves:e.waves | 0, food:o(e.food), hats:a(e.hats), pets:a(e.pets), lv:o(e.lv), wsk:a(e.wsk), wsel:o(e.wsel), tin:o(e.tin), tout:o(e.tout), tdone:o(e.tdone), ver:0};
+    waves:e.waves | 0, food:o(e.food), hats:a(e.hats), pets:a(e.pets).map(x => x === 'rooster' ? 'hare' : x), lv:o(e.lv), wsk:a(e.wsk), wsel:o(e.wsel), tin:o(e.tin), tout:o(e.tout), tdone:o(e.tdone), ver:0};
 })();
 const lvOf = key => ECO.lv[key] || {};
 const lvSum = key => UPS.reduce((n, u) => n + (lvOf(key)[u.k] | 0), 0);
@@ -4171,12 +4171,12 @@ function skinPic(ci, cv, hat){
   }
   cv.getContext('2d').drawImage(img, 0, 0);
 }
-// ---------- pets: Лелека (a white stork) and Петрик (a rooster) follow their owner ----------
-// The rooster walks behind on the ground, pecks when you stand and crows now and then; the stork circles over you
+// ---------- pets: Лелека (a white stork) and Петрик (a hare) follow their owner ----------
+// The hare hops behind on the ground, sits up on its hind legs and twitches its ears when you stand; the stork circles over you
 // while you move and lands beside you when you stop, standing on one leg. Others on the server see your pet
 const PET_SHOP = [
   {id:'stork', name:'Лелека', price:8000, desc:'белый аист: кружит над вами и садится рядом'},
-  {id:'rooster', name:'Петрик', price:5000, desc:'петух: ходит следом, клюёт и кукарекает'}];
+  {id:'hare', name:'Петрик', price:5000, desc:'заяц: скачет следом, встаёт столбиком и шевелит ушами'}];
 const PET_IDS = PET_SHOP.map(h => h.id);
 const petOwned = id => PET_IDS.includes(id) && ECO.pets.includes(id);
 function petMake(id){
@@ -4186,24 +4186,32 @@ function petMake(id){
   const leg = (mat, x, len, th) => { const g = new THREE.Group(); g.position.set(x, len, 0); body.add(g);
     add(g, new THREE.CylinderGeometry(th, th, len, 6), mat, 0, -len/2, 0);
     const f = add(g, new THREE.BoxGeometry(th*5, th*.8, th*6), mat, 0, -len + th*.4, th*1.5); return g; };
-  const o = {id, root, body, t:Math.random()*9, p:new THREE.Vector3(), y:0, face:0, fly:0, walk:0, peck:0, crow:20 + Math.random()*20, on:false};
-  if(id === 'rooster'){
-    const red = M(0xd8231b, .6), yel = M(0xe8b020, .6), brown = M(0xb5561e), gold = M(0xe08a2a), dark = M(0x1f4a3a, .45);
-    o.legs = [leg(yel, -.07, .2, .018), leg(yel, .07, .2, .018)];
-    const b = add(body, new THREE.SphereGeometry(.17, 12, 10), brown, 0, .33, 0); b.scale.set(.9, .95, 1.25);
-    const breast = add(body, new THREE.SphereGeometry(.13, 10, 8), M(0x6a2a12), 0, .3, .1); breast.scale.set(1, 1.1, .8);
-    for(const sx of [-1, 1]){ const w = add(body, new THREE.SphereGeometry(.12, 8, 6), gold, sx*.13, .35, -.02); w.scale.set(.35, .7, 1.3); }
-    // the tail: a fan of dark green sickle feathers curving up
-    const tail = new THREE.Group(); tail.position.set(0, .4, -.17); body.add(tail); o.tail = tail;
-    for(let k = 0; k < 5; k++){ const f = add(tail, new THREE.TorusGeometry(.15 - k*.012, .022, 4, 10, Math.PI*.9), k % 2 ? dark : M(0x123628, .4), (k - 2)*.025, .02, -.06);
-      f.rotation.set(0, HALF_PI, -.4 + k*.18); f.scale.set(1, 1.3, 1); }
-    const head = new THREE.Group(); head.position.set(0, .5, .13); body.add(head); o.head = head;
-    add(head, new THREE.CylinderGeometry(.06, .09, .16, 8), gold, 0, -.06, -.02).rotation.x = .35;
-    add(head, new THREE.SphereGeometry(.075, 10, 8), gold, 0, .04, .02);
-    const beak = add(head, new THREE.ConeGeometry(.03, .08, 6), yel, 0, .03, .11); beak.rotation.x = HALF_PI;
-    for(let k = 0; k < 4; k++) add(head, new THREE.SphereGeometry(.03, 6, 5), red, 0, .1 + Math.sin(k)*.012, .07 - k*.04);   // the comb
-    add(head, new THREE.SphereGeometry(.025, 6, 5), red, 0, -.02, .08).scale.set(.8, 1.4, .8);                                  // the wattle
-    for(const sx of [-1, 1]) add(head, new THREE.SphereGeometry(.012, 5, 4), M(0x111111, .3), sx*.05, .06, .06);
+  const o = {id, root, body, t:Math.random()*9, p:new THREE.Vector3(), y:0, face:0, fly:0, walk:0, peck:0, on:false};
+  if(id === 'hare'){
+    const fur = M(0x9b8466, .95), light = M(0xd9ccb6, .95), pink = M(0xe7a0a8, .7), eye = M(0x111111, .3);
+    // haunches and long hind feet, thin front legs; the hind legs push when it hops
+    o.hind = [];
+    for(const sx of [-1, 1]){ const g = new THREE.Group(); g.position.set(sx*.09, .12, -.1); body.add(g);
+      add(g, new THREE.SphereGeometry(.1, 10, 8), fur, 0, 0, 0).scale.set(.7, 1, 1.15);
+      add(g, new THREE.BoxGeometry(.06, .035, .2), light, 0, -.1, .04); o.hind.push(g); }
+    const torso = new THREE.Group(); torso.position.set(0, .14, -.08); body.add(torso); o.torso = torso;   // tilts back when it sits up
+    o.front = [];
+    for(const sx of [-1, 1]){ const g = new THREE.Group(); g.position.set(sx*.055, .06, .2); torso.add(g);
+      add(g, new THREE.CylinderGeometry(.022, .02, .18, 6), fur, 0, -.09, 0); add(g, new THREE.BoxGeometry(.045, .025, .07), light, 0, -.18, .02); o.front.push(g); }
+    const b = add(torso, new THREE.SphereGeometry(.15, 12, 10), fur, 0, .1, .06); b.scale.set(.85, .9, 1.3);
+    add(torso, new THREE.SphereGeometry(.1, 10, 8), light, 0, .06, .16).scale.set(.8, .9, .8);
+    add(torso, new THREE.SphereGeometry(.055, 8, 6), M(0xf6f3ee, .95), 0, .14, -.14);                         // the white puffy tail
+    const head = new THREE.Group(); head.position.set(0, .23, .22); torso.add(head); o.head = head;
+    add(head, new THREE.SphereGeometry(.085, 12, 10), fur, 0, 0, 0).scale.set(.9, .95, 1.15);
+    add(head, new THREE.SphereGeometry(.045, 8, 6), light, 0, -.03, .07).scale.set(1.2, .8, .8);
+    o.nose = add(head, new THREE.SphereGeometry(.016, 6, 5), pink, 0, -.005, .1);
+    for(const sx of [-1, 1]) add(head, new THREE.SphereGeometry(.016, 6, 5), eye, sx*.06, .02, .05);
+    // the long ears, each hinged at the base so it can twitch and lie back while hopping
+    o.ears = [];
+    for(const sx of [-1, 1]){ const g = new THREE.Group(); g.position.set(sx*.035, .06, -.02); head.add(g);
+      add(g, new THREE.BoxGeometry(.045, .2, .02), fur, 0, .1, 0).scale.set(1, 1, 1);
+      add(g, new THREE.BoxGeometry(.028, .16, .006), pink, 0, .1, .012);
+      g.rotation.z = -sx*.15; g.userData.sx = sx; o.ears.push(g); }
   } else {
     const white = M(0xf2f0ea), black = M(0x161616, .6), red = M(0xd8381e, .5);
     o.legs = [leg(red, -.07, .55, .016), leg(red, .07, .55, .016)];
@@ -4228,13 +4236,18 @@ function petMake(id){
 }
 function petPose(o, dt){
   const L = o.legs, sw = Math.sin(o.walk)*.6*Math.min(1, o.spd || 0);
-  if(o.id === 'rooster'){
-    L[0].rotation.x = sw; L[1].rotation.x = -sw;
-    o.body.position.y = Math.abs(Math.sin(o.walk))*.02;
-    const pk = o.peck > 0 ? Math.sin(Math.min(1, o.peck)*Math.PI*3) : 0;     // the head bobbing down to peck
-    o.head.position.set(0, .5 - Math.abs(pk)*.2 + (o.crowT > 0 ? .04 : 0), .13 + Math.abs(pk)*.12 + Math.sin(o.walk*2)*.02*Math.min(1, o.spd || 0));
-    o.head.rotation.x = Math.abs(pk)*.9 - (o.crowT > 0 ? .7 : 0);
-    o.tail.rotation.x = Math.sin(o.t*2)*.05;
+  if(o.id === 'hare'){
+    const m = Math.min(1, o.spd || 0), ph = o.walk % (Math.PI*2), hop = Math.max(0, Math.sin(ph));
+    const up = o.peck > 0 ? Math.sin(Math.min(1, o.peck)*Math.PI) : 0;     // sitting up on the hind legs to look round
+    o.body.position.y = hop*.22*m;
+    o.body.rotation.x = Math.cos(ph)*.3*m;
+    for(const g of o.hind) g.rotation.x = -Math.cos(ph)*.7*m;
+    for(const g of o.front) g.rotation.x = Math.cos(ph)*.8*m + up*1.3;
+    o.torso.rotation.x = -up*.85;
+    o.head.rotation.x = up*.6 + Math.sin(o.t*.6)*.05;
+    const tw = o.tw > 0 ? Math.sin(o.tw*30)*.25 : 0;
+    for(const g of o.ears){ const sx = g.userData.sx; g.rotation.x = -m*.9 + (sx > 0 ? tw : 0); g.rotation.z = -sx*(.15 + (sx < 0 ? tw*.5 : 0)); }
+    o.nose.scale.setScalar(1 + Math.max(0, Math.sin(o.t*14))*.35);
   } else {
     const f = o.fly;      // 0 standing, 1 flying
     const flap = f > .5 ? Math.sin(o.t*(o.glide ? 2 : 9))*(o.glide ? .12 : .75) : 0;
@@ -4255,16 +4268,17 @@ function petFollow(o, dt, op, of, os, me){
   if(!o.on || d > 25 || Math.abs(op.y - o.y) > 12){       // first time out or left far behind: appear next to the owner
     P_.set(op.x - Math.sin(of)*1.4 + Math.cos(of)*.6, 0, op.z - Math.cos(of)*1.4 - Math.sin(of)*.6); o.y = op.y; o.face = of; o.on = true; o.fly = 0;
   }
-  if(o.id === 'rooster'){
+  if(o.id === 'hare'){
     const tx = op.x - Math.sin(of)*1.3 + Math.cos(of)*.55, tz = op.z - Math.cos(of)*1.3 - Math.sin(of)*.55;
     const ex = tx - P_.x, ez = tz - P_.z, e = Math.hypot(ex, ez);
     let spd = 0;
-    if(e > .35){ spd = Math.min(Math.max(os*1.1, 2), e*3, 9); P_.x += ex/e*spd*dt; P_.z += ez/e*spd*dt; o.face = turnTo(o.face, Math.atan2(ex, ez), dt*8); o.peck = 0; }
-    else { o.face = turnTo(o.face, Math.atan2(dx, dz), dt*2); if(o.peck > 0) o.peck += dt*1.2; if(o.peck > 1) o.peck = 0; if(o.peck <= 0 && Math.random() < dt*.35) o.peck = .001; }
-    o.spd = spd/3; o.walk += spd*dt*7;
+    if(e > .35 || (o.spd > .05 && Math.sin(o.walk) > .05)){        // a hop, once started, is finished before it stops
+      spd = Math.min(Math.max(os*1.15, 2.5), Math.max(e, .3)*3.5, 10); if(e > .05){ P_.x += ex/e*spd*dt; P_.z += ez/e*spd*dt; o.face = turnTo(o.face, Math.atan2(ex, ez), dt*8); } o.peck = 0;
+    } else { o.face = turnTo(o.face, Math.atan2(dx, dz), dt*2); if(o.peck > 0) o.peck += dt*.35; if(o.peck > 1) o.peck = 0; if(o.peck <= 0 && Math.random() < dt*.12) o.peck = .001; }
+    o.spd = spd/3; o.walk += spd*dt*3.2 + (spd > 0 ? dt*4 : 0);
+    if(spd <= 0) o.walk = 0;
+    if(o.tw > 0) o.tw -= dt; else if(Math.random() < dt*.4) o.tw = .35;   // an ear twitch now and then
     const g = gnd(P_.x, P_.z, Math.max(o.y, op.y)); o.y += (g - o.y)*Math.min(1, dt*12);
-    if(o.crowT > 0) o.crowT -= dt;
-    if((o.crow -= dt) <= 0){ o.crow = 25 + Math.random()*25; o.crowT = 1.2; if(me) sfx('crow', .55); else sfxAt('crow', P_); }
   } else {
     const wantFly = os > 1.2 || d > 4 || op.y - o.y > 1.5;
     o.fly += ((wantFly ? 1 : 0) - o.fly)*Math.min(1, dt*(wantFly ? 3 : 1.5));
@@ -4294,7 +4308,7 @@ function petSet(o0, id, par){
   return o0;
 }
 function petTick(dt){
-  dt = Math.min(dt, .1);
+  dt = Math.min(dt, .1); if(S.pet === 'rooster') S.pet = 'hare';
   const id = petOwned(S.pet) && started ? S.pet : null;
   PET.o = petSet(PET.o, id);
   if(PET.o){ const pp = DRIVE ? DRIVE.p : P.pos; PET.o.root.visible = !P.dead || P.dead <= 0; petFollow(PET.o, dt, pp, DRIVE ? DRIVE.yaw : P.face, DRIVE ? Math.abs(DRIVE.spd || 0) : P.speed, true); }
@@ -4312,7 +4326,7 @@ function petPic(id, cv){
       const o = petMake(id), sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, .8, .05, 20);
       sc.add(new THREE.HemisphereLight(0xffffff, 0x445040, 1.1)); const l = new THREE.DirectionalLight(0xffffff, 1.2); l.position.set(2, 3, 4); sc.add(l);
       sc.add(o.root); o.root.rotation.y = .7; o.spd = 0; if(id === 'stork'){ o.fly = .35; o.t = 0; } petPose(o, 0);
-      if(id === 'stork'){ cam.position.set(0, .75, 3.6); cam.lookAt(0, .6, 0); } else { cam.position.set(0, .45, 2.3); cam.lookAt(0, .32, 0); }
+      if(id === 'stork'){ cam.position.set(0, .75, 3.6); cam.lookAt(0, .6, 0); } else { cam.position.set(0, .42, 2.1); cam.lookAt(0, .27, 0); }
       const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
       renderer.setPixelRatio(1); renderer.setSize(160, 200, false); renderer.setClearColor(0x2a2f26, 1); renderer.render(sc, cam);
       img = document.createElement('canvas'); img.width = 160; img.height = 200; img.getContext('2d').drawImage(renderer.domElement, 0, 0, 160, 200, 0, 0, 160, 200);
@@ -7284,11 +7298,6 @@ function sfx(kind, vol = 1){
     else if(kind === 'eshot'){ noise(0.07, 1800, 0.18); tone(260, 120, 0.06, 0.08, 'square'); }
     else if(kind === 'boom'){ noise(0.9, 600, 0.6); tone(60, 24, 0.7, 0.55); }
     else if(kind === 'punch'){ tone(110, 45, 0.15, 0.45); noise(0.1, 700, 0.35); }
-    else if(kind === 'crow'){ const o = AC.createOscillator(), g = AC.createGain(), f = AC.createBiquadFilter(); o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 1.2;
-      const N = [[0, 620, .13], [.17, 700, .13], [.34, 820, .15], [.53, 900, .55]];
-      for(const [d, fr, len] of N){ o.frequency.setValueAtTime(fr*.85, t + d); o.frequency.linearRampToValueAtTime(fr, t + d + .04); o.frequency.linearRampToValueAtTime(fr*(len > .3 ? .7 : .95), t + d + len);
-        g.gain.setValueAtTime(0.0001, t + d); g.gain.linearRampToValueAtTime(.28, t + d + .03); g.gain.setValueAtTime(.28, t + d + len - .05); g.gain.linearRampToValueAtTime(0.0001, t + d + len); }
-      o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 1.15); }
     else if(kind === 'clatter'){ for(let i = 0; i < 12; i++){ const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = 900 + (i % 2)*300;
       g.gain.setValueAtTime(.12, t + i*.07); g.gain.exponentialRampToValueAtTime(0.001, t + i*.07 + .03); o.connect(g).connect(out); o.start(t + i*.07); o.stop(t + i*.07 + .04); } }
     else if(kind === 'reload'){ tone(1200, 900, 0.03, 0.08, 'square'); setTimeout(() => sfx('tick'), 350); }
@@ -8215,7 +8224,7 @@ function netOnPeer(id, m){
   q.rt = tn;
   q.on = true; q.seen = tn; q.t.set(m.x, m.y, m.z);
   if(m.vh) m.vh.at = tn; q.tface = m.f; q.walk = m.w; q.amt = m.a; q.air = m.air; q.build = !!m.b;
-  q.pet = m.pt || null; q.drs = Array.isArray(m.dr) ? m.dr : null; q.pitch = m.pi; q.place = m.pl; q.dead = !!m.d; q.fall = q.dead ? 1 : 0; q.talk = m.v ? performance.now() : q.talk;
+  q.pet = m.pt === 'rooster' ? 'hare' : m.pt || null; q.drs = Array.isArray(m.dr) ? m.dr : null; q.pitch = m.pi; q.place = m.pl; q.dead = !!m.d; q.fall = q.dead ? 1 : 0; q.talk = m.v ? performance.now() : q.talk;
   { const was = q.vh ? VEH[q.vh[0]] : null, now_ = m.vh && VEH[m.vh[0]] ? VEH[m.vh[0]] : null; if(was && was !== now_) was.net = null;
     q.vh = now_ ? m.vh : null; if(now_ && now_.driver !== 'me') now_.net = m.vh; }
   if(m.c !== q.i && CHARS[m.c]){
