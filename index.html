@@ -415,6 +415,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .nickmsg{margin:0;min-height:1.3em;font:600 13px var(--f-body)}
 #micParent{z-index:120}#micAsk{z-index:110}
 .mpSteps{margin:0;padding-left:22px;display:grid;gap:8px;font:500 14px/1.45 var(--f-body)}
+#mpSub{display:grid;gap:10px;border-top:1px solid rgba(255,255,255,.12);padding-top:12px}#mpSub[hidden]{display:none}.mpH{margin:0;font:700 16px var(--f-body)}#mpApp,#mpWeb{text-decoration:none;text-align:center;color:inherit}#mpApp{color:#14170f}#micParent,#micAsk{place-items:start center;overflow:auto}#micParent .nickcard,#micAsk .nickcard{margin:auto 0}
 #maLinkBox{display:grid;gap:8px}#maSms{color:inherit;text-decoration:none;text-align:center}#maLinkBox[hidden]{display:none}
 .accdlg{z-index:85}
 .accin{justify-content:center;background:transparent}
@@ -848,7 +849,7 @@ nav{gap:12px}
   <div class="nickcard">
     <h2 id="maTitle">Микрофон закрыт</h2>
     <p class="note" id="maWhy">Устройство не даёт игре микрофон. Скорее всего, его закрыл родительский контроль или настройки.</p>
-    <p class="note" id="maHow">Попросите родителей: им придёт сообщение со ссылкой, где по шагам написано, что нажать. Разрешить нужно один раз — потом микрофон будет работать всегда.</p>
+    <p class="note" id="maHow">Попросите родителей один раз: отправьте им ссылку. Они увидят, что нажать, и смогут подключить уведомления — тогда в следующий раз запрос придёт им сам, автоматически.</p>
     <p class="note" id="maWait" hidden>Запрос родителям уже отправлен. Как только они разрешат, микрофон заработает сам — игра это заметит.</p>
     <div id="maLinkBox" hidden><p class="note">Ссылка скопирована. Отправьте её маме или папе в мессенджер:</p><input class="txt" id="maLink" readonly aria-label="Ссылка для родителей"><div class="row"><a class="btn" id="maSms" href="#">Отправить СМС</a></div></div>
     <ol class="mpSteps" id="maSteps" hidden></ol>
@@ -863,7 +864,15 @@ nav{gap:12px}
     <p class="note" id="mpWho"></p>
     <ol class="mpSteps" id="mpSteps"></ol>
     <p class="note">Это нужно сделать один раз. Голос в игре включается только кнопкой микрофона, его слышат игроки того же сервера.</p>
-    <div class="row"><button class="btn primary" id="bMpOk">Понятно</button></div>
+    <div id="mpSub" hidden>
+      <h3 class="mpH">Получать такие запросы сразу</h3>
+      <p class="note" id="mpSubTxt"></p>
+      <div class="row"><a class="btn primary" id="mpApp" href="#">Приложение ntfy</a><a class="btn" id="mpWeb" href="#" target="_blank" rel="noopener">В браузере</a></div>
+      <p class="note">Бесплатное приложение ntfy есть в App Store и Google Play. Установите его и нажмите кнопку выше — канал добавится сам. Или откройте «В браузере» и разрешите уведомления.</p>
+      <button class="btn" id="bMpSubOk">Подключил(а) — прислать проверку</button>
+    </div>
+    <p class="nickmsg" id="mpMsg" aria-live="polite"></p>
+    <div class="row"><button class="btn primary" id="bMpAllowed" hidden>Я разрешил(а) микрофон</button><button class="btn" id="bMpOk">Закрыть</button></div>
   </div>
 </div>
 <div class="nick" id="pushAsk" hidden role="dialog" aria-modal="true" aria-labelledby="paTitle">
@@ -1205,7 +1214,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06o';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06p';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -8372,6 +8381,35 @@ function micSteps(os, br){
 const micReq = () => store.get(MICREQ) || {};
 function micList(el, list){ el.textContent = ''; for(const t of list){ const li = document.createElement('li'); li.textContent = t; el.appendChild(li); } }
 // called when the browser refused the microphone; ms — how long it took to refuse
+// The parents' channel: a secret ntfy.sh topic made on the child's device and sent once in the link. The parent subscribes to it
+// (ntfy app or the ntfy web page) — from then on every time the microphone is refused, the request reaches them by itself.
+// The same topic carries their answers back: «subscribed» and «I allowed it» (silent, priority 1), which the child's game reads
+const MIC_NTFY = 'https://ntfy.sh/', PARK = 'forpost.parent';
+const par = () => store.get(PARK) || {};
+const parTopic = () => { let p = par(); if(!/^rvp-p[A-Za-z0-9]{20,40}$/.test(p.t || '')){ p = {t:'rvp-p' + rid(24)}; store.set(PARK, p); } return p.t; };
+async function parPost(topic, msg){ try { const r = await fetch(MIC_NTFY, {method:'POST', body:JSON.stringify({topic, ...msg})}); return r.ok; } catch(_){ return false; } }
+const micParentUrl = t => `${location.origin}${location.pathname}?parent=mic&os=${MIC_DEV.os}&b=${MIC_DEV.br}&n=${encodeURIComponent(myName())}${t ? '&t=' + t : ''}`;
+// the request itself, sent automatically
+async function parNotify(){
+  const t = par().t; if(!t) return false;
+  const url = micParentUrl(t);
+  return parPost(t, {title:tr(`${noIco(myName())}: не включается микрофон`), message:tr('Микрофон в игре «Робот против людей» закрыт родительским контролем или настройками. Нажмите — там написано, как разрешить.'),
+    click:url, priority:4, tags:['microphone'], actions:[{action:'view', label:tr('Как разрешить'), url}]});
+}
+// the parents' answers: read from the topic now and then while we wait
+let parPollT = 0;
+async function parPoll(){
+  const p = par(); if(!p.t) return;
+  let txt = ''; try { const r = await fetch(`${MIC_NTFY}${p.t}/json?poll=1&since=${p.last || 'all'}`); if(!r.ok) return; txt = await r.text(); } catch(_){ return; }
+  let last = p.last, ok = p.ok, allowed = false;
+  for(const line of txt.split('\n')){ let m; try { m = JSON.parse(line); } catch(_){ continue; } if(m.event !== 'message') continue; last = m.id;
+    const tags = m.tags || []; if(tags.includes('rvp-paired') && !ok){ ok = true; toast('Родители подключили уведомления: теперь запросы будут приходить им сами'); }
+    if(tags.includes('rvp-ok')) allowed = true; }
+  store.set(PARK, {...par(), last, ok});
+  if(allowed && micReq().sent){ toast('Родители разрешили микрофон! Нажмите кнопку микрофона'); sfx('place'); micWatch(); }
+}
+function parWait(){ clearInterval(parPollT); parPollT = setInterval(() => { const r = micReq(); if(!par().t || !r.sent || Date.now() - r.sent > 2*864e5){ clearInterval(parPollT); return; } parPoll(); }, 30000); }
+// called when the browser refused the microphone; ms — how long it took to refuse
 async function micDenied(e, ms){
   sfx('err');
   const n = e && e.name;
@@ -8380,8 +8418,17 @@ async function micDenied(e, ms){
   let st = ''; try { st = (await navigator.permissions.query({name:'microphone'})).state; } catch(_){}
   // the browser asked and the player pressed «Block» just now: that is theirs to undo, the parents are not needed
   if(ms > 900 && st !== 'denied'){ toast('Вы запретили микрофон. Чтобы включить: значок замка возле адреса → Микрофон → Разрешить', true); return; }
-  const r = micReq(), now = Date.now();
-  // asked the parents already: no dialog on every press, just a reminder (a new dialog only after a day, to remind them)
+  const r = micReq(), now = Date.now(), p = par();
+  // the parents are connected: the request goes to them by itself — once in a few hours, not on every press
+  if(p.t){
+    if(r.sent && now - r.sent < 6*36e5){ toast('Ждём разрешения: родители уже получили запрос. Микрофон заработает, как только они разрешат', true); return; }
+    const ok = await parNotify();
+    if(ok){ store.set(MICREQ, {...micReq(), sent:now}); toast('Микрофон закрыт — родителям отправлен запрос. Как только разрешат, он заработает'); micWatch(); parWait(); parPoll(); }
+    // not subscribed yet (no answer from the parents ever came): once a day remind the child to send the link again
+    if(!p.ok && (!r.shown || now - r.shown > 864e5)) micAskShow();
+    else if(!ok) toast('Не получилось отправить запрос родителям: нет связи', true);
+    return;
+  }
   if(r.sent && now - r.sent < 864e5){ toast('Ждём разрешения: запрос родителям уже отправлен. Микрофон заработает, как только они разрешат', true); return; }
   if(!r.sent && r.shown && now - r.shown < 120e3){ toast('Микрофон закрыт. Попросите родителей разрешить его — кнопка в окне микрофона', true); return; }
   micAskShow();
@@ -8394,9 +8441,9 @@ function micAskShow(){
   $('micAsk').hidden = false;
 }
 async function micAskParent(){
-  const url = `${location.origin}${location.pathname}?parent=mic&os=${MIC_DEV.os}&b=${MIC_DEV.br}&n=${encodeURIComponent(myName())}`;
-  const text = tr('Мама, папа, разрешите мне, пожалуйста, микрофон в игре «Робот против людей». Что нажать — по ссылке, это нужно один раз:');
-  const sent = () => { store.set(MICREQ, {...micReq(), sent:Date.now()}); $('maMsg').textContent = tr('Готово! Когда родители разрешат — просто нажмите микрофон ещё раз'); sfx('place'); micWatch(); };
+  const url = micParentUrl(parTopic());
+  const text = tr('Мама, папа, разрешите мне, пожалуйста, микрофон в игре «Робот против людей». Что нажать — по ссылке. Там же можно подключить уведомления, чтобы такие запросы приходили вам сами:');
+  const sent = () => { store.set(MICREQ, {...micReq(), sent:Date.now()}); $('maMsg').textContent = tr('Готово! Когда родители разрешат — просто нажмите микрофон ещё раз'); sfx('place'); micWatch(); parWait(); };
   try { if(navigator.share){ await navigator.share({title:tr('Разрешить микрофон'), text, url}); sent(); return; } } catch(e){ if(e && e.name === 'AbortError') return; }
   // no share sheet: copy it, show it, offer an SMS
   try { await navigator.clipboard.writeText(text + ' ' + url); } catch(_){}
@@ -8404,8 +8451,11 @@ async function micAskParent(){
   setTimeout(() => { $('maLink').focus(); $('maLink').select(); }, 50);
   sent();
 }
-// the permission turning to «allowed» (the parents did it): said once, and the request forgotten
-function micGranted(){ const r = micReq(); if(r.sent || r.shown){ store.set(MICREQ, {}); if(r.sent) toast('Микрофон разрешён! Теперь можно говорить в игре'); } $('micAsk').hidden = true; }
+// the permission turning to «allowed»: said once, the parents told it works, the request forgotten
+function micGranted(){ const r = micReq();
+  if(r.sent || r.shown){ store.set(MICREQ, {}); clearInterval(parPollT);
+    if(r.sent){ toast('Микрофон разрешён! Теперь можно говорить в игре'); const t = par().t; if(t) parPost(t, {title:tr(`${noIco(myName())}: микрофон заработал`), message:tr('Спасибо! Микрофон в игре включается.'), priority:2, tags:['white_check_mark']}); } }
+  $('micAsk').hidden = true; }
 let micWatched = false;
 async function micWatch(){
   if(micWatched || !navigator.permissions) return;
@@ -8417,15 +8467,30 @@ $('bMaAsk').onclick = () => { sfx('ui'); micAskParent(); };
 $('bMaSelf').onclick = () => { sfx('ui'); micList($('maSteps'), micSteps(MIC_DEV.os, MIC_DEV.br)); $('maSteps').hidden = false; };
 $('bMaClose').onclick = () => { sfx('ui'); $('micAsk').hidden = true; };
 $('bMpOk').onclick = () => { sfx('ui'); $('micParent').hidden = true; try { history.replaceState(null, '', location.pathname); } catch(_){} };
-// the parent's side: the link from the child opens the steps for the child's device
+// the parent's side: the link from the child opens the steps for the child's device, and the way to get such requests by itself
 try { const q = new URLSearchParams(location.search);
   if(q.get('parent') === 'mic'){
     const os = MIC_OSN[q.get('os')] ? q.get('os') : 'other', who = (q.get('n') || '').slice(0, 18).replace(/[<>]/g, '') || tr('Ребёнок');
+    const t = /^rvp-p[A-Za-z0-9]{20,40}$/.test(q.get('t') || '') ? q.get('t') : '';
     $('mpWho').textContent = tr(`${who} просит разрешить микрофон в игре «Робот против людей». Устройство: ${tr(MIC_OSN[os])}.`);
     micList($('mpSteps'), micSteps(os, q.get('b') || ''));
+    if(t){
+      $('mpSub').hidden = false; $('bMpAllowed').hidden = false;
+      $('mpSubTxt').textContent = tr(`Подключите уведомления: когда у игрока «${who}» не будет работать микрофон, вам сразу придёт сообщение.`);
+      $('mpApp').href = 'ntfy://ntfy.sh/' + t; $('mpWeb').href = MIC_NTFY + t;
+      $('bMpSubOk').onclick = async () => { sfx('ui');
+        const ok = await parPost(t, {title:tr('Уведомления подключены'), message:tr(`Запросы от игрока «${who}» будут приходить сюда.`), priority:3, tags:['white_check_mark', 'rvp-paired']});
+        $('mpMsg').textContent = ok ? tr('Отправили проверку — уведомление должно прийти через несколько секунд') : tr('Не получилось: нет связи');
+        $('mpMsg').className = 'nickmsg' + (ok ? '' : ' bad'); };
+      $('bMpAllowed').onclick = async () => { sfx('ui');
+        const ok = await parPost(t, {title:tr('Микрофон разрешён'), message:tr(`${who} увидит в игре, что можно пробовать.`), priority:1, tags:['rvp-ok']});
+        $('mpMsg').textContent = ok ? tr('Передали в игру: ребёнок увидит, что можно включать микрофон') : tr('Не получилось: нет связи');
+        $('mpMsg').className = 'nickmsg' + (ok ? '' : ' bad'); };
+    }
     $('micParent').hidden = false;
   } } catch(_){}
-if(micReq().sent) micWatch();
+if(micReq().sent){ micWatch(); if(par().t){ setTimeout(parPoll, 3000); parWait(); } }
+else if(par().t && !par().ok) setTimeout(parPoll, 5000);
 async function voiceStart(){
   if(VOICE.on) return;
   if(!NET.on){ toast('Микрофон работает на сервере или в игре с друзьями', true); return; }
