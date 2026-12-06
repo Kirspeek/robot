@@ -1216,7 +1216,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06s';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06t';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -5267,13 +5267,53 @@ function placeWall(){
   addWall(aim.t, aim.x, aim.y, aim.z, aim.r); G.res -= WT[aim.t].cost; saveWalls(); saveGame(); sfx('place'); P.place = 1;
 }
 // dismantling gives back half of what is left of the wall
+// Taking a piece out never makes the others vanish: whatever stood on it comes down onto the nearest support under it —
+// a piece below, the ground, the floor of a pit — lowest first, so a stack of walls just sinks by one. Only a piece that
+// finds no free place at all is taken apart, and then it is paid back in full
+const FALLS = [];
+function landY(b){
+  const H = WT[b.t].H, y0 = b.y, c0 = b.col.y0, c1 = b.col.y1, ys = new Set([0]);
+  for(const o of built) if(o !== b && !WT[o.t].wire && o.col.y1 < b.y - .01) ys.add(+o.col.y1.toFixed(3));
+  for(let k = 0; k < DIG.N; k++) ys.add(-3*(k + 1));
+  let best = null;
+  for(const y of [...ys].filter(y => y < b.y - .01).sort((a, c) => c - a)){
+    b.y = y; b.col.y0 = y; b.col.y1 = y + H;
+    const free = !built.some(o => o !== b && !WT[o.t].wire && o.y < y + H - .01 && o.col.y1 > y + .01 && touches(o, b.t, b.col, b.r, false))
+      && !(y < -.01 && digBlocks(b.col, y, y + H));
+    if(free && supported(b)){ best = y; break; }
+  }
+  b.y = y0; b.col.y0 = c0; b.col.y1 = c1;
+  return best;
+}
+function settle(){
+  let moved = 0, paid = 0;
+  for(let guard = 0; guard < 60; guard++){
+    const b = built.filter(o => !supported(o)).sort((a, c) => a.y - c.y)[0];
+    if(!b) break;
+    const y = landY(b), {t, x, z, r, hp} = b, from = b.y;
+    dropWall(b);
+    if(y === null){ const back = Math.floor(WT[t].cost*hp/WT[t].hp); G.res += back; paid += back; burst(x, from + .5, z, 18, 0x8a8577, 4, 1.4); continue; }
+    const nb = addWall(t, x, y, z, r, hp); moved++;
+    nb.mesh.position.y = from; FALLS.push({b:nb, y0:from, y1:y, t:0});
+  }
+  return {moved, paid};
+}
+// the pieces coming down: a short drop with a thud and dust where they land
+function settleTick(dt){
+  for(let i = FALLS.length - 1; i >= 0; i--){
+    const f = FALLS[i]; f.t += dt; const k = Math.min(1, f.t/Math.max(.18, Math.sqrt(2*(f.y0 - f.y1)/22)));
+    if(f.b.dead){ FALLS.splice(i, 1); continue; }
+    f.b.mesh.position.y = f.y0 + (f.y1 - f.y0)*k*k;
+    if(k >= 1){ f.b.mesh.position.y = f.y1; burst(f.b.x, f.y1 + .1, f.b.z, 14, 0x9a958a, 3, 1); sfxAt('place', f.b); FALLS.splice(i, 1); }
+  }
+}
 function removeAim(){
   if(!aimWall){ toast('Наведите прицел на свою стену', true); sfx('err'); return; }
   if(NET.guest){ netSend({t:'unbuild', id:aimWall.id}); aimWall = null; sfx('break'); P.place = 1; return; }
   const b = aimWall, back = Math.floor(WT[b.t].cost*0.5*b.hp/b.max);
   dropWall(b); G.res += back;
-  const fell = collapse();
-  toast(fell ? `Разобрано, +${back}. Обрушилось ещё ${fell}` : `Разобрано, +${back}`);
+  const st = settle();
+  toast(`Разобрано, +${back}` + (st.moved ? `. Опустилось на место: ${st.moved}` : '') + (st.paid ? `. Возвращено ещё +${st.paid}` : ''));
   aimWall = null; saveWalls(); saveGame(); sfx('break'); P.place = 1;
 }
 // ---- doors open by themselves for friends; hatches are opened and closed with E
@@ -7938,7 +7978,7 @@ function netOnMessage(m, from){
       if(built.some(b => b.x === x && b.z === z && b.r === r && Math.abs(b.y - y) < .01)){ netSendTo(from, {t:'toast', m:'Место занято', bad:1}); break; }
       addWall(tt, x, y, z, r); G.res -= w.cost; sfxAt('place', {x, z}); } break;
     case 'unbuild': if(NET.host){ const b = built.find(w => w.id === m.id); if(!b) break;
-      const back = Math.floor(WT[b.t].cost*0.5*b.hp/b.max); dropWall(b); G.res += back; collapse();
+      const back = Math.floor(WT[b.t].cost*0.5*b.hp/b.max); dropWall(b); G.res += back; settle();
       netSendTo(from, {t:'toast', m:`Разобрано, +${back}`}); } break;
     case 'fixwall': if(NET.host){ const b = built.find(w => w.id === m.id); if(!b || b.hp >= b.max) break;
       const cost = Math.ceil(WT[b.t].cost*(1 - b.hp/b.max));
@@ -9378,7 +9418,7 @@ function frame(now){
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
-  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt);
+  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
   updateGhost();
