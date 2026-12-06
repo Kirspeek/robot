@@ -413,6 +413,9 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 @media (max-width:520px){.qgrid{gap:8px}.qopt{padding:6px}.qopt small{display:none}}
 .nickcard .txt{font-size:18px;padding:12px 14px}
 .nickmsg{margin:0;min-height:1.3em;font:600 13px var(--f-body)}
+#micParent{z-index:120}#micAsk{z-index:110}
+.mpSteps{margin:0;padding-left:22px;display:grid;gap:8px;font:500 14px/1.45 var(--f-body)}
+#maLinkBox{display:grid;gap:8px}#maSms{color:inherit;text-decoration:none;text-align:center}#maLinkBox[hidden]{display:none}
 .accdlg{z-index:85}
 .accin{justify-content:center;background:transparent}
 .accshow{font-size:13px}
@@ -841,6 +844,28 @@ nav{gap:12px}
     <div class="row"><button class="btn primary" id="bPhSave">Сохранить</button><button class="btn" id="bPhSkip">Пропустить</button></div>
   </div>
 </div>
+<div class="nick" id="micAsk" hidden role="dialog" aria-modal="true" aria-labelledby="maTitle">
+  <div class="nickcard">
+    <h2 id="maTitle">Микрофон закрыт</h2>
+    <p class="note" id="maWhy">Устройство не даёт игре микрофон. Скорее всего, его закрыл родительский контроль или настройки.</p>
+    <p class="note" id="maHow">Попросите родителей: им придёт сообщение со ссылкой, где по шагам написано, что нажать. Разрешить нужно один раз — потом микрофон будет работать всегда.</p>
+    <p class="note" id="maWait" hidden>Запрос родителям уже отправлен. Как только они разрешат, микрофон заработает сам — игра это заметит.</p>
+    <div id="maLinkBox" hidden><p class="note">Ссылка скопирована. Отправьте её маме или папе в мессенджер:</p><input class="txt" id="maLink" readonly aria-label="Ссылка для родителей"><div class="row"><a class="btn" id="maSms" href="#">Отправить СМС</a></div></div>
+    <ol class="mpSteps" id="maSteps" hidden></ol>
+    <p class="nickmsg" id="maMsg" aria-live="polite"></p>
+    <div class="row"><button class="btn primary" id="bMaAsk">Попросить родителей</button><button class="btn" id="bMaSelf">Как включить самому</button></div>
+    <div class="row"><button class="btn" id="bMaClose">Закрыть</button></div>
+  </div>
+</div>
+<div class="nick" id="micParent" hidden role="dialog" aria-modal="true" aria-labelledby="mpTitle">
+  <div class="nickcard">
+    <h2 id="mpTitle">Разрешить микрофон ребёнку</h2>
+    <p class="note" id="mpWho"></p>
+    <ol class="mpSteps" id="mpSteps"></ol>
+    <p class="note">Это нужно сделать один раз. Голос в игре включается только кнопкой микрофона, его слышат игроки того же сервера.</p>
+    <div class="row"><button class="btn primary" id="bMpOk">Понятно</button></div>
+  </div>
+</div>
 <div class="nick" id="pushAsk" hidden role="dialog" aria-modal="true" aria-labelledby="paTitle">
   <div class="nickcard">
     <div id="paQ">
@@ -1180,7 +1205,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06n';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06o';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -8318,6 +8343,89 @@ function voiceSend(){
   let bin = ''; for(let i = 0; i < n; i++) bin += String.fromCharCode(mulawEnc(VOICE.acc[i]));
   VOICE.acc = []; pub('v', {d:btoa(bin)});
 }
+// ---------- the microphone shut by parental controls or the device's settings ----------
+// A page cannot send a request into Screen Time or Family Link: the browser only answers «not allowed». So when the microphone
+// is refused at once (no question was shown — the settings or the parents closed it), the player gets one button that sends the
+// parents a link; the link opens a page with the exact steps for the child's device. Asked once, remembered: the game does not
+// pester with it on every press, and notices by itself when the microphone has been allowed
+const MICREQ = 'forpost.micReq';
+const MIC_DEV = (() => { const u = navigator.userAgent;
+  const os = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(u) ? 'android' : /CrOS/.test(u) ? 'cros' : /Windows/.test(u) ? 'win' : /Macintosh/.test(u) ? 'mac' : 'other';
+  const br = /CriOS|Chrome/.test(u) && !/Edg/.test(u) ? 'chrome' : /Edg/.test(u) ? 'edge' : /Firefox|FxiOS/.test(u) ? 'firefox' : /Safari/.test(u) ? 'safari' : 'other';
+  return {os, br}; })();
+const MIC_OSN = {ios:'iPhone или iPad', android:'телефон на Android', cros:'Chromebook', win:'компьютер с Windows', mac:'Mac', other:'компьютер или телефон'};
+function micSteps(os, br){
+  const lock = 'В браузере: значок замка слева от адреса сайта → Микрофон → Разрешить. Потом обновить страницу игры.';
+  if(os === 'ios') return ['На своём iPhone: Настройки → Экранное время → имя ребёнка → Контент и конфиденциальность → Микрофон → Разрешить изменения. Можно и прямо на устройстве ребёнка: Настройки → Экранное время.',
+    br === 'chrome' ? 'На устройстве ребёнка: Настройки → Chrome → включить Микрофон.' : 'На устройстве ребёнка: Настройки → Safari → Микрофон → Разрешить.',
+    'Ребёнку — обновить страницу игры и нажать кнопку микрофона.'];
+  if(os === 'android') return ['В приложении Family Link на своём телефоне: профиль ребёнка → Управление → Ограничения контента → Google Chrome → включить «Разрешения для сайтов, приложений и расширений».',
+    'Там же: Управление → Разрешения приложений → Микрофон → разрешить для Chrome.',
+    'Ребёнку — нажать в игре кнопку микрофона и выбрать «Разрешить».'];
+  if(os === 'cros') return ['В приложении Family Link на своём телефоне: профиль ребёнка → Управление → Ограничения контента → Google Chrome → включить «Разрешения для сайтов, приложений и расширений».',
+    'Ребёнку — нажать в игре кнопку микрофона и выбрать «Разрешить».'];
+  if(os === 'win') return ['На компьютере ребёнка, под своей учётной записью (администратора): Параметры → Конфиденциальность и защита → Микрофон → включить «Доступ к микрофону» и «Разрешить классическим приложениям доступ к микрофону».', lock];
+  if(os === 'mac') return ['На Mac ребёнка: Системные настройки → Конфиденциальность и безопасность → Микрофон → включить браузер (нужен пароль администратора).',
+    br === 'safari' ? 'В Safari: меню Safari → Настройки для этого веб-сайта → Микрофон → Разрешить. Потом обновить страницу игры.' : lock];
+  return [lock, 'Если микрофон закрыт родительским контролем — в его настройках разрешите микрофон для браузера.'];
+}
+const micReq = () => store.get(MICREQ) || {};
+function micList(el, list){ el.textContent = ''; for(const t of list){ const li = document.createElement('li'); li.textContent = t; el.appendChild(li); } }
+// called when the browser refused the microphone; ms — how long it took to refuse
+async function micDenied(e, ms){
+  sfx('err');
+  const n = e && e.name;
+  if(n === 'NotFoundError' || n === 'OverconstrainedError'){ toast('Микрофон не найден: подключите его или проверьте наушники', true); return; }
+  if(n === 'NotReadableError'){ toast('Микрофон занят другой программой или звонком', true); return; }
+  let st = ''; try { st = (await navigator.permissions.query({name:'microphone'})).state; } catch(_){}
+  // the browser asked and the player pressed «Block» just now: that is theirs to undo, the parents are not needed
+  if(ms > 900 && st !== 'denied'){ toast('Вы запретили микрофон. Чтобы включить: значок замка возле адреса → Микрофон → Разрешить', true); return; }
+  const r = micReq(), now = Date.now();
+  // asked the parents already: no dialog on every press, just a reminder (a new dialog only after a day, to remind them)
+  if(r.sent && now - r.sent < 864e5){ toast('Ждём разрешения: запрос родителям уже отправлен. Микрофон заработает, как только они разрешат', true); return; }
+  if(!r.sent && r.shown && now - r.shown < 120e3){ toast('Микрофон закрыт. Попросите родителей разрешить его — кнопка в окне микрофона', true); return; }
+  micAskShow();
+}
+function micAskShow(){
+  const r = micReq(); store.set(MICREQ, {...r, shown:Date.now()});
+  try { if(document.pointerLockElement) document.exitPointerLock(); } catch(_){}
+  $('maWait').hidden = !r.sent; $('maHow').hidden = !!r.sent; $('bMaAsk').textContent = r.sent ? 'Напомнить родителям' : 'Попросить родителей';
+  $('maLinkBox').hidden = true; $('maSteps').hidden = true; $('maMsg').textContent = '';
+  $('micAsk').hidden = false;
+}
+async function micAskParent(){
+  const url = `${location.origin}${location.pathname}?parent=mic&os=${MIC_DEV.os}&b=${MIC_DEV.br}&n=${encodeURIComponent(myName())}`;
+  const text = tr('Мама, папа, разрешите мне, пожалуйста, микрофон в игре «Робот против людей». Что нажать — по ссылке, это нужно один раз:');
+  const sent = () => { store.set(MICREQ, {...micReq(), sent:Date.now()}); $('maMsg').textContent = tr('Готово! Когда родители разрешат — просто нажмите микрофон ещё раз'); sfx('place'); micWatch(); };
+  try { if(navigator.share){ await navigator.share({title:tr('Разрешить микрофон'), text, url}); sent(); return; } } catch(e){ if(e && e.name === 'AbortError') return; }
+  // no share sheet: copy it, show it, offer an SMS
+  try { await navigator.clipboard.writeText(text + ' ' + url); } catch(_){}
+  $('maLink').value = url; $('maSms').href = 'sms:?&body=' + encodeURIComponent(text + ' ' + url); $('maLinkBox').hidden = false;
+  setTimeout(() => { $('maLink').focus(); $('maLink').select(); }, 50);
+  sent();
+}
+// the permission turning to «allowed» (the parents did it): said once, and the request forgotten
+function micGranted(){ const r = micReq(); if(r.sent || r.shown){ store.set(MICREQ, {}); if(r.sent) toast('Микрофон разрешён! Теперь можно говорить в игре'); } $('micAsk').hidden = true; }
+let micWatched = false;
+async function micWatch(){
+  if(micWatched || !navigator.permissions) return;
+  try { const ps = await navigator.permissions.query({name:'microphone'}); micWatched = true;
+    if(ps.state === 'granted') micGranted();
+    ps.onchange = () => { if(ps.state === 'granted') micGranted(); }; } catch(_){}
+}
+$('bMaAsk').onclick = () => { sfx('ui'); micAskParent(); };
+$('bMaSelf').onclick = () => { sfx('ui'); micList($('maSteps'), micSteps(MIC_DEV.os, MIC_DEV.br)); $('maSteps').hidden = false; };
+$('bMaClose').onclick = () => { sfx('ui'); $('micAsk').hidden = true; };
+$('bMpOk').onclick = () => { sfx('ui'); $('micParent').hidden = true; try { history.replaceState(null, '', location.pathname); } catch(_){} };
+// the parent's side: the link from the child opens the steps for the child's device
+try { const q = new URLSearchParams(location.search);
+  if(q.get('parent') === 'mic'){
+    const os = MIC_OSN[q.get('os')] ? q.get('os') : 'other', who = (q.get('n') || '').slice(0, 18).replace(/[<>]/g, '') || tr('Ребёнок');
+    $('mpWho').textContent = tr(`${who} просит разрешить микрофон в игре «Робот против людей». Устройство: ${tr(MIC_OSN[os])}.`);
+    micList($('mpSteps'), micSteps(os, q.get('b') || ''));
+    $('micParent').hidden = false;
+  } } catch(_){}
+if(micReq().sent) micWatch();
 async function voiceStart(){
   if(VOICE.on) return;
   if(!NET.on){ toast('Микрофон работает на сервере или в игре с друзьями', true); return; }
@@ -8325,8 +8433,9 @@ async function voiceStart(){
   const ctx = audioCtx();
   VOICE.want = true;
   if(!VOICE.stream){
-    try { VOICE.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); }
-    catch(e){ VOICE.want = false; toast('Нет доступа к микрофону: разрешите его в настройках браузера', true); sfx('err'); return; }
+    const t0 = performance.now();
+    try { VOICE.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); if(micReq().sent || micReq().shown) micGranted(); }
+    catch(e){ VOICE.want = false; VOICE.latch = false; micDenied(e, performance.now() - t0); return; }
   }
   if(!VOICE.want) return;           // the button was released while the browser was asking
   VOICE.on = true; VOICE.acc = []; VOICE.t = 0; VOICE.ratio = ctx.sampleRate/8000; clearTimeout(VOICE.offT);
@@ -9618,8 +9727,9 @@ async function sendText(){
 async function capture(onChunk, every = 2000){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('Этот браузер не даёт доступ к микрофону', true); return null; }
   const ctx = audioCtx();
-  let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); }
-  catch(e){ toast('Нет доступа к микрофону: разрешите его в настройках браузера', true); sfx('err'); return null; }
+  const t0 = performance.now();
+  let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); if(micReq().sent || micReq().shown) micGranted(); }
+  catch(e){ micDenied(e, performance.now() - t0); return null; }
   const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), sink = ctx.createGain(), r = ctx.sampleRate/8000;
   sink.gain.value = 0; let t = 0, acc = [], live = true;
   proc.onaudioprocess = e => {
