@@ -1178,7 +1178,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06h';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06i';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -8671,6 +8671,85 @@ function warTick(dt){
   const wf = Math.min(.9, WAR.white + WAR.flash*.12);
   if(Math.abs(wf - WAR.wf) > .01){ WAR.wf = wf; WAR_FL.style.opacity = wf.toFixed(2); }
 }
+// ---------- the big New Year tree in the middle of the base ----------
+// 25 metres: seven tiers of fir under snow, two garlands winding up, glass baubles, coloured lights that twinkle,
+// a glowing star turning on top, presents round a round stone plinth. Robots and players walk round it
+const XMAS = {x:16, z:6, H:25, t:0, lights:null, star:null};
+{
+  const X = XMAS.x, Z = XMAS.z, root = new THREE.Group(); root.position.set(X + WOX, 0, Z + WOZ); scene.add(root);
+  const add = (geo, mat, x, y, z, sh = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; root.add(m); return m; };
+  // plinth: a round stone base with a red rim, the trunk on it
+  add(new THREE.CylinderGeometry(5, 5.4, .5, 32), std(0x8a857a, .9), 0, .25, 0);
+  add(new THREE.CylinderGeometry(5.05, 5.05, .14, 32), std(0xb3261e, .6, .1), 0, .55, 0, false);
+  add(new THREE.CylinderGeometry(.8, 1.05, 4, 12), std(0x4a3222, .95), 0, 2.4, 0);
+  addCol(X - 3.6, X + 3.6, 0, XMAS.H, Z - 3.6, Z + 3.6);
+  // the tiers: each a cone with ragged edges (every rim point pushed in or out a little), darker inside, lighter at the tips
+  const tiers = [], fir = [std(0x1d5a2c, .9, 0, {flatShading:true}), std(0x236b34, .9, 0, {flatShading:true})];
+  for(let i = 0; i < 7; i++){
+    const r = 7.6 - i*.98, h = 5.6 - i*.38, y = 3.2 + i*2.75;
+    const g = new THREE.ConeGeometry(r, h, 18, 3, true), pa = g.attributes.position;
+    for(let k = 0; k < pa.count; k++){ const vy = pa.getY(k); if(vy < h/2 - .01){ const j = 1 + (Math.sin(k*12.9898)*43758.5453 % 1)*.12; pa.setX(k, pa.getX(k)*j); pa.setZ(k, pa.getZ(k)*j); if(vy < -h/2 + .01) pa.setY(k, vy - Math.abs(Math.sin(k*7.1))*.35); } }
+    g.computeVertexNormals();
+    const m = add(g, fir[i % 2], 0, y + h/2, 0); m.rotation.y = i*.7; tiers.push({r, h, y});
+    add(new THREE.CircleGeometry(r*.96, 18).rotateX(HALF_PI), fir[0], 0, y + .02, 0, false);     // the underside, so it is not hollow seen from below
+  }
+  const topY = tiers[6].y + tiers[6].h;
+  // the radius of the tree at a height: the tier that covers it
+  const radAt = y => { let r = .3; for(const t of tiers) if(y >= t.y && y <= t.y + t.h) r = Math.max(r, t.r*(1 - (y - t.y)/t.h)); return r; };
+  // garlands: a gold one and a red one winding up in opposite directions
+  for(const [col, ph, dir] of [[0xffc23a, 0, 1], [0xd8231b, Math.PI, -1]]){
+    const pts = [], turns = 6;
+    for(let k = 0; k <= 240; k++){ const f = k/240, y = 3.6 + f*(topY - 5), a = ph + dir*f*turns*6.283; const r = radAt(y)*.86 + .25; pts.push(new THREE.Vector3(Math.cos(a)*r, y, Math.sin(a)*r)); }
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 480, .13, 6), std(col, .3, .8, {emissive:col, emissiveIntensity:.35, defines:{NOSNOW:''}}), 0, 0, 0, false);
+  }
+  // baubles: shiny glass balls in five colours, hanging at the tier rims and on the slopes
+  const BCOL = [0xd8231b, 0xffc23a, 0x2d6fe0, 0xe8e8f0, 0xa040d0, 0x20b070], NB = 90;
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(.42, 14, 10), std(0xffffff, .18, .75, {defines:{NOSNOW:''}}), NB);
+  const mm = new THREE.Matrix4(), cc = new THREE.Color();
+  for(let k = 0; k < NB; k++){
+    const t = tiers[k % 7], f = .15 + ((k*.618) % 1)*.8, y = t.y + t.h*(1 - f)*.75, a = k*2.399, r = t.r*f*.97 + .2, sc = .7 + (k % 4)*.18*(1 - (k % 7)/10);
+    mm.makeScale(sc, sc, sc).setPosition(Math.cos(a)*r, y - .25, Math.sin(a)*r); balls.setMatrixAt(k, mm); balls.setColorAt(k, cc.setHex(BCOL[k % BCOL.length]));
+  }
+  balls.castShadow = true; root.add(balls);
+  // lights: small glowing beads all over, twinkling in a running pattern
+  const NL = 220, lights = new THREE.InstancedMesh(new THREE.SphereGeometry(.15, 6, 4), new THREE.MeshBasicMaterial({color:0xffffff}), NL);
+  XMAS.lc = [0xfff2c0, 0xff3b30, 0x34c759, 0x3a8bff, 0xffd60a, 0xff7ad9];
+  for(let k = 0; k < NL; k++){
+    const f = k/NL, y = 3.4 + f*(topY - 4.5), a = k*2.399 + f*30, r = radAt(y)*.93 + .12;
+    mm.makeTranslation(Math.cos(a)*r, y, Math.sin(a)*r); lights.setMatrixAt(k, mm); lights.setColorAt(k, cc.setHex(XMAS.lc[k % 6]));
+  }
+  root.add(lights); XMAS.lights = lights; XMAS.nl = NL;
+  // the star on top: a thick gold star glowing, with a soft halo behind it, slowly turning
+  const sh = new THREE.Shape(); for(let k = 0; k < 10; k++){ const a = HALF_PI + k*Math.PI/5, q = k % 2 ? .75 : 1.8; k ? sh.lineTo(Math.cos(a)*q, Math.sin(a)*q) : sh.moveTo(Math.cos(a)*q, Math.sin(a)*q); } sh.closePath();
+  const sg = new THREE.ExtrudeGeometry(sh, {depth:.35, bevelEnabled:true, bevelThickness:.15, bevelSize:.12, bevelSegments:2}); sg.center();
+  const star = add(sg, std(0xffd23a, .25, .9, {emissive:0xffb020, emissiveIntensity:1.1, defines:{NOSNOW:''}}), 0, topY + 1.4, 0, false); XMAS.star = star;
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({map:canvasTex(128, 128, (c, w, h) => { const g = c.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2); g.addColorStop(0, 'rgba(255,230,140,.95)'); g.addColorStop(.3, 'rgba(255,190,60,.45)'); g.addColorStop(1, 'rgba(255,160,40,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }),
+    blending:THREE.AdditiveBlending, depthWrite:false, transparent:true}));
+  halo.scale.set(9, 9, 1); halo.position.set(0, topY + 1.4, 0); root.add(halo); XMAS.halo = halo;
+  if(!S.lite){ const L = new THREE.PointLight(0xffc870, 1.1, 46, 2); L.position.set(0, topY - 2, 0); root.add(L); XMAS.L = L; }
+  // presents round the plinth: boxes in bright paper with ribbons across
+  const GIFT = [[0xd8231b, 0xffd23a], [0x2d6fe0, 0xffffff], [0x20a050, 0xd8231b], [0xa040d0, 0xffd23a], [0xffc23a, 0xd8231b], [0xe8e8f0, 0x2d6fe0]];
+  for(let k = 0; k < 11; k++){
+    const a = k*.58 + .3, r = 5.9 + (k % 3)*.55, w = .8 + (k % 4)*.25, h = .6 + ((k*3) % 5)*.15, [pc, rc] = GIFT[k % GIFT.length];
+    const g = new THREE.Group(); g.position.set(Math.cos(a)*r, 0, Math.sin(a)*r); g.rotation.y = a*1.7; root.add(g);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), std(pc, .6)); b.position.y = h/2; b.castShadow = true; g.add(b);
+    const rm = std(rc, .4, .3, {defines:{NOSNOW:''}});
+    for(const [sx, sz] of [[w + .02, .14], [.14, w + .02]]){ const q = new THREE.Mesh(new THREE.BoxGeometry(sx, h + .02, sz), rm); q.position.y = h/2; g.add(q); }
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(.16, .06, 6, 12), rm); bow.position.y = h + .1; bow.rotation.x = HALF_PI*.6; g.add(bow);
+    addCol(X + g.position.x - w/2, X + g.position.x + w/2, 0, h, Z + g.position.z - w/2, Z + g.position.z + w/2);
+  }
+}
+function xmasTick(dt){
+  XMAS.t += dt;
+  if(XMAS.star){ XMAS.star.rotation.y += dt*.8; const p = 1 + Math.sin(XMAS.t*2.2)*.08; XMAS.halo.scale.set(9*p, 9*p, 1); }
+  if(XMAS.L) XMAS.L.intensity = 1 + Math.sin(XMAS.t*3)*.15;
+  // the lights: a wave running up the tree, every bead dims and flares in turn, colours shifting along
+  if((XMAS.tw = (XMAS.tw || 0) + dt) < .12) return; XMAS.tw = 0;
+  const L = XMAS.lights, c = new THREE.Color(), step = Math.floor(XMAS.t*8);
+  for(let k = 0; k < XMAS.nl; k++){ const on = ((k + step) % 7) < 5 || (k*13 + step) % 11 === 0, col = XMAS.lc[(k + Math.floor(step/24)) % 6];
+    c.setHex(col).multiplyScalar(on ? 1 : .18); L.setColorAt(k, c); }
+  L.instanceColor.needsUpdate = true;
+}
 function updateWorld(dt){
   updateDoors(dt); syncStatues(); updateVehicles(dt);
   if(BUNKER_ON){ updateBunkerWorld(dt); updateLook(camera.position.x); }
@@ -8706,7 +8785,7 @@ function frame(now){
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
-  updateWorld(dt); warTick(dt);
+  updateWorld(dt); warTick(dt); xmasTick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
   updateGhost();
