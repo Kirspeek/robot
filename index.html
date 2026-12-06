@@ -1133,7 +1133,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-05q';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06a';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -3771,6 +3771,7 @@ const QUESTS = [
   {id:'build300',ic:'🏗', name:'Архитектор',        desc:'Поставьте 300 укреплений',                       st:'build',   goal:300, mc:600},
   {id:'turret',  ic:'🔫', name:'Оператор турелей',  desc:'Ваши турели уничтожают 30 роботов',              st:'turret',  goal:30,  mc:300},
   {id:'kiosk',   ic:'🏪', name:'Покупатель',        desc:'Купите улучшение в Военторге на базе',           st:'kiosk',   goal:1,   mc:100},
+  {id:'rust',    ic:'💦', name:'Ржавчина',          desc:'Пописайте на 10 роботов, пока они не заржавеют насмерть (L)', st:'rust', goal:10, mc:300},
   {id:'eat',     ic:'🍲', name:'Перекус',           desc:'Съешьте или выпейте 5 раз (J)',                  st:'eat',     goal:5,   mc:100},
   {id:'team',    ic:'🤝', name:'Командная игра',    desc:'Отбейте волну вместе с другим игроком на сервере', st:'team', goal:1,   mc:200},
   {id:'team10',  ic:'🤝', name:'Боевое братство',   desc:'Отбейте 10 волн вместе с другими игроками',      st:'team',    goal:10,  mc:600},
@@ -4152,7 +4153,7 @@ function foodUse(){
   if(f.fast) P.fast = Math.max(P.fast || 0, f.fast);
   sfx(f.drink >= .4 ? 'gulp' : 'crunch');
   toast([f.name, P.hp > before ? `+${Math.round(P.hp - before)} ❤` : '', f.fast ? `біг швидший ${f.fast} с` : ''].filter(Boolean).join(' · '));
-  if((P.bl || 0) >= .6) setTimeout(() => { if((P.bl || 0) >= .6 && !FD.pee) toast('💧 Хочеться в туалет: L — пописати'); }, 1800);
+  if((P.bl || 0) >= .6) setTimeout(() => { if((P.bl || 0) >= .6 && !FD.pee) toast('💧 Хочеться в туалет: L — пописати (на роботів — заіржавіють)'); }, 1800);
   foodSelFix(); foodUI();
 }
 function peeToggle(){
@@ -4183,16 +4184,25 @@ function foodFx(dt){
     if(P.bl <= 0){ FD.pee = false; toast('Полегшало 😌'); }
     if((FD.sndT -= dt) <= 0){ FD.sndT = .3; sfx('pee', .6); }
     FD.acc += dt*75;
-    const fx = Math.sin(P.face), fz = Math.cos(P.face), sc = rig.h/1.85, sp = rr(2.1, 2.5);
+    // aimed where the camera looks (up and down too), so in first person the arc is in view and can reach a robot 4–5 m away
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), sc = rig.h/1.85, sp = rr(5.2, 5.8);
+    const a = clamp(-Math.sin(pitch) + (S.fp ? .5 : .75), -.6, 1), ca = Math.cos(a), sa = Math.sin(a);
+    P.face = Math.atan2(fx, fz);
     while(FD.acc >= 1 && FD.drops.length < PEE_N){ FD.acc--;
-      FD.drops.push({x:P.pos.x + fx*.2*sc - fz*.02, y:P.pos.y + .9*sc, z:P.pos.z + fz*.2*sc + fx*.02, vx:fx*sp + rr(-.15, .15), vy:rr(.5, .9), vz:fz*sp + rr(-.15, .15)}); }
+      FD.drops.push({x:P.pos.x + fx*.2*sc - fz*.02, y:P.pos.y + .9*sc, z:P.pos.z + fz*.2*sc + fx*.02, vx:fx*ca*sp + rr(-.12, .12), vy:sa*sp + rr(-.1, .1), vz:fz*ca*sp + rr(-.12, .12)}); }
     FD.acc = Math.min(FD.acc, 3);
   }
+  const tg = FD.drops.length ? (NET.guest ? [...NET.units.values()].filter(u => u.state === 'enemy') : enemies) : null;
   for(let i = FD.drops.length - 1; i >= 0; i--){
     const d = FD.drops[i]; d.vy -= 9.8*dt; d.x += d.vx*dt; d.y += d.vy*dt; d.z += d.vz*dt;
+    let hit = null;
+    for(const u of tg){ if(u.dead || u.fall > 0) continue; const dx = d.x - u.p.x, dz = d.z - u.p.z, r = u.R.r + .2, y0 = u.p.y || 0;
+      if(dx*dx + dz*dz < r*r && d.y > y0 - .2 && d.y < y0 + u.R.h + .2){ hit = u; break; } }
+    if(hit){ rustHit(hit); if(rnd() < .25) emit(SPARK, d.x, d.y, d.z, 1, 0xf3d23a, 1.5, .3); FD.drops.splice(i, 1); continue; }
     const g = groundAt(d);
     if(d.y <= g){ peeLand(d.x, g, d.z); FD.drops.splice(i, 1); }
   }
+  if(NET.guest && (FD.rqT = (FD.rqT || 0) - dt) <= 0){ FD.rqT = .25; for(const id in FD.rq) netSend({t:'rust', id:+id, n:FD.rq[id]}); FD.rq = {}; }
   for(let i = 0; i < PEE_N; i++){ const d = FD.drops[i], j = i*3; if(d){ peePos[j] = d.x; peePos[j + 1] = d.y; peePos[j + 2] = d.z; } else peePos[j + 1] = -999; }
   peeGeo.attributes.position.needsUpdate = true;
   // puddles soak into the snow over about 40 seconds
@@ -4201,6 +4211,30 @@ function foodFx(dt){
   const bl = Math.round((P.bl || 0)*100), show = bl >= 5;
   if(FD.blShow !== show){ FD.blShow = show; $('invBl').hidden = !show; if(TOUCH) $('tPee').hidden = !show; }
   if(show){ setT('invBlN', bl + '%'); setT('invBlSub', FD.pee ? 'пісяє… L — зупинити' : 'L — пописати'); if(TOUCH){ const t = FD.pee ? 'Стоп' : 'Пописати'; if($('tPee').firstChild.textContent !== t) $('tPee').firstChild.textContent = t; } }
+}
+// rust: robots the stream hits rust, slow down, freeze and fall apart. A small robot rusts in about a second of stream, the boss in
+// about ten (the rust stays, so a second visit finishes the job). Rust is brown on the body and flakes off as dust
+const RUST_C = new THREE.Color(0x8a4a1c);
+const rustNeed = u => 60 + (u.max || u.T.hp)*.15;
+function rustTint(u){
+  const R = u.R; if(!R.mats) tintRig(R, 1);
+  const k = Math.min(1, u.rust || 0)*.8;
+  for(const m of R.mats) m.color.copy(m.userData.c0).lerp(RUST_C, k).multiplyScalar(1 - .3*k);
+  u.rustK = u.rust;
+}
+function rustHit(u){
+  if(!u.rust && !FD.rustTip){ FD.rustTip = 1; toast('💦 Робот ржавеет!'); }
+  u.rust = Math.min(1, (u.rust || 0) + 1/rustNeed(u)); u.myRust = 1;
+  if(NET.guest){ FD.rq = FD.rq || {}; FD.rq[u.id] = (FD.rq[u.id] || 0) + 1; } else u.rustBy = 'player';
+  if(Math.abs(u.rust - (u.rustK || 0)) > .03 || (u.rust >= 1 && u.rustK < 1)) rustTint(u);
+}
+// every frame on the host: the rust eats the robot, slowly while it spreads and fast once the robot is rusted through
+function rustTick(e, dt){
+  const y = e.p.y || 0;
+  if(rnd() < dt*(2 + 6*e.rust)) emit(PUFF, e.p.x + rr(-.4, .4)*e.R.r, y + rr(.3, e.R.h*.8), e.p.z + rr(-.4, .4)*e.R.r, 1, 0x8a4a1c, .6, 1.2, -0.2, .3);
+  if(e.rust >= 1 && rnd() < dt*6) emit(SPARK, e.p.x, y + rr(.3, e.R.h*.8), e.p.z, 2, 0xc06a2a, 2, .4);
+  e.hp -= e.max*(e.rust >= 1 ? .4 : .03*e.rust)*dt;
+  if(e.hp <= 0){ const by = e.rustBy || 'player'; killReward(e, by); if(by === 'player') qAdd('rust'); if(e.T.boss) bossDown(e); else makeWreck(e); }
 }
 function foodUI(){
   foodSelFix();
@@ -5365,6 +5399,7 @@ function makeUnit(type){
     e = {type, T, R, g, hit, bg, fill, p:new THREE.Vector3(), v:new THREE.Vector3()};
     hit.userData.enemy = e;
   }
+  if(e.rust){ e.rust = e.rustK = 0; e.myRust = 0; e.rustBy = null; tintRig(e.R, 1); }
   return e;
 }
 function spawnEnemy(type){
@@ -5400,7 +5435,14 @@ function setGlow(u, mode){
 }
 // wrecks are burnt dark; repairs restore the paint
 function tintRig(R, k){
-  if(!R.mats){ R.mats = []; R.root.traverse(o => { if(o.isMesh && !R.mats.includes(o.material) && !R.glow.includes(o.material)) R.mats.push(o.material); }); R.mats.forEach(m => { m.userData.c0 = m.color.clone(); }); }
+  // the first time: every robot gets its own copy of the materials it still shares with others (the merged ones already are its own),
+  // so darkening a wreck or rusting one robot never colours the rest
+  if(!R.mats){ R.mats = []; const own = new Map();
+    R.root.traverse(o => { if(!o.isMesh || R.glow.includes(o.material)) return;
+      let m = o.material;
+      if(!o.isSkinnedMesh){ m = own.get(o.material); if(!m){ m = o.material.clone(); own.set(o.material, m); } o.material = m; }
+      if(!R.mats.includes(m)) R.mats.push(m); });
+    R.mats.forEach(m => { m.userData.c0 = m.color.clone(); }); }
   for(const m of R.mats) m.color.copy(m.userData.c0).multiplyScalar(k);
 }
 const inBase = (x, z) => Math.abs(x) < 69.5 && Math.abs(z) < 69.5;
@@ -5498,6 +5540,7 @@ function updateEnemies(dt){
       if(M.pause > 0 && dT > 14){ M.pause -= dt; e.idle = true; }
     }
     e.foe = foe; e.foeD = dT;
+    if(e.rust > 0){ rustTick(e, dt); if(e.dead) continue; if(e.rust >= 1){ e.cd = Math.max(e.cd, .5); e.rT = Math.max(e.rT || 0, 1); } }
     // robots with a launcher fire a rocket now and then, until their stock is gone
     if(e.rockets > 0 && foe){ e.rT -= dt; if(e.rT <= 0 && dT > 7 && dT < 48){ e.rT = rr(3.5, 7); e.rockets--;
       const ty = foe === 'player' ? P.pos.y + 1 : foe.R.h*.5; rocketFire(e, tx, ty, tz); } }
@@ -5526,6 +5569,7 @@ function updateEnemies(dt){
     let speed = want ? T.speed*(e.sk || 1)*(foe ? 1 : M.pace) : 0;
     if(e.strafe){ const fl = Math.hypot(tx - p.x, tz - p.z) || 1; mx = -(tz - p.z)/fl*e.strafe; mz = (tx - p.x)/fl*e.strafe; speed = T.speed*(e.sk || 1)*.5; }
     speed *= wireOn(e, dt);
+    if(e.rust) speed *= Math.max(0, 1 - e.rust*1.15);
     if(e.dead) continue;
     if(speed > 0){
       const blk = blockingWall(p.x + mx*(R.r*0.6 + 0.5), p.z + mz*(R.r*0.6 + 0.5), R.r*0.8);
@@ -6986,6 +7030,7 @@ function netOnMessage(m, from){
       const d = a && q && Math.hypot(a.p.x - q.p.x, a.p.z - q.p.z) < a.R.r + 6 ? takeRobot(a) : null;
       netSendTo(from, d ? {t:'pilotok', ...d} : {t:'toast', m:'Этот робот уже занят или далеко', bad:1}); } break;
     case 'unpilot': if(NET.host) dropRobot(m); break;
+    case 'rust': if(NET.host){ const e = enemies.find(u => u.id === m.id); if(e && !e.dead){ e.rust = Math.min(1, (e.rust || 0) + Math.min(40, m.n | 0)/rustNeed(e)); e.rustBy = 'peer:' + from; rustTint(e); } } break;
     case 'hit': if(NET.host){ const e = enemies.find(u => u.id === m.id); if(e) damageEnemy(e, m.d, 'peer:' + from); } break;
     case 'wallhit': if(NET.host){ const b = built.find(w => w.id === m.id); if(b) hitWall(b, m.d, null); } break;
     case 'place': if(NET.host){
@@ -7115,7 +7160,7 @@ function updatePeer(dt){
 function netSendSnap(){
   const u = [];
   for(const [list, st] of [[enemies, 0], [allies, 1], [wrecks, 2]]) for(const e of list)
-    u.push([e.id, e.type, st, r1(e.p.x), r1(e.p.z), r2(e.face), Math.round(e.hp), Math.round(e.max), r2(e.fall || 0), r1(e.punch || 0)]);
+    u.push([e.id, e.type, st, r1(e.p.x), r1(e.p.z), r2(e.face), Math.round(e.hp), Math.round(e.max), r2(e.fall || 0), r1(e.punch || 0), Math.round((e.rust || 0)*100)]);
   netSend({t:'s', g:[G.phase, r1(G.timer), G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], u, fx:NET.fx.splice(0), bm:BLOCK.on ? 1 : 0});
 }
 function netFx(kind, a, b, col){ if(NET.fx.length < 60) NET.fx.push(kind ? [1, r1(a.x), r1(a.y), r1(a.z)] : [0, r1(a.x), r1(a.y), r1(a.z), r1(b.x), r1(b.y), r1(b.z), col]); }
@@ -7140,7 +7185,7 @@ function netSetState(u, st){
   const prev = u.state; u.state = st;
   if(st === 'enemy'){ enemies.push(u); hitTargets.push(u.hit); setGlow(u, 'enemy'); tintRig(u.R, 1); u.dead = false; }
   else if(st === 'ally'){ allies.push(u); setGlow(u, 'ally'); tintRig(u.R, 1); u.dead = false; if(prev === 'wreck'){ emit(SPARK, u.p.x, 1, u.p.z, 40, 0x6fe0ff, 5, .7); sfxAt('place', u.p); } }
-  else { wrecks.push(u); setGlow(u, 'wreck'); tintRig(u.R, .42); u.dead = true;
+  else { wrecks.push(u); setGlow(u, 'wreck'); tintRig(u.R, .42); u.dead = true; if(prev === 'enemy' && u.myRust && u.rust >= .99) qAdd('rust'); u.rust = u.rustK = 0; u.myRust = 0;
     if(prev){ u.dv = (u.id | 0) % 3; deathFx(u); } }
 }
 function netApplySnap(m){
@@ -7170,6 +7215,7 @@ function netApplySnap(m){
     u.st0 = tn;
     Object.assign(u, {tx:x, tz:z, tface:face, hp, max, tfall:fall}); u.punch = Math.max(u.punch, punch);
     netSetState(u, st === 0 ? 'enemy' : st === 1 ? 'ally' : 'wreck');
+    if(a[10] !== undefined && st === 0){ const r = a[10]/100; if(r > (u.rust || 0) || r === 0) u.rust = r; if(Math.abs((u.rust || 0) - (u.rustK || 0)) > .02) rustTint(u); }
   }
   for(const [id, u] of NET.units) if(!seen.has(id)){ if(u.type === 'boss' && u.state === 'enemy' && u.hp < u.max*.15 && m.g[0] !== 'build') qAdd('boss'); removeUnit(u); NET.units.delete(id); }
   for(const f of m.fx || []){
@@ -7189,7 +7235,8 @@ function netUpdateUnits(dt){
     let d = u.tface - u.face; d = Math.atan2(Math.sin(d), Math.cos(d)); u.face += d*k;
     u.punch = Math.max(0, u.punch - dt*3);
     if(u.state === 'wreck' || u.tfall > 0 || u.fall > 0.01){ u.fall += (u.tfall - u.fall)*Math.min(1, 6*dt); if(u.tfall === 0 && u.fall < .02) u.fall = 0; poseFall(u); }
-    else { const hs = Math.hypot(u.p.x - ox, u.p.z - oz)/Math.max(dt, 1e-3); u.walk += dt*hs*u.R.stride; animateRig(u.R, u.walk, Math.min(1, hs/u.T.speed), 0, u.punch, false, 0); poseAlive(u, dt); }
+    else { if(u.rust > 0 && rnd() < dt*(2 + 6*u.rust)) emit(PUFF, u.p.x + rr(-.4, .4)*u.R.r, rr(.3, u.R.h*.8), u.p.z + rr(-.4, .4)*u.R.r, 1, 0x8a4a1c, .6, 1.2, -0.2, .3);
+      const hs = Math.hypot(u.p.x - ox, u.p.z - oz)/Math.max(dt, 1e-3); u.walk += dt*hs*u.R.stride; animateRig(u.R, u.walk, Math.min(1, hs/u.T.speed), 0, u.punch, false, 0); poseAlive(u, dt); }
     u.g.position.set(u.p.x, 0, u.p.z); u.g.rotation.y = u.face;
   }
 }
