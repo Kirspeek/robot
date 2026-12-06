@@ -1214,7 +1214,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06p';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06q';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -8208,7 +8208,9 @@ const VOICE = {on:false, stream:null, src:null, proc:null, sink:null, acc:[], t:
 function mulawEnc(x){ let s = Math.max(-1, Math.min(1, x))*32635, sign = s < 0 ? 0x80 : 0; if(sign) s = -s; s += 132;
   let e = 7; for(let m = 0x4000; (s & m) === 0 && e > 0; m >>= 1) e--; const man = (s >> (e + 3)) & 0x0f; return ~(sign | (e << 4) | man) & 0xff; }
 function mulawDec(u){ u = ~u & 0xff; const sign = u & 0x80, e = (u >> 4) & 7, man = u & 0x0f; let s = ((man << 3) + 132) << e; s -= 132; return (sign ? -s : s)/32768; }
-function audioCtx(){ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state === 'suspended') AC.resume(); return AC; }
+function audioCtx(){ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if(AC.state !== 'running' && AC.state !== 'closed') try { AC.resume(); } catch(_){} return AC; }
+for(const ev_ of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev_, () => { if(AC && AC.state !== 'running' && AC.state !== 'closed') try { AC.resume(); } catch(_){} }, {capture:true, passive:true});
+document.addEventListener('visibilitychange', () => { if(!document.hidden && AC && AC.state !== 'running') try { AC.resume(); } catch(_){} });
 
 // ---------- background music: «Jingle Bells» (J. Pierpont, 1857, public domain), played quietly by a small synth ----------
 const MUSIC = (() => {
@@ -8410,9 +8412,20 @@ async function parPoll(){
 }
 function parWait(){ clearInterval(parPollT); parPollT = setInterval(() => { const r = micReq(); if(!par().t || !r.sent || Date.now() - r.sent > 2*864e5){ clearInterval(parPollT); return; } parPoll(); }, 30000); }
 // called when the browser refused the microphone; ms — how long it took to refuse
+const IN_APP = /FBAN|FBAV|Instagram|Telegram|TikTok|musical_ly|Snapchat|Line\/|MicroMessenger|; wv\)/.test(navigator.userAgent);
+async function micGet(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    const e = new Error('nomedia'); e.name = 'NoMedia'; throw e; }
+  try { return await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); }
+  catch(e){ if(e && /Overconstrained|TypeError|NotReadable|Abort/.test(e.name)) return await navigator.mediaDevices.getUserMedia({audio:true}); throw e; }
+}
+const micLive = st => !!st && st.getAudioTracks().some(t => t.readyState === 'live');
+// iPhone: the ringer switch silences web sound; while talking the phone is set for a call, and voices from others play anyway
+function voiceSession(kind){ try { if(navigator.audioSession && navigator.audioSession.type !== kind) navigator.audioSession.type = kind; } catch(_){} }
 async function micDenied(e, ms){
   sfx('err');
   const n = e && e.name;
+  if(n === 'NoMedia'){ toast(IN_APP ? 'Во встроенном браузере приложения микрофон не работает. Откройте игру в Safari или Chrome: меню ⋯ → «Открыть в браузере»' : 'Этот браузер не даёт доступ к микрофону. Откройте игру в Chrome или Safari', true); return; }
   if(n === 'NotFoundError' || n === 'OverconstrainedError'){ toast('Микрофон не найден: подключите его или проверьте наушники', true); return; }
   if(n === 'NotReadableError'){ toast('Микрофон занят другой программой или звонком', true); return; }
   let st = ''; try { st = (await navigator.permissions.query({name:'microphone'})).state; } catch(_){}
@@ -8494,12 +8507,12 @@ else if(par().t && !par().ok) setTimeout(parPoll, 5000);
 async function voiceStart(){
   if(VOICE.on) return;
   if(!NET.on){ toast('Микрофон работает на сервере или в игре с друзьями', true); return; }
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('Этот браузер не даёт доступ к микрофону', true); return; }
   const ctx = audioCtx();
-  VOICE.want = true;
+  VOICE.want = true; voiceSession('play-and-record');
+  if(VOICE.stream && !micLive(VOICE.stream)){ VOICE.stream.getTracks().forEach(t => t.stop()); VOICE.stream = null; }
   if(!VOICE.stream){
     const t0 = performance.now();
-    try { VOICE.stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); if(micReq().sent || micReq().shown) micGranted(); }
+    try { VOICE.stream = await micGet(); if(micReq().sent || micReq().shown) micGranted(); }
     catch(e){ VOICE.want = false; VOICE.latch = false; micDenied(e, performance.now() - t0); return; }
   }
   if(!VOICE.want) return;           // the button was released while the browser was asking
@@ -8536,10 +8549,11 @@ function voiceStop(){
   $('micHud').hidden = true; if(TOUCH) $('tMic').classList.remove('down');
   // let the microphone go after a while, so the browser's «recording» sign does not stay on
   clearTimeout(VOICE.offT);
-  VOICE.offT = setTimeout(() => { if(!VOICE.on && VOICE.stream){ VOICE.stream.getTracks().forEach(t => t.stop()); VOICE.stream = null; } }, 20000);
+  VOICE.offT = setTimeout(() => { if(!VOICE.on && VOICE.stream){ VOICE.stream.getTracks().forEach(t => t.stop()); VOICE.stream = null; voiceSession('playback'); } }, 20000);
 }
 function voicePlay(from, b64){
-  if(!S.sound || typeof b64 !== 'string' || b64.length > 20000) return;
+  if(typeof b64 !== 'string' || b64.length > 20000) return;
+  if(!VOICE.on) voiceSession('playback');
   const ctx = audioCtx(); let bin; try { bin = atob(b64); } catch(e){ return; }
   const n = bin.length, rate = ctx.sampleRate, up = rate/8000, out = Math.floor(n*up);
   if(!n) return;
@@ -9790,10 +9804,9 @@ async function sendText(){
 
 // ---- recording from the microphone (voice messages and calls): 8 kHz samples handed to onChunk
 async function capture(onChunk, every = 2000){
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ toast('Этот браузер не даёт доступ к микрофону', true); return null; }
-  const ctx = audioCtx();
+  const ctx = audioCtx(); voiceSession('play-and-record');
   const t0 = performance.now();
-  let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); if(micReq().sent || micReq().shown) micGranted(); }
+  let stream; try { stream = await micGet(); if(micReq().sent || micReq().shown) micGranted(); }
   catch(e){ micDenied(e, performance.now() - t0); return null; }
   const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(4096, 1, 1), sink = ctx.createGain(), r = ctx.sampleRate/8000;
   sink.gain.value = 0; let t = 0, acc = [], live = true;
@@ -9908,7 +9921,7 @@ async function callLive(){
 async function rtcStart(caller){
   if(!window.RTCPeerConnection || !navigator.mediaDevices) return;
   const id = CALL.id, pc = new RTCPeerConnection(RTC_CFG); CALL.pc = pc;
-  let stream; try { stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true, autoGainControl:true}}); } catch(e){ return; }
+  let stream; try { stream = await micGet(); } catch(e){ return; }
   if(CALL.id !== id || CALL.pc !== pc){ stream.getTracks().forEach(t => t.stop()); pc.close(); return; }
   CALL.rtcStream = stream; for(const t of stream.getTracks()){ t.enabled = !CALL.mute; pc.addTrack(t, stream); }
   pc.onicecandidate = e => { if(e.candidate) dmSend(CALL.dev, {t:'rtc', cid:id, ice:e.candidate.toJSON()}, false); };
