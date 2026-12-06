@@ -1216,7 +1216,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06x';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06y';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1259,7 +1259,10 @@ if(!store.get('forpost.perf1')){ S.sharp = Math.min(+S.sharp || 1.25, 1.25); sto
 // one world: the military base, and east of it a ruined radioactive street with bunker № 7 at its north end.
 // The bunker part is built in its own coordinates and shifted by BX metres to the east.
 const MAP = 'world', BX = 140;
-const BUNKER_ON = false;     // the radioactive street with bunker № 7 east of the base: switched off, set true to bring it back
+// the radioactive street with bunker № 7 east of the base: always built, but open (seen, solid, robots going there) only in the
+// radioactive world (waves 11–20); otherwise hidden behind a solid east wall. BUNKER_ON says whether it is open now
+const BUNKER_MAP = true;
+let BUNKER_ON = false;
 // creative: «?cr=<id>» — the map editor (its own walls, endless resources, no waves, everyone flies);
 // «?pm=<id>» — playing a map made in creative: its buildings stand at the start, then the usual waves
 const MODE = (() => { try { const q = new URLSearchParams(location.search), c = q.get('cr'), m = q.get('pm');
@@ -2353,6 +2356,7 @@ function screechSet(vol){
 }
 function slab(w, d, x, z, mat, y){ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat); m.rotation.x = -HALF_PI; m.position.set(x + WOX, y, z + WOZ); m.receiveShadow = true; scene.add(m); return m; }
 const PER = 70, GATE = 6;
+const EAST = {open:[], plug:null, plugCol:null, coil:null};     // the east gate to the bunker street (see bunkerSet)
 let barrier = null, rotor = null, flagGeo = null, flagBase = null;
 const radarHead = new THREE.Group(), RADAR = {waves:[]};
 {
@@ -2368,16 +2372,20 @@ const radarHead = new THREE.Group(), RADAR = {waves:[]};
   box(2*PER + 1, 4, 1, perMat, 0, 0, -PER);
   box(1, 4, 2*PER + 1, perMat, -PER, 0, 0);
   // east wall with a gate: the road to the bunker
-  if(BUNKER_ON){
+  if(BUNKER_MAP){
     box(PER - GATE + 0.5, 4, 1, texMat(TEX.concrete, 16, 1), PER, 0, -(PER + GATE)/2 - 0.25, {ry:HALF_PI});
     box(PER - GATE + 0.5, 4, 1, texMat(TEX.concrete, 16, 1), PER, 0, (PER + GATE)/2 + 0.25, {ry:HALF_PI});
-    slab(BX - 40 - PER + 4, 8, (PER - 2 + BX - 40)/2, 0, texMat(TEX.asphalt, (BX - 40 - PER)/8, 1), 0.03);
+    EAST.open.push(slab(BX - 40 - PER + 4, 8, (PER - 2 + BX - 40)/2, 0, texMat(TEX.asphalt, (BX - 40 - PER)/8, 1), 0.03));
+    EAST.plug = box(1, 4, 2*GATE + .5, texMat(TEX.concrete, 3, 1), PER, 0, 0); EAST.plug.userData.st = 0; EAST.plugCol = COLS[COLS.length - 1];
   } else box(1, 4, 2*PER + 1, perMat, PER, 0, 0);
   box(PER - GATE + 0.5, 4, 1, texMat(TEX.concrete, 16, 1), -(PER + GATE)/2 - 0.25, 0, PER);
   box(PER - GATE + 0.5, 4, 1, texMat(TEX.concrete, 16, 1), (PER + GATE)/2 + 0.25, 0, PER);
   { // concertina coil along the top of the wall
     const coil = mergeParts(coilParts(4, .36, 9, 0, 0, 8, 5, 3)), segs = [];     // light: 137 of these line the walls
-    for(let t = -PER + 2; t < PER; t += 4){ segs.push([t, -PER, 0], [-PER, t, 1]); if(!BUNKER_ON || Math.abs(t) > GATE + 1) segs.push([PER, t, 1]); if(Math.abs(t) > GATE + 1) segs.push([t, PER, 0]); }
+    const gap = [];
+    for(let t = -PER + 2; t < PER; t += 4){ segs.push([t, -PER, 0], [-PER, t, 1]); if(!BUNKER_MAP || Math.abs(t) > GATE + 1) segs.push([PER, t, 1]); else gap.push([PER, t, 1]); if(Math.abs(t) > GATE + 1) segs.push([t, PER, 0]); }
+    if(gap.length){ const gm = new THREE.InstancedMesh(coil, new THREE.MeshStandardMaterial({vertexColors:true, metalness:.75, roughness:.38}), gap.length), m4 = new THREE.Matrix4();
+      gap.forEach(([x, z, r], i) => gm.setMatrixAt(i, m4.makeRotationY(r ? HALF_PI : 0).setPosition(x, 4.36, z))); gm.frustumCulled = false; scene.add(gm); EAST.coil = gm; }
     const im = new THREE.InstancedMesh(coil, new THREE.MeshStandardMaterial({vertexColors:true, metalness:.75, roughness:.38}), segs.length), m4 = new THREE.Matrix4();
     segs.forEach(([x, z, r], i) => im.setMatrixAt(i, m4.makeRotationY(r ? HALF_PI : 0).setPosition(x, 4.36, z))); im.frustumCulled = false; im.castShadow = false; scene.add(im); BASE_INST.push(im);
   }
@@ -2792,7 +2800,8 @@ const radarHead = new THREE.Group(), RADAR = {waves:[]};
       let x, z; do { const a = rnd()*Math.PI*2, r = rr(88, 330); x = Math.cos(a)*r; z = Math.sin(a)*r; } while((Math.abs(x) < 80 && Math.abs(z) < 80) || (Math.abs(x) < 10 && z > 60) || (BUNKER_ON && x > 78));
       const s = rr(0.7, 1.4); q.setFromEuler(e.set(0, rnd()*6, 0));
       m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s*rr(.85, 1.2), s));
-      trunks.setMatrixAt(i, m4); crowns.setMatrixAt(i, m4); addCol(x - .3*s, x + .3*s, 0, 7*s, z - .3*s, z + .3*s, {tree:true});
+      trunks.setMatrixAt(i, m4); crowns.setMatrixAt(i, m4); const tc = addCol(x - .3*s, x + .3*s, 0, 7*s, z - .3*s, z + .3*s, {tree:true});
+      if(BUNKER_MAP && x > 66 && Math.abs(z) < 300) (BLOCK.eastTrees = BLOCK.eastTrees || []).push({i, m:m4.clone(), c:tc});
     }
     for(const im of [trunks, crowns]){ im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add(im); BASE_INST.push(im); }
     BLOCK.trees = {trunks, crowns, tg:trunks.geometry, cg:crowns.geometry};
@@ -2809,7 +2818,8 @@ const inBunker = q => BUNKER_ON && Math.abs(q.x - BX) < 8 && q.z < -48.7 && q.z 
 let DUST = null, DUSTV = null;
 const SCENE0 = scene, BUNKER_G = new THREE.Group(); BUNKER_G.position.x = BX; scene.add(BUNKER_G);
 WOX = BX;
-if(BUNKER_ON){
+const BK0 = {sc:SCENE0.children.length, col:COLS.length, sol:solids.length};
+if(BUNKER_MAP){
   const scene = BUNKER_G;     // things added straight to the scene in this block land in the shifted group
   const tex = {
     ash: canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#5d5b4c'; g.fillRect(0, 0, w, h);
@@ -3088,6 +3098,26 @@ if(BUNKER_ON){
   }
 }
 WOX = 0;
+const BUNK = {cols:COLS.slice(BK0.col), sols:solids.slice(BK0.sol), g2:new THREE.Group(), on:true};
+for(const o of SCENE0.children.slice(BK0.sc)) if(o !== DUST){ o.userData.st = 0; BUNK.g2.add(o); }
+SCENE0.add(BUNK.g2);
+// open or shut the street: its buildings, puddles and colliders, the east gate, the trees that stood where the street is
+function bunkerSet(on){
+  if(BUNK.on === on) return; BUNK.on = on; BUNKER_ON = on && BUNKER_MAP;
+  const tog = (c, en) => { if(!c) return; const k = COLS.indexOf(c); if(en && k < 0) COLS.push(c); if(!en && k >= 0) COLS.splice(k, 1); };
+  BUNKER_G.visible = BUNK.g2.visible = on; if(DUST) DUST.visible = false;
+  for(const c of BUNK.cols) tog(c, on);
+  for(const m of BUNK.sols){ const k = solids.indexOf(m); if(on && k < 0) solids.push(m); if(!on && k >= 0) solids.splice(k, 1); }
+  if(EAST.plug){ EAST.plug.visible = !on; tog(EAST.plugCol, !on); }
+  if(EAST.coil) EAST.coil.visible = !on;
+  for(const m of EAST.open) m.visible = on;
+  const T = BLOCK.trees;
+  if(T && BLOCK.eastTrees){ const z0 = new THREE.Matrix4().makeScale(0, 0, 0);
+    for(const t of BLOCK.eastTrees){ T.trunks.setMatrixAt(t.i, on ? z0 : t.m); T.crowns.setMatrixAt(t.i, on ? z0 : t.m); tog(t.c, !on); }
+    T.trunks.instanceMatrix.needsUpdate = T.crowns.instanceMatrix.needsUpdate = true; }
+  if(!on) try { P.rad = 0; $('rad').style.opacity = '0'; } catch(e){}
+}
+bunkerSet(false);
 function updateBunkerWorld(dt){
   if(DOOR.L){   // the blast door opens for a player (either of the two) standing at it or inside
     const near = q => Math.hypot(q.x - BX, q.z + 45.4) < 7 || inBunker(q);
@@ -9600,7 +9630,7 @@ function xmasTick(dt){
 // and the ground change: green sludge with glowing puddles, then black ash split by glowing lava
 const WORLDS = [
   {name:'Зимний мир'},
-  {name:'Радиоактивный мир', sub:'Волны 11–20. На 20-й волне — Радиоактивный Колосс',
+  {name:'Радиоактивный мир', sub:'Волны 11–20. Открылась улица к бункеру № 7, роботы идут и туда. Зелёные лужи жгут. На 20-й волне — Радиоактивный Колосс',
    fog:0x8a9a52, near:55, far:330, sky:0xc8e07a, gnd:0x3c4a1c, sun:0xd4ff8a, si:.6, flake:0xb6ff4a, fx:0x8aff3a},
   {name:'Лавовый мир', sub:'Волны 21–30 и дальше. На 30-й волне — Лавовый Колосс',
    fog:0x5c2a1a, near:50, far:300, sky:0xff9a5a, gnd:0x3a1a10, sun:0xff8a4a, si:.72, flake:0xff7a2a, fx:0xff6a1e}];
@@ -9615,6 +9645,7 @@ function worldApply(i){
     else { L.fog.setHex(W.fog); L.near = W.near; L.far = W.far; L.sky.setHex(W.sky); L.gnd.setHex(W.gnd); L.sun.setHex(W.sun); L.si = W.si; } });
   WORLD_U.value.x = i === 1 ? 1 : 0; WORLD_U.value.y = i === 2 ? 1 : 0;
   try { SNOWF.mat.color.setHex(W.flake || 0xffffff); } catch(e){}
+  bunkerSet(i === 1);
   worldDecor(i);
   WORLD.i = i; lookK = -1; try { updateLook(P.pos.x); } catch(e){}
 }
@@ -9652,6 +9683,21 @@ function decorBuild(w){
     inst(new THREE.CylinderGeometry(.36, .36, .02, 14), basic(0x7dff2a), pts.length, k => { const [x, z, lie, ry] = pts[k]; e.set(lie ? HALF_PI : 0, ry, 0); q.setFromEuler(e); v.set(0, .46, 0).applyQuaternion(q).add(new THREE.Vector3(x, lie ? .4 : .45, z)); sc.set(1, 1, 1); });
     const pud = new THREE.CircleGeometry(1, 18).rotateX(-HALF_PI);
     inst(pud, basic(0x5aff1a, {transparent:true, opacity:.75, depthWrite:false}), pts.length, k => { const [x, z] = pts[k]; q.identity(); v.set(x + .8, .03, z + .5); sc.set(RR(1, 2.4), 1, RR(.8, 1.8)); D.spots.push([x + .8, z + .5]); });
+    // acid puddles on the base itself, as on the radioactive street of the first versions: they glow, crackle and burn whoever steps in
+    { const pm = new THREE.MeshStandardMaterial({color:0x2c7a16, emissive:0x55ff22, emissiveIntensity:.95, roughness:.12, metalness:.1, transparent:true, opacity:.93, defines:{NOSNOW:''}});
+      const gt = glowTex('rgba(150,255,90,.9)', 'rgba(60,255,30,0)'); let made = 0;
+      for(let k = 0; k < 300 && made < 10; k++){
+        const x = RR(-62, 62), z = RR(-64, 62), r = RR(1.4, 2.6);
+        if(Math.hypot(x, z + 36) < 10 || Math.abs(x) < 8 || Math.hypot(x - 16, z - 6) < 10 || (Math.abs(x) < 14 && z > -62 && z < -42)) continue;
+        if(COLS.some(c => c.y0 < .6 && c.y1 > .2 && x + r + 1 > c.x0 && x - r - 1 < c.x1 && z + r + 1 > c.z0 && z - r - 1 < c.z1)) continue;
+        if(PUDDLES.some(q => Math.hypot(q.x - x, q.z - z) < q.r + r + 4)) continue;
+        const sh = new THREE.Shape(), n = 18;
+        for(let j = 0; j <= n; j++){ const a = j/n*Math.PI*2, q = j === 0 || j === n ? r : r*RR(.82, 1.12); j ? sh.lineTo(Math.cos(a)*q, Math.sin(a)*q) : sh.moveTo(Math.cos(a)*q, Math.sin(a)*q); }
+        const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), pm); m.rotation.x = -HALF_PI; m.position.set(x, .05, z); m.receiveShadow = true; g.add(m);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({map:gt, color:0x8dff5a, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:.55}));
+        sp.scale.set(r*3.4, r*1.6, 1); sp.position.set(x, .7, z); g.add(sp);
+        PUDDLES.push({x, z, r}); PGLOW.push({s:sp, base:.55, ph:R()*6}); D.spots.push([x, z]); made++;
+      } }
     // radiation signs on posts just outside the fence
     const sign = canvasTex(128, 112, (c, W, H) => { c.fillStyle = '#111'; c.beginPath(); c.moveTo(W/2, 2); c.lineTo(W - 2, H - 2); c.lineTo(2, H - 2); c.closePath(); c.fill();
       c.fillStyle = '#f2c81a'; c.beginPath(); c.moveTo(W/2, 14); c.lineTo(W - 12, H - 8); c.lineTo(12, H - 8); c.closePath(); c.fill();
