@@ -563,9 +563,11 @@ input.txt:focus{outline:2px solid var(--accent);outline-offset:1px}
 .tb.who{width:64px;height:64px;right:calc(var(--r) + 110px);bottom:calc(var(--b) + 168px)}
 .tb.ctx{background:rgba(217,185,62,.3);border-color:var(--accent);animation:ctxin .25s ease-out}
 @keyframes ctxin{from{transform:scale(.6);opacity:0}}
-.tb.bx,.tb.bf,.tb.bk{display:none}
-.tc.build .tb.bx,.tc.build .tb.bf,.tc.build .tb.bk{display:grid}
-.tb.bk{width:60px;height:60px;right:calc(var(--r) + 258px);bottom:calc(var(--b) + 92px)}
+.tb.bx,.tb.bf{display:none}
+.tc.build .tb.bx,.tc.build .tb.bf{display:grid}
+.tb.bk{width:58px;height:58px;right:calc(var(--r) + 25px);bottom:calc(var(--b) + 190px)}
+.tc.car .tb.bk,.tc.heli .tb.bk{display:none}
+.tc.dig .tb.fire{background:rgba(140,96,48,.65);border-color:rgba(230,180,110,.7)}
 .tc.build .tb.use,.tc.build .tb.fix,.tc.build .tb.scrap,.tc.build .tb.jump{display:none}
 .tb.dn{width:70px;height:70px;right:calc(var(--r) + 120px);bottom:calc(var(--b) + 84px)}
 .tc.car .tb.rel,.tc.car .tb.bld,.tc.heli .tb.rel,.tc.heli .tb.bld{display:none}
@@ -765,7 +767,7 @@ nav{gap:12px}
     <button class="tb arr ar" data-a="ArrowRight" aria-label="Вправо"><b>▶</b></button>
     <button class="tb bx" data-a="KeyX"><b>Убрать</b></button>
     <button class="tb bf" data-a="KeyF"><b>Чинить</b><small>стену</small></button>
-    <button class="tb bk" data-a="KeyK"><b>Копать</b><small>землю</small></button>
+    <button class="tb bk" data-a="KeyK" id="tDig"><b>Копать</b><small>лопата</small></button>
     <div class="lside" id="lside"><button class="tb" data-a="chat" aria-label="Чат">💬</button><button class="tb" data-a="mic" id="tMic" aria-label="Микрофон: держать и говорить">🎤</button></div>
     <div class="side">
       <button class="tb" data-a="menu" aria-label="Пауза">❚❚</button>
@@ -1214,7 +1216,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06q';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06r';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -3208,8 +3210,13 @@ function makeSoldier(pal = {}){
   Cy(.014, .014, .34, gunM, 0, .015, .55, rifle, HALF_PI);
   Cy(.022, .022, .15, gunM, 0, .085, .12, rifle, HALF_PI);
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, .015, .74); rifle.add(muzzle);
+  // a spade held in both hands in front, blade down: shown only while digging (K)
+  const shovel = new THREE.Group(); shovel.position.set(0, 1.02, .34); shovel.visible = false; root.add(shovel);
+  { const wood = m(0x8a5a2b, .8), steel = m(0x8f969c, .4, .6);
+    Cy(.022, .022, 1.0, wood, 0, -.2, 0, shovel); B(.16, .035, .035, wood, 0, .31, 0, shovel);
+    Cy(.03, .026, .12, steel, 0, -.72, 0, shovel); B(.24, .3, .02, steel, 0, -.92, 0, shovel); }
   root.traverse(o => { if(o.isMesh) o.receiveShadow = true; });
-  return {root, legs, arms, head, lens, rifle, muzzle};
+  return {root, legs, arms, head, lens, rifle, muzzle, shovel};
 }
 // ---------- the robots: each is a rig of pivot groups (hip → knee → foot, shoulder → elbow) dressed in boxes and cylinders ----------
 const pm = (color, o = {}) => texMat(TEX.panel, 1, 1, {color, metalness:.4, roughness:.42, envMapIntensity:.9, ...o});
@@ -3859,7 +3866,7 @@ function mkScout(){
 
 const tname = T => T.name || CHARS[T.c].name;
 // pose a rig: walk phase, how much it walks (0..1), in the air, the placing gesture, build mode
-function animateRig(R, walk, amt, air, place, building, pitchV){
+function animateRig(R, walk, amt, air, place, building, pitchV, dig = -1){
   if(R.update){ R.update(R, walk, amt, air); return; }
   for(const L of R.legs){ const ph = L.s > 0 ? 0 : Math.PI;
     const hx = air ? (L.s > 0 ? -0.6 : 0.2)*R.legSwing/0.75 : -Math.sin(walk + ph)*R.legSwing*amt;
@@ -3871,7 +3878,12 @@ function animateRig(R, walk, amt, air, place, building, pitchV){
     A.sh.rotation.z = A.s*(R.armOut + air*0.2*R.armSwing);
     A.el.rotation.x = R.elBase - 0.35*amt*R.armSwing;
   }
-  if(R.gunPose){
+  if(R.shovel) R.shovel.visible = dig >= 0;
+  if(R.gunPose && dig >= 0){
+    R.rifle.visible = false; const k = Math.sin(dig*Math.PI);
+    for(const A of R.arms){ A.sh.rotation.set(-0.75 + k*0.45, 0, A.s*-0.12); A.el.rotation.x = -0.5 - k*0.3; }
+    R.shovel.rotation.x = -0.35 - k*0.75; R.shovel.position.y = 1.02 - k*0.12;
+  } else if(R.gunPose){
     R.rifle.visible = !building;
     if(!building){ for(const A of R.arms){
       if(A.s < 0){ A.sh.rotation.set(-0.35 - R.recoil*0.3, 0, -0.12); A.el.rotation.x = -1.35; }
@@ -4804,7 +4816,7 @@ let yaw = 0, pitch = 0.32, dist = 5.5, distWant = 5.5, lookT = -9;   // lookT: w
 let SH_FPV = null;     // the shahed this player steers by hand
 const PITCH_MIN = () => S.fp || SH_FPV ? -1.35 : -0.45, PITCH_MAX = () => S.fp ? 1.35 : 1.25;
 function setView(fp){ S.fp = !!fp; if(!S.fp) pitch = clamp(pitch, -0.45, 1.25); store.set('forpost.settings', S); syncSettings && syncSettings(); toast(S.fp ? 'Вид от первого лица' : 'Вид от третьего лица'); sfx('tick'); }
-let build = false, sel = 0, rot = 0;
+let build = false, sel = 0, rot = 0, DIGM = false;     // DIGM: the shovel in hands (K)
 addEventListener('keydown', e => {
   if(state !== 'play'){ if(e.code === 'Escape'){ if($('pMain').hidden) showPanel('pMain'); else if(started) startPlay(); } return; }
   if(e.code === 'Enter' && NET.on){ e.preventDefault(); openChat(); return; }
@@ -4826,7 +4838,7 @@ function keyAction(code){
   else if(e.code === 'KeyX' && P.dead <= 0 && !SH_FPV && !DRIVE && nearStation() >= 0) shahedFix(nearStation());
   else if(e.code === 'KeyX' && P.dead <= 0 && !PILOT && !P.repair && !DRIVE){ const w = nearWreck(); if(w) startScrap(w); }
   else if(e.code === 'KeyF' && build) repairAim();
-  else if(e.code === 'KeyK' && build) digAction();
+  else if(e.code === 'KeyK') setDig(!DIGM);
   else if(e.code === 'KeyF' && P.dead <= 0 && !SH_FPV && nearStation() >= 0) shahedUse(nearStation(), true);
   else if(e.code === 'KeyF' && P.dead <= 0 && !PILOT && !P.repair){ const w = nearWreck(); if(w) startRepair(w); }
   else if(e.code === 'KeyT' && G.phase === 'build' && !CR){ if(NET.guest) netSend({t:'wave'}); else G.timer = 0; }
@@ -5037,7 +5049,9 @@ function touchLabels(){
   // only the words change: replacing the elements under a finger would lose its «finger up»
   const say = (id, b, sm) => { const el = $(id); el.querySelector('b').textContent = b; const s_ = el.querySelector('small'); if(s_) s_.textContent = sm || ''; };
   const car = DRIVE && !DRIVE.D.heli, heli = DRIVE && DRIVE.D.heli;
-  say('tFire', car ? '▲' : build ? 'Стена' : 'Огонь', car ? 'вперёд' : build ? 'поставить' : 'держать');
+  $('tc').classList.toggle('dig', DIGM);
+  say('tFire', car ? '▲' : build ? 'Стена' : DIGM ? 'Копать' : 'Огонь', car ? 'вперёд' : build ? 'поставить' : 'держать');
+  say('tDig', DIGM ? 'Оружие' : 'Копать', DIGM ? 'убрать лопату' : 'лопата');
   say('tJump', car ? '▼' : heli ? 'Вверх' : 'Прыжок', car ? 'назад' : heli ? 'держать' : '');
   say('tRel', build ? 'Повернуть' : 'Заряд');
   say('tBld', build ? 'Оружие' : 'Строить');
@@ -5311,8 +5325,9 @@ function updateGhost(){
       else { const a = null, w = nearWreck(), h = w ? null : nearHatch(), n = w || h ? null : nearSlot();
         t = h ? (h.open ? 'E — закрыть люк' + (onLadder(P.pos) ? ' · вперёд или пробел — лезть' : '') : 'E — открыть люк') : a ? `E — залезть в робота: ${tname(a.T)}` : w ? (allies.length >= ALLY_MAX ? `${tname(w.T)}: починить нельзя — союзников уже ${allies.length}, это предел` : `F — починить: ${tname(w.T)} (⚙ ${repairCost(w)}) — потом в него можно залезть`) : n ? (n.dyn ? `E — надеть костюм: ${CHARS[n.i].name}` : `E — пересесть: ${CHARS[n.i].name}`) : ''; }
     }
-    if(DIG.box) DIG.box.visible = false;
-    if(TOUCH && !P.repair) t = '';     // on a phone the yellow buttons say it
+    if(DIGM){ digShowAim(); if(!P.repair) t = DIG.why || 'ЛКМ — копать · держать — подряд · K — к оружию'; }
+    else if(DIG.box) DIG.box.visible = false;
+    if(TOUCH && !P.repair && !DIGM) t = '';     // on a phone the yellow buttons say it
     if($('tip').textContent !== t) $('tip').textContent = t;
     return;
   }
@@ -5398,13 +5413,23 @@ function digWhy(i, j, k, by){
   for(const b of built){ if(b.col.y0 <= y1 + .02 && b.col.y1 >= y0 - .02 && overlap2(grow(cb, .1), b.col)) return 'Мешает постройка'; }
   return '';
 }
-function digAction(){
+// K: the weapon is put away, a shovel in hands; the left button (or «Копать» on a phone) digs, held — digs on and on
+function setDig(on){
+  if(on && (NET.hub || DRIVE || PILOT || P.dead > 0)) return;
+  setBuild(false); DIGM = on; firing = false; aimWall = null;
+  if(on){ $('mode').classList.add('build'); $('modeName').textContent = 'КОПАТЬ';
+    $('hint').innerHTML = '<kbd>ЛКМ</kbd> копать · держать — копать подряд<br><kbd>K</kbd> к оружию · <kbd>B</kbd> строить (колонны — <kbd>=</kbd>)'; }
+  else if(DIG.box) DIG.box.visible = false;
+  sfx('tick'); touchLabels();
+}
+function digAction(hold){
   if(DIG.cd > 0 || P.dead > 0 || DRIVE || NET.hub) return;
+  const err = m => { if(!hold || time - (DIG.errT || 0) > 1.5){ DIG.errT = time; toast(m, true); sfx('err'); } DIG.cd = .3; };
   const a = digAim();
-  if(!a){ toast('Наведите прицел на землю', true); sfx('err'); return; }
+  if(!a){ err('Наведите прицел на землю'); return; }
   const why = digWhy(a.i, a.j, a.k, P.pos);
-  if(why){ toast(why, true); sfx('err'); return; }
-  DIG.cd = .3; P.place = 1;
+  if(why){ err(why); return; }
+  DIG.cd = .4; P.place = 1; P.dig = 1;
   if(NET.guest){ netSend({t:'dig', c:[a.i, a.j, a.k]}); digFx(a.i, a.j, a.k); return; }
   digCell(a.i, a.j, a.k);
 }
@@ -5467,10 +5492,11 @@ function digBuild(){
 }
 // the frame of the cell that K would dig, in building mode
 function digShowAim(){
+  DIG.why = '';
   if(!DIG.box){ DIG.box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4, 3, 4)), new THREE.LineBasicMaterial({color:0xd9a35a, transparent:true, opacity:.55, depthTest:false}));
     DIG.box.renderOrder = 3; DIG.box.visible = false; scene.add(DIG.box); }
   if((DIG.aimT = (DIG.aimT || 0) - 1) > 0) return; DIG.aimT = 4;
-  const a = aimWall ? null : digAim(), ok = a && !digWhy(a.i, a.j, a.k, P.pos);
+  const a = aimWall ? null : digAim(), why = a ? digWhy(a.i, a.j, a.k, P.pos) : 'Наведите прицел на землю', ok = a && !why; DIG.why = why;
   DIG.box.visible = !!ok; if(ok) DIG.box.position.set(a.i*4 + 2, -3*a.k - 1.5, a.j*4 + 2);
 }
 // which tunnel cells have nothing holding their ceiling: per layer, the distance (through dug cells) from an open shaft or a prop
@@ -5519,7 +5545,8 @@ function digBury(){
 }
 function digTick(dt){
   if(DIG.dirty) digBuild();
-  DIG.cd = Math.max(0, DIG.cd - dt);
+  DIG.cd = Math.max(0, DIG.cd - dt); P.dig = Math.max(0, (P.dig || 0) - dt*2.6);
+  if(DIGM && (DRIVE || PILOT || P.dead > 0 || NET.hub || build)){ if(build) DIGM = false; else setDig(false); }
   if(!DIG.set.size) return;
   // dust trickling from cracked ceilings, and the creak of the earth
   if(DIG.crack.size && (DIG.fx -= dt) <= 0){ DIG.fx = .18;
@@ -6398,7 +6425,7 @@ function damagePlayer(d, quiet){
   P.hp -= d; if(!quiet) P.hurt = Math.min(1, P.hurt + d/P.maxHp*3 + .15);
   if(P.hp <= 0 && PILOT){ pilotOut(true); return; }
   if(P.hp <= 0){
-    P.hp = 0; P.dead = 3.6; firing = false; if(build) setBuild(false); QT.died = true;
+    P.hp = 0; P.dead = 3.6; firing = false; if(build) setBuild(false); DIGM = false; QT.died = true;
     if(DRIVE) vehExit(true);
     deathShow(!NET.on);
     burst(P.pos.x, P.pos.y + 1, P.pos.z, 30, 0xff6a3a, 6, 1); sfx('boom');
@@ -6821,7 +6848,8 @@ function updateGame(dt){
   if(P.reload > 0){ P.reload -= dt; if(P.reload <= 0){ P.reload = 0; P.ammo = curW().mag; } }
   if(P.dead > 0){ P.dead -= dt; if(P.dead <= 0){ if(NET.on){ P.dead = 1e9; deathReady(); } else playerLost(); } }   // online: stay dead until «Заново» on the death screen
   else if(G.phase === 'build' && P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + P.maxHp*0.05*dt);
-  if(firing && !build && !SH_FPV){ if(DRIVE){ if(DRIVE.D.heli && DRIVE.p.y > .5) vehFire(DRIVE, dt); } else if(HOLD){ dropItem(true); firing = false; } else playerFire(); }
+  if(firing && DIGM && !build) digAction(true);
+  else if(firing && !build && !SH_FPV){ if(DRIVE){ if(DRIVE.D.heli && DRIVE.p.y > .5) vehFire(DRIVE, dt); } else if(HOLD){ dropItem(true); firing = false; } else playerFire(); }
   updateRepair(dt);
   if(hitT > 0){ hitT -= dt; if(hitT <= 0) $('cross').classList.remove('hit'); }
   if(BUNKER_ON) updateRadiation(dt);
@@ -7001,12 +7029,13 @@ function renderBar(){
 }
 function setBuild(on){
   if(on && NET.hub) return;
+  if(on) DIGM = false;
   build = on; firing = false;
   $('mode').classList.toggle('build', on); $('modeName').textContent = on ? 'СТРОИТЕЛЬСТВО' : 'БОЙ';
   $('bar').classList.toggle('dim', !on);
   $('hint').innerHTML = on
-    ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить · <kbd>K</kbd> копать<br><kbd>R</kbd> повернуть · <kbd>1–0, −, =</kbd> тип · <kbd>B</kbd> к оружию'
-    : '<kbd>ЛКМ</kbd> огонь · <kbd>R</kbd> перезарядка · <kbd>B</kbd> строить<br><kbd>F</kbd> починить робота<br><kbd>Q</kbd> ремонтный робот · <kbd>G</kbd> союзники';
+    ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить · <kbd>K</kbd> лопата<br><kbd>R</kbd> повернуть · <kbd>1–0, −, =</kbd> тип · <kbd>B</kbd> к оружию'
+    : '<kbd>ЛКМ</kbd> огонь · <kbd>R</kbd> перезарядка · <kbd>B</kbd> строить · <kbd>K</kbd> копать<br><kbd>F</kbd> починить робота<br><kbd>Q</kbd> ремонтный робот · <kbd>G</kbd> союзники';
   if(!on){ ghost.visible = false; $('tip').textContent = ''; }
   renderBar(); touchLabels();
 }
@@ -9071,7 +9100,7 @@ function updatePlayer(dt){
 
   // facing: where we walk, or where the camera looks while building
   let want = P.face;
-  if(build || P.aimT > 0 || firing || HOLD) want = Math.atan2(fwd.x, fwd.z);
+  if(build || DIGM || P.aimT > 0 || firing || HOLD) want = Math.atan2(fwd.x, fwd.z);
   else if(moving) want = Math.atan2(move.x, move.z);
   let d = want - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d*Math.min(1, 12*dt);
   heroGroup.position.copy(p); heroGroup.rotation.y = P.face;
@@ -9082,7 +9111,7 @@ function updatePlayer(dt){
   P.walk += dt*hs*rig.stride;
   const air = P.onGround ? 0 : 1;
   P.place = Math.max(0, P.place - dt*3);
-  animateRig(rig, P.walk, amt, air, P.place, build, pitch);
+  animateRig(rig, P.walk, amt, air, P.place, build || DIGM, pitch, DIGM ? (P.dig || 0) : -1);
   rig.root.rotation.x = rig.lean + (run && moving ? 0.12 : 0.02*amt)*(rig.h > 3 ? 0.35 : 1);
   const aiming = rig.hands && (P.aimT > 0 || firing) && !build;
   if(rig.jets) poseFlight(rig, !P.onGround, Math.hypot(P.vel.x, P.vel.z), dt, aiming);
