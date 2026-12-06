@@ -459,7 +459,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .touch .hubhint .nt{display:none}
 .touch .hubhint{bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + 54px);font-size:12px}
 .hub .phase,.hub .bar,.hub .vitals,.hub .inv,.hub .hint,.hub .feed,.hub #wallCount,.hub #res,.hub .mode .dot,.hub #modeName{display:none !important}
-.hub .tb.fire,.hub .tb.rel,.hub .tb.bld,.hub .tb.bx,.hub .tb.bf,.hub #tMore{display:none !important}
+.hub .tb.fire,.hub .tb.rel,.hub .tb.bld,.hub .tb.bx,.hub .tb.bf,.hub .tb.bk,.hub #tMore{display:none !important}
 .card.wide{width:min(860px,100%)}
 .lobby{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 @media (max-width:720px){.lobby{grid-template-columns:1fr}}
@@ -559,8 +559,9 @@ input.txt:focus{outline:2px solid var(--accent);outline-offset:1px}
 .tb.who{width:64px;height:64px;right:calc(var(--r) + 110px);bottom:calc(var(--b) + 168px)}
 .tb.ctx{background:rgba(217,185,62,.3);border-color:var(--accent);animation:ctxin .25s ease-out}
 @keyframes ctxin{from{transform:scale(.6);opacity:0}}
-.tb.bx,.tb.bf{display:none}
-.tc.build .tb.bx,.tc.build .tb.bf{display:grid}
+.tb.bx,.tb.bf,.tb.bk{display:none}
+.tc.build .tb.bx,.tc.build .tb.bf,.tc.build .tb.bk{display:grid}
+.tb.bk{width:60px;height:60px;right:calc(var(--r) + 258px);bottom:calc(var(--b) + 92px)}
 .tc.build .tb.use,.tc.build .tb.fix,.tc.build .tb.scrap,.tc.build .tb.jump{display:none}
 .tb.dn{width:70px;height:70px;right:calc(var(--r) + 120px);bottom:calc(var(--b) + 84px)}
 .tc.car .tb.rel,.tc.car .tb.bld,.tc.heli .tb.rel,.tc.heli .tb.bld{display:none}
@@ -760,6 +761,7 @@ nav{gap:12px}
     <button class="tb arr ar" data-a="ArrowRight" aria-label="Вправо"><b>▶</b></button>
     <button class="tb bx" data-a="KeyX"><b>Убрать</b></button>
     <button class="tb bf" data-a="KeyF"><b>Чинить</b><small>стену</small></button>
+    <button class="tb bk" data-a="KeyK"><b>Копать</b><small>землю</small></button>
     <div class="lside" id="lside"><button class="tb" data-a="chat" aria-label="Чат">💬</button><button class="tb" data-a="mic" id="tMic" aria-label="Микрофон: держать и говорить">🎤</button></div>
     <div class="side">
       <button class="tb" data-a="menu" aria-label="Пауза">❚❚</button>
@@ -1178,7 +1180,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06m';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06n';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1322,7 +1324,71 @@ function roofTick(dt){
   let sig = COLS.length*7 + ROOMS.length*131; try { for(const b of built) sig += b.id*13 + Math.round(b.y*10); } catch(e){}
   if(sig !== ROOF.sig){ ROOF.sig = sig; roofBuild(); }
 }
-const SNOW_OBC = function(sh){ sh.uniforms.uSnowAmt = this.userData.snowU; sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.fragmentShader = 'uniform float uSnowAmt;\n' + sh.fragmentShader; };
+// ---------- digging: under the ground is earth in cells 4×4 m wide (the build grid) and 3 m deep (a wall's height), 4 layers down ----------
+// DIG.set holds the cells dug out, "i,j,k": x from 4i to 4i+4, z from 4j to 4j+4, y from -3k-3 to -3k. The ground has a hole cut in it
+// (in the shader: every surface lying at ground level over a dug top cell is not drawn), the earth's faces round the dug cells are one mesh
+const DIG = {set:new Set(), N:4, ver:0, data:new Uint8Array(160*160*4), tex:null, crack:new Map(), dirty:false, cd:0, t:0, fx:0, warnT:0, mesh:null, mat:null, box:null};
+const DIG_U = {tex:{value:null}, b:{value:new THREE.Vector4(0, 0, 0, 0)}};
+THREE.ShaderChunk.common += '\nvarying vec3 vDigW;\n';
+THREE.ShaderChunk.project_vertex += '\n{ vec4 dgW = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n  dgW = instanceMatrix * dgW;\n#endif\n  vDigW = ( modelMatrix * dgW ).xyz; }\n';
+THREE.ShaderChunk.aomap_pars_fragment = 'uniform sampler2D uDig; uniform vec4 uDigB;\n' + THREE.ShaderChunk.aomap_pars_fragment;
+THREE.ShaderChunk.aomap_fragment = `#ifndef NODIG
+{ vec2 dgUv = ( vDigW.xz - uDigB.xy ) * uDigB.zw;
+  if( dgUv.x > 0.0 && dgUv.x < 1.0 && dgUv.y > 0.0 && dgUv.y < 1.0 && vDigW.y > -0.06 && vDigW.y < 0.09 && texture2D( uDig, dgUv ).r > 0.5 ) discard; }
+#endif
+` + THREE.ShaderChunk.aomap_fragment;
+{ const f = THREE.Material.prototype.onBeforeCompile; THREE.Material.prototype.onBeforeCompile = function(sh){ f.call(this, sh); sh.uniforms.uDig = DIG_U.tex; sh.uniforms.uDigB = DIG_U.b; }; }
+const digKey = (i, j, k) => i + ',' + j + ',' + k;
+const digSolid = (i, j, k) => k >= DIG.N || !DIG.set.has(digKey(i, j, k));
+const digCellOf = (x, z) => [Math.floor(x/4), Math.floor(z/4)];
+// the ground at this spot is over a dug top cell (the flat ground there is a hole)
+function digHoleAt(p){ if(!DIG.set.size || p.y < -0.1 || p.y > 0.12) return false; const [i, j] = digCellOf(p.x, p.z); return !digSolid(i, j, 0); }
+// the highest earth surface at (x, z) that is not above y
+function digFloor(x, z, y){
+  if(!DIG.set.size) return 0;
+  const [i, j] = digCellOf(x, z);
+  for(let k = 0; k <= DIG.N; k++) if(digSolid(i, j, k) && -3*k <= y + 1e-6) return -3*k;
+  return -3*DIG.N;
+}
+// solid earth at this point
+function digIn(x, y, z){ if(y >= 0 || !DIG.set.size) return false; const [i, j] = digCellOf(x, z); return digSolid(i, j, Math.floor(-y/3)); }
+// push a body (radius r, feet at y, height h, steps up to st) out of the earth walls round it
+function digPush(p, r, y, h, st){
+  if(!DIG.set.size || y + st >= 0) return;
+  const i0 = Math.floor((p.x - r)/4), i1 = Math.floor((p.x + r)/4), j0 = Math.floor((p.z - r)/4), j1 = Math.floor((p.z + r)/4);
+  for(let k = 0; k < DIG.N; k++){
+    const top = -3*k, bot = top - 3; if(top <= y + st || bot >= y + h) continue;
+    for(let i = i0; i <= i1; i++) for(let j = j0; j <= j1; j++){ if(!digSolid(i, j, k)) continue; pushBox(p, r, i*4, i*4 + 4, j*4, j*4 + 4); }
+  }
+}
+function pushBox(p, r, x0, x1, z0, z1){
+  if(p.x + r < x0 || p.x - r > x1 || p.z + r < z0 || p.z - r > z1) return;
+  const cx = clamp(p.x, x0, x1), cz = clamp(p.z, z0, z1), dx = p.x - cx, dz = p.z - cz, d2 = dx*dx + dz*dz;
+  if(d2 >= r*r) return;
+  if(d2 > 1e-8){ const d = Math.sqrt(d2); p.x = cx + dx/d*r; p.z = cz + dz/d*r; }
+  else { const l = p.x - x0, rr_ = x1 - p.x, f = p.z - z0, b = z1 - p.z, mn = Math.min(l, rr_, f, b);
+    if(mn === l) p.x = x0 - r; else if(mn === rr_) p.x = x1 + r; else if(mn === f) p.z = z0 - r; else p.z = z1 + r; }
+}
+// robots keep out of pits: a dug top cell is like a wall to them
+function digPit(p, r){
+  if(!DIG.set.size) return;
+  const i0 = Math.floor((p.x - r)/4), i1 = Math.floor((p.x + r)/4), j0 = Math.floor((p.z - r)/4), j1 = Math.floor((p.z + r)/4);
+  for(let i = i0; i <= i1; i++) for(let j = j0; j <= j1; j++) if(!digSolid(i, j, 0)) pushBox(p, r, i*4, i*4 + 4, j*4, j*4 + 4);
+}
+function digPitAt(x, z, r){
+  if(!DIG.set.size) return false;
+  for(let i = Math.floor((x - r)/4); i <= Math.floor((x + r)/4); i++) for(let j = Math.floor((z - r)/4); j <= Math.floor((z + r)/4); j++) if(!digSolid(i, j, 0)) return true;
+  return false;
+}
+// earth between two points (one of them under the ground): nobody sees or shoots through it
+const EARTH_COL = {x0:0, x1:0, y0:0, y1:0, z0:0, z1:0, earth:true};
+function digLos(a, b){
+  if(!DIG.set.size || (a.y > -0.1 && b.y > -0.1)) return false;
+  const n = Math.ceil(a.distanceTo(b)/0.6);
+  for(let s = 1; s < n; s++){ const f = s/n; if(digIn(a.x + (b.x - a.x)*f, a.y + (b.y - a.y)*f, a.z + (b.z - a.z)*f)) return true; }
+  return false;
+}
+const SNOW_OBC = function(sh){ sh.uniforms.uSnowAmt = this.userData.snowU; sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.uniforms.uDig = DIG_U.tex; sh.uniforms.uDigB = DIG_U.b; sh.fragmentShader = 'uniform float uSnowAmt;\n' + sh.fragmentShader; };
 function snowLayer(root){
   const u = {value:1}, copies = new Map();
   root.traverse(o => {
@@ -4682,7 +4748,7 @@ function collideXZ(p){
   }
 }
 function groundAt(p){
-  let g = 0; const r = P.r*0.7;
+  let g = DIG.set.size ? digFloor(p.x, p.z, p.y + P.step) : 0; const r = P.r*0.7;
   for(const c of COLS){ if(c.y1 > p.y + P.step || c.y1 <= g || passable(c)) continue; if(p.x + r < c.x0 || p.x - r > c.x1 || p.z + r < c.z0 || p.z - r > c.z1) continue; g = c.y1; }
   return g;
 }
@@ -4716,9 +4782,9 @@ addEventListener('keydown', e => {
   if(e.code === 'Space') e.preventDefault();
 });
 function keyAction(code){
-  if(NET.hub && /^(KeyB|KeyT|KeyQ|KeyG|KeyR|KeyX|KeyF|Digit\d|Minus|Equal)$/.test(code)) return;     // the lobby: just walking and talking
+  if(NET.hub && /^(KeyB|KeyT|KeyQ|KeyG|KeyR|KeyX|KeyF|KeyK|Digit\d|Minus|Equal)$/.test(code)) return;     // the lobby: just walking and talking
   const e = {code};
-  if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|Digit\d|Minus|Equal)$/.test(e.code)) return;
+  if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|KeyK|Digit\d|Minus|Equal)$/.test(e.code)) return;
   if(e.code === 'KeyB'){ setBuild(!build); }
   else if(e.code === 'KeyR'){ if(build){ rot = WT[sel].kind === 'stairs' || WT[sel].kind === 'ramp' ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
   else if(/^(Digit[0-9]|Minus|Equal)$/.test(e.code)){ const i = e.code === 'Equal' ? 11 : e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : +e.code[5] - 1; if(i < WT.length){ sel = i; if(!build) setBuild(true); renderBar(); sfx('tick'); } }
@@ -4726,6 +4792,7 @@ function keyAction(code){
   else if(e.code === 'KeyX' && P.dead <= 0 && !SH_FPV && !DRIVE && nearStation() >= 0) shahedFix(nearStation());
   else if(e.code === 'KeyX' && P.dead <= 0 && !PILOT && !P.repair && !DRIVE){ const w = nearWreck(); if(w) startScrap(w); }
   else if(e.code === 'KeyF' && build) repairAim();
+  else if(e.code === 'KeyK' && build) digAction();
   else if(e.code === 'KeyF' && P.dead <= 0 && !SH_FPV && nearStation() >= 0) shahedUse(nearStation(), true);
   else if(e.code === 'KeyF' && P.dead <= 0 && !PILOT && !P.repair){ const w = nearWreck(); if(w) startRepair(w); }
   else if(e.code === 'KeyT' && G.phase === 'build' && !CR){ if(NET.guest) netSend({t:'wave'}); else G.timer = 0; }
@@ -5090,7 +5157,7 @@ function dropWall(b){
   b.dead = true;
 }
 function supported(b){
-  if(b.y < 0.01) return true;
+  if(b.y < 0.01 && (b.y > -0.01 || digGrounded(b))) return true;
   return built.some(o => o !== b && !WT[o.t].wire && Math.abs(o.col.y1 - b.y) < 0.01 && touches(o, b.t, b.col, b.r, true));
 }
 // remove everything left hanging in the air; returns how many fell
@@ -5111,7 +5178,7 @@ function loadWalls(){ const list = store.get(KEY + '.walls'); if(Array.isArray(l
 function computeAim(){
   aim = null; aimWall = null;
   raycaster.setFromCamera(CENTER, camera); raycaster.near = 0; raycaster.far = rig.camDist + 35;
-  const hit = raycaster.intersectObjects(rayTargets, false)[0];
+  const hit = raycaster.intersectObjects(rayTargets, false).find(h => h.object.userData.built || h.object.userData.dig || !digHoleAt(h.point));
   if(!hit) return;
   if(hit.object.userData.built) aimWall = hit.object.userData.built;
   const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
@@ -5125,15 +5192,16 @@ function computeAim(){
   else { x = Math.round(p.x/4)*4; z = Math.floor(p.z/4)*4 + 2; }
   const f = w.cell ? {x0:x - 2, x1:x + 2, z0:z - 2, z1:z + 2} : footprint(t, x, z, r);
   // stand on the highest piece below the aimed point (aim at a wall to stack on top of it, or to lay a floor on the walls)
-  let y = 0;
+  let y = digBase(p);
   // a floor, stairs or hatch aimed at the ground stays on the ground; aimed at a wall it goes on top of it
-  if(!((w.cell || w.kind === 'column') && !aimWall && p.y < 0.5)) for(const b of built) if(!WT[b.t].wire && b.y <= p.y + 0.35 && b.col.y1 > y && touches(b, t, f, r, true)) y = b.col.y1;
+  if(!((w.cell || w.kind === 'column') && !aimWall && p.y < y + 0.5)) for(const b of built) if(!WT[b.t].wire && b.y <= p.y + 0.35 && b.col.y1 > y && touches(b, t, f, r, true)) y = b.col.y1;
   let why = '';
   const top = y + w.H;
   if(Math.hypot(x - P.pos.x, z - P.pos.z) > Math.max(CR ? 40 : 16, rig.h*3.5)) why = 'Слишком далеко';
   else if(top > (CR ? 36 : 18)) why = 'Слишком высоко';
   else if(CR && built.length >= CR_MAX) why = `На карте не больше ${CR_MAX} построек`;
   else if(Math.abs(x) > 300 || Math.abs(z) > 300) why = 'Край карты';
+  else if(y < -0.01 && digBlocks(f, y, top)) why = 'Мешает земля';
   else {
     for(const b of built){ if(b.y < top - 0.01 && b.col.y1 > y + 0.01 && touches(b, t, f, r, false)){ why = 'Место занято'; break; } }
     if(!why){ const fi = {x0:f.x0 + .1, x1:f.x1 - .1, z0:f.z0 + .1, z1:f.z1 - .1};
@@ -5209,11 +5277,12 @@ function updateGhost(){
       else { const a = null, w = nearWreck(), h = w ? null : nearHatch(), n = w || h ? null : nearSlot();
         t = h ? (h.open ? 'E — закрыть люк' + (onLadder(P.pos) ? ' · вперёд или пробел — лезть' : '') : 'E — открыть люк') : a ? `E — залезть в робота: ${tname(a.T)}` : w ? (allies.length >= ALLY_MAX ? `${tname(w.T)}: починить нельзя — союзников уже ${allies.length}, это предел` : `F — починить: ${tname(w.T)} (⚙ ${repairCost(w)}) — потом в него можно залезть`) : n ? (n.dyn ? `E — надеть костюм: ${CHARS[n.i].name}` : `E — пересесть: ${CHARS[n.i].name}`) : ''; }
     }
+    if(DIG.box) DIG.box.visible = false;
     if(TOUCH && !P.repair) t = '';     // on a phone the yellow buttons say it
     if($('tip').textContent !== t) $('tip').textContent = t;
     return;
   }
-  computeAim();
+  computeAim(); digShowAim();
   if(aim){
     ghost.visible = true; ghost.geometry = WT[aim.t].geo; ghost.position.set(aim.x, aim.y + 0.005, aim.z); ghost.rotation.y = WT[aim.t].cell ? aim.r*HALF_PI : (aim.r ? HALF_PI : 0);
     ghostMat.color.setHex(aim.why ? 0xff4a3a : 0x7dff6a);
@@ -5222,6 +5291,216 @@ function updateGhost(){
     : aimWall ? `${WT[aimWall.t].name}: ${Math.ceil(aimWall.hp)}/${aimWall.max} · ПКМ — убрать${aimWall.hp < aimWall.max ? ' · F — починить' : ''}`
     : aim ? `${WT[aim.t].name} — ${WT[aim.t].cost} рес.` : '';
   if($('tip').textContent !== tip) $('tip').textContent = tip;
+}
+
+// ---------- digging (K in building mode) ----------
+const DIG_GAIN = 3, DIG_MAX = 900;
+// a tunnel ceiling holds this many cells away from an open shaft or a prop (a column, a wall up to the ceiling); deeper — less
+const digSpan = k => Math.max(1, 4 - k);
+// the floor under a point in a pit or tunnel (0 on the ground)
+function digBase(p){
+  if(!DIG.set.size || p.y > -0.05) return 0;
+  const [i, j] = digCellOf(p.x, p.z); let k = Math.max(0, Math.floor(-(p.y + 0.05)/3));
+  if(digSolid(i, j, k)) return 0;
+  while(k + 1 < DIG.N && !digSolid(i, j, k + 1)) k++;
+  return -3*(k + 1);
+}
+// a piece below the ground must be in dug space at every layer it reaches
+function digBlocks(f, y0, y1){
+  const i0 = Math.floor((f.x0 + .05)/4), i1 = Math.floor((f.x1 - .05)/4), j0 = Math.floor((f.z0 + .05)/4), j1 = Math.floor((f.z1 - .05)/4);
+  for(let k = 0; k < DIG.N; k++){
+    const top = -3*k, bot = top - 3; if(top <= y0 + .05 || bot >= y1 - .05) continue;
+    let air = false; for(let i = Math.min(i0, i1); i <= Math.max(i0, i1) && !air; i++) for(let j = Math.min(j0, j1); j <= Math.max(j0, j1); j++) if(!digSolid(i, j, k)){ air = true; break; }
+    if(!air) return true;
+  }
+  return false;
+}
+// a piece standing on an earth floor
+function digGrounded(b){
+  const k = Math.round(-b.y/3) - 1; if(k < 0 || Math.abs(b.y + 3*(k + 1)) > .05) return false;
+  const c = b.col, mx = (c.x0 + c.x1)/2, mz = (c.z0 + c.z1)/2;
+  for(const [x, z] of [[mx, mz], [c.x0 + .2, c.z0 + .2], [c.x1 - .2, c.z0 + .2], [c.x0 + .2, c.z1 - .2], [c.x1 - .2, c.z1 - .2]]){
+    const [i, j] = digCellOf(x, z); if(!digSolid(i, j, k) && digSolid(i, j, k + 1)) return true; }
+  return false;
+}
+// a ledge of earth in front, no more than one layer up, with room above it: you can climb onto it
+function digClimb(x, z, y){
+  const [i, j] = digCellOf(x, z);
+  for(let k = 0; k < DIG.N; k++){ const top = -3*k; if(!digSolid(i, j, k)) continue; if(top > y + 3.15) continue; return top > y + P.step && (k === 0 || !digSolid(i, j, k - 1)); }
+  return false;
+}
+function digCam(o, dir, d){
+  if(!DIG.set.size || o.y > 0.5 && dir.y >= 0) return d;
+  for(let t = 0.3; t < d + 0.3; t += 0.2){ if(digIn(o.x + dir.x*t, o.y + dir.y*t, o.z + dir.z*t)) return Math.max(0.4, t - 0.35); }
+  return d;
+}
+// the cell of earth under the crosshair
+function digAim(){
+  raycaster.setFromCamera(CENTER, camera); raycaster.near = 0; raycaster.far = rig.camDist + 20;
+  for(const h of raycaster.intersectObjects(rayTargets, false)){
+    if(h.object.userData.built) return null;
+    if(!h.object.userData.dig && digHoleAt(h.point)) continue;
+    const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
+    const q = h.point.clone().addScaledVector(n, -0.3);
+    if(q.y > 0) return null;
+    const [i, j] = digCellOf(q.x, q.z);
+    return {i, j, k:Math.floor(-q.y/3)};
+  }
+  return null;
+}
+function digWhy(i, j, k, by){
+  if(k >= DIG.N) return 'Глубже — сплошной камень';
+  if(!digSolid(i, j, k)) return 'Здесь уже выкопано';
+  if(Math.abs(i*4 + 2) > 296 || Math.abs(j*4 + 2) > 296) return 'Край карты';
+  if(Math.hypot(i*4 + 2 - by.x, j*4 + 2 - by.z) > Math.max(9, rig.h*3) || Math.abs(-3*k - 1.5 - by.y) > 8) return 'Слишком далеко';
+  if(DIG.set.size >= DIG_MAX) return 'Больше копать нельзя: земли не хватит';
+  const cb = {x0:i*4 + .15, x1:i*4 + 3.85, z0:j*4 + .15, z1:j*4 + 3.85};
+  if(k === 0){
+    for(const c of COLS){ if(c.built || c.item || c.y0 > 0.3 || c.y1 < 0.05) continue; if(overlap2(cb, c)) return 'Здесь не копается: мешает здание'; }
+    for(const r of ROOMS) if(overlap2(cb, r)) return 'Здесь не копается: мешает здание';
+    if(overlap2(cb, HQ) || overlap2(cb, BHQ)) return 'Под штабом копать нельзя';
+  }
+  const y1 = -3*k, y0 = y1 - 3;
+  for(const b of built){ if(b.col.y0 <= y1 + .02 && b.col.y1 >= y0 - .02 && overlap2(grow(cb, .1), b.col)) return 'Мешает постройка'; }
+  return '';
+}
+function digAction(){
+  if(DIG.cd > 0 || P.dead > 0 || DRIVE || NET.hub) return;
+  const a = digAim();
+  if(!a){ toast('Наведите прицел на землю', true); sfx('err'); return; }
+  const why = digWhy(a.i, a.j, a.k, P.pos);
+  if(why){ toast(why, true); sfx('err'); return; }
+  DIG.cd = .3; P.place = 1;
+  if(NET.guest){ netSend({t:'dig', c:[a.i, a.j, a.k]}); digFx(a.i, a.j, a.k); return; }
+  digCell(a.i, a.j, a.k);
+}
+function digCell(i, j, k){
+  DIG.set.add(digKey(i, j, k)); G.res += DIG_GAIN; digChanged(); digFx(i, j, k);
+  if(k >= 1 && digSolid(i, j, k - 1) && !DIG.tip){ DIG.tip = 1; toast('Подземный ход: потолок держится только рядом с шахтой. Дальше ставьте колонны (=) на углы, иначе обвалится'); }
+}
+function digFx(i, j, k){
+  const x = i*4 + 2, z = j*4 + 2, y = -3*k - 1.2;
+  emit(PUFF, x, y, z, 10, 0x6b5440, 3, 1.1, -0.3, .5); emit(SPARK, x, y, z, 26, 0x5a4532, 5, .8);
+  sfxAt('break', {x, z}); shakeAt(_c.set(x, 0, z), .12);
+}
+function digChanged(){ DIG.ver++; DIG.dirty = true; DIG.t = Math.min(DIG.t, .05); if(!NET.on) store.set(KEY + '.dig', [...DIG.set]); }
+function digList(){ return [...DIG.set]; }
+function digApply(list, crack){
+  if(!Array.isArray(list)) return;
+  const old = DIG.set; DIG.set = new Set(list.filter(k => typeof k === 'string' && /^-?\d+,-?\d+,\d+$/.test(k)));
+  let fell = false; for(const k of old) if(!DIG.set.has(k)){ fell = true; const [i, j, kk] = k.split(',').map(Number); digDust(i, j, kk); }
+  if(fell) digBury();
+  DIG.crack = new Map((Array.isArray(crack) ? crack : []).map(k => [k, 0]));
+  DIG.ver++; DIG.dirty = true;
+}
+function digClear(){ DIG.set.clear(); DIG.crack.clear(); DIG.ver++; DIG.dirty = true; }
+function digLoad(){ const l = store.get(KEY + '.dig'); if(Array.isArray(l)) digApply(l, []); }
+// the earth: the faces of the solid cells round every dug cell, facing into it; deeper is darker
+function digBuild(){
+  DIG.dirty = false;
+  const d = DIG.data; d.fill(0);
+  if(!DIG.mat){
+    const tex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#6b5440'; g.fillRect(0, 0, w, h);
+      for(let i = 0; i < 30; i++){ g.fillStyle = `rgba(${rnd() < .5 ? '60,44,30' : '128,104,78'},${rr(.15, .35)})`; g.beginPath(); g.ellipse(rnd()*w, rnd()*h, rr(10, 40), rr(4, 14), rnd()*3, 0, 7); g.fill(); }
+      speckle(g, w, h, 6000, ['rgba(40,30,20,.4)', 'rgba(150,125,95,.35)', 'rgba(90,70,50,.4)'], 3);
+      for(let i = 0; i < 40; i++){ g.fillStyle = `rgba(${rr(110, 150)|0},${rr(105, 135)|0},${rr(95, 120)|0},.9)`; g.beginPath(); g.ellipse(rnd()*w, rnd()*h, rr(2, 6), rr(2, 4), rnd()*3, 0, 7); g.fill(); } });
+    DIG.mat = new THREE.MeshStandardMaterial({map:tex, vertexColors:true, roughness:1, metalness:0}); DIG.mat.defines = {NOSNOW:'', NODIG:''};
+    DIG.tex = new THREE.DataTexture(d, 160, 160, THREE.RGBAFormat); DIG.tex.magFilter = DIG.tex.minFilter = THREE.NearestFilter; DIG.tex.generateMipmaps = false;
+    DIG_U.tex.value = DIG.tex; DIG_U.b.value.set(-320, -320, 1/640, 1/640);
+  }
+  const pos = [], nor = [], uv = [], col = [];
+  const quad = (ox, oy, oz, ux, uy, uz, vx, vy, vz, nx, ny, nz, sh) => {
+    const A = [ox, oy, oz], B = [ox + ux, oy + uy, oz + uz], C = [ox + ux + vx, oy + uy + vy, oz + uz + vz], D = [ox + vx, oy + vy, oz + vz];
+    for(const [P_, t] of [[A, [0, 0]], [B, [1, 0]], [C, [1, 1]], [A, [0, 0]], [C, [1, 1]], [D, [0, 1]]]){ pos.push(...P_); nor.push(nx, ny, nz); uv.push(...t); col.push(sh, sh*.97, sh*.94); }
+  };
+  for(const key of DIG.set){
+    const [i, j, k] = key.split(',').map(Number), x0 = i*4, z0 = j*4, x1 = x0 + 4, z1 = z0 + 4, yt = -3*k, yb = yt - 3, sh = 1 - k*.13;
+    if(k === 0 && i >= -80 && i < 80 && j >= -80 && j < 80) d[((j + 80)*160 + i + 80)*4] = 255;
+    if(digSolid(i, j, k + 1)) quad(x0, yb, z0, 0, 0, 4, 4, 0, 0, 0, 1, 0, sh*1.05);
+    if(k > 0 && digSolid(i, j, k - 1)) quad(x0, yt, z0, 4, 0, 0, 0, 0, 4, 0, -1, 0, sh*.7);
+    if(digSolid(i - 1, j, k)) quad(x0, yb, z0, 0, 3, 0, 0, 0, 4, 1, 0, 0, sh*.9);
+    if(digSolid(i + 1, j, k)) quad(x1, yb, z0, 0, 0, 4, 0, 3, 0, -1, 0, 0, sh*.9);
+    if(digSolid(i, j - 1, k)) quad(x0, yb, z0, 4, 0, 0, 0, 3, 0, 0, 0, 1, sh*.85);
+    if(digSolid(i, j + 1, k)) quad(x0, yb, z1, 0, 3, 0, 4, 0, 0, 0, 0, -1, sh*.85);
+  }
+  DIG.tex.needsUpdate = true;
+  if(DIG.mesh){ scene.remove(DIG.mesh); DIG.mesh.geometry.dispose(); const ri = rayTargets.indexOf(DIG.mesh); if(ri >= 0) rayTargets.splice(ri, 1); DIG.mesh = null; }
+  if(!pos.length) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, DIG.mat); m.castShadow = m.receiveShadow = true; m.userData.dig = true; scene.add(m); rayTargets.push(m); DIG.mesh = m;
+}
+// the frame of the cell that K would dig, in building mode
+function digShowAim(){
+  if(!DIG.box){ DIG.box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4, 3, 4)), new THREE.LineBasicMaterial({color:0xd9a35a, transparent:true, opacity:.55, depthTest:false}));
+    DIG.box.renderOrder = 3; DIG.box.visible = false; scene.add(DIG.box); }
+  if((DIG.aimT = (DIG.aimT || 0) - 1) > 0) return; DIG.aimT = 4;
+  const a = aimWall ? null : digAim(), ok = a && !digWhy(a.i, a.j, a.k, P.pos);
+  DIG.box.visible = !!ok; if(ok) DIG.box.position.set(a.i*4 + 2, -3*a.k - 1.5, a.j*4 + 2);
+}
+// which tunnel cells have nothing holding their ceiling: per layer, the distance (through dug cells) from an open shaft or a prop
+function digWeak(){
+  const weak = [], props = built.filter(b => !b.dead && !WT[b.t].wire && b.y < -0.5 && b.col.y1 - b.col.y0 > 2.8);
+  const byK = new Map();
+  for(const key of DIG.set){ const [i, j, k] = key.split(',').map(Number); if(k < 1) continue; if(!byK.has(k)) byK.set(k, []); byK.get(k).push([i, j, key]); }
+  for(const [k, cells] of byK){
+    const dist = new Map(), q = [], fy = -3*k - 3;
+    for(const [i, j, key] of cells){
+      let src = !digSolid(i, j, k - 1);
+      if(!src){ const cb = {x0:i*4 - .3, x1:i*4 + 4.3, z0:j*4 - .3, z1:j*4 + 4.3}; src = props.some(b => Math.abs(b.y - fy) < .06 && overlap2(cb, b.col)); }
+      if(src){ dist.set(key, 0); q.push([i, j, 0]); }
+    }
+    while(q.length){ const [i, j, dd] = q.shift();
+      for(const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const nk = digKey(i + di, j + dj, k); if(DIG.set.has(nk) && !dist.has(nk)){ dist.set(nk, dd + 1); q.push([i + di, j + dj, dd + 1]); } } }
+    for(const [i, j, key] of cells) if(!(dist.get(key) <= digSpan(k))) weak.push(key);
+  }
+  return weak;
+}
+function digDust(i, j, k){
+  const x = i*4 + 2, z = j*4 + 2, y = -3*k - 1.5;
+  emit(PUFF, x, y, z, 16, 0x7a6248, 4, 1.6, -0.2, .8); emit(SPARK, x, y + 1.2, z, 40, 0x5a4532, 6, 1.1);
+}
+// the ceiling of the weak cells comes down: the cells fill with earth, what was built in them is crushed
+function digCollapse(keys){
+  for(const key of keys){ DIG.set.delete(key); DIG.crack.delete(key); }
+  let crushed = 0;
+  for(const key of keys){
+    const [i, j, k] = key.split(',').map(Number), cb = {x0:i*4 + .05, x1:i*4 + 3.95, z0:j*4 + .05, z1:j*4 + 3.95}, y1 = -3*k, y0 = y1 - 3;
+    for(const b of built.slice()) if(b.col.y0 < y1 - .05 && b.col.y1 > y0 + .05 && overlap2(cb, b.col)){ dropWall(b); crushed++; }
+    digDust(i, j, k); shakeAt(_c.set(i*4 + 2, 0, j*4 + 2), .7);
+  }
+  if(crushed) collapse();
+  sfx('boom', .6); sfx('break');
+  digChanged(); if(crushed) saveWalls();
+  const near = keys.some(key => { const [i, j] = key.split(',').map(Number); return Math.hypot(P.pos.x - i*4 - 2, P.pos.z - j*4 - 2) < 30; });
+  if(near) toast(`Обвал! Рухнуло клеток: ${keys.length}. Потолок держат колонны`, true);
+  digBury();
+}
+// the player inside earth that just fell: hurt and dug out onto the surface above
+function digBury(){
+  if(P.pos.y > -0.05 || !digIn(P.pos.x, P.pos.y + 0.6, P.pos.z)) return;
+  P.pos.y = digFloor(P.pos.x, P.pos.z, 99); P.vel.set(0, 0, 0); heroGroup.position.copy(P.pos);
+  damagePlayer(45); toast('Вас завалило землёй!', true);
+}
+function digTick(dt){
+  if(DIG.dirty) digBuild();
+  DIG.cd = Math.max(0, DIG.cd - dt);
+  if(!DIG.set.size) return;
+  // dust trickling from cracked ceilings, and the creak of the earth
+  if(DIG.crack.size && (DIG.fx -= dt) <= 0){ DIG.fx = .18;
+    for(const key of DIG.crack.keys()){ const [i, j, k] = key.split(',').map(Number);
+      if(Math.hypot(P.pos.x - i*4 - 2, P.pos.z - j*4 - 2) < 40) emit(PUFF, i*4 + rr(.5, 3.5), -3*k - .15, j*4 + rr(.5, 3.5), 1, 0x7a6248, .4, 1.1, 5, 0); }
+    if(rnd() < .25){ const [i, j] = [...DIG.crack.keys()][0].split(',').map(Number); sfxAt('stomp', {x:i*4 + 2, z:j*4 + 2}); }
+  }
+  if(NET.guest || (DIG.t -= dt) > 0) return; DIG.t = .25;
+  const weak = new Set(digWeak()), was = DIG.crack.size, down = [];
+  for(const key of [...DIG.crack.keys()]) if(!weak.has(key)) DIG.crack.delete(key);
+  for(const key of weak){ const t = (DIG.crack.get(key) ?? -.25) + .25; DIG.crack.set(key, t); if(t >= 3) down.push(key); }
+  if(DIG.crack.size > was && time - DIG.warnT > 4){ DIG.warnT = time;
+    const near = [...DIG.crack.keys()].some(key => { const [i, j] = key.split(',').map(Number); return Math.hypot(P.pos.x - i*4 - 2, P.pos.z - j*4 - 2) < 25; });
+    if(near){ toast('Потолок трещит! Поставьте колонну (=) или уходите — сейчас обвалится', true); sfx('err'); } }
+  if(down.length) digCollapse(down);
 }
 
 // ---------- the game: 5 minutes to build, then waves of robots ----------
@@ -5782,6 +6061,7 @@ function navPoint(p, tx, tz){
   return {x:0, z:inGate ? b : a, direct:false};
 }
 function pushEnemy(p, r, friend){
+  digPit(p, r);
   for(const c of COLS){
     if(c.tree || c.y0 > 1.5 || c.y1 < 0.3 || (friend && passable(c))) continue;
     if(p.x + r < c.x0 || p.x - r > c.x1 || p.z + r < c.z0 || p.z - r > c.z1) continue;
@@ -5810,6 +6090,7 @@ function wireAt(x, z, r, y = 0){
 }
 // first solid box between two points (trees do not count)
 function losBlock(a, b, skip){
+  if(digLos(a, b)) return EARTH_COL;
   _d.subVectors(b, a); const len = _d.length(); if(len < 0.01) return null; _d.divideScalar(len);
   let best = null, bt = len - 0.4;
   for(const c of COLS){ if(c.tree || passable(c) || (skip && c.wall === skip)) continue; const t = rayBoxT(a, _d, c, bt); if(t < bt){ bt = t; best = c; } }
@@ -5831,7 +6112,7 @@ function wireOn(e, dt){
 }
 // ---------- a mind of their own: everyone picks where to go, stops, looks around, walks on ----------
 function ptFree(x, z, r){
-  if(Math.abs(x) > 300 || Math.abs(z) > 300) return false;
+  if(Math.abs(x) > 300 || Math.abs(z) > 300 || digPitAt(x, z, r)) return false;
   for(const c of COLS){ if(c.item || c.y0 > 1.5 || c.y1 < .4 || passable(c)) continue; if(x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1) return false; }
   return true;
 }
@@ -5873,7 +6154,7 @@ function updateEnemies(dt){
     const reach = T.range + R.r;
     if(foe && nav.direct && dT < reach){     // no one to fight: nothing to shoot (the headquarters is never a target)
       if(T.melee){
-        if(foe !== 'player' || P.pos.y < R.h*0.6 + 0.5){ want = dT > T.range*0.6; if(e.cd <= 0){ e.cd = 1/(T.rate*(e.rk || 1)); melee(e, foe); } }
+        if(foe !== 'player' || (P.pos.y < R.h*0.6 + 0.5 && P.pos.y > -1.2)){ want = dT > T.range*0.6; if(e.cd <= 0){ e.cd = 1/(T.rate*(e.rk || 1)); melee(e, foe); } }
       } else {
         const from = muzzleOf(R, e.face, _a), to = foe === 'player' ? _b.set(P.pos.x, P.pos.y + P.h*0.6, P.pos.z) : _b.set(tx, foe.R.h*0.55, tz);
         const blk = losBlock(from, to);
@@ -6690,7 +6971,7 @@ function setBuild(on){
   $('mode').classList.toggle('build', on); $('modeName').textContent = on ? 'СТРОИТЕЛЬСТВО' : 'БОЙ';
   $('bar').classList.toggle('dim', !on);
   $('hint').innerHTML = on
-    ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить<br><kbd>R</kbd> повернуть · <kbd>1–0, −, =</kbd> тип · <kbd>B</kbd> к оружию'
+    ? '<kbd>ЛКМ</kbd> поставить · <kbd>ПКМ</kbd> убрать · <kbd>F</kbd> починить · <kbd>K</kbd> копать<br><kbd>R</kbd> повернуть · <kbd>1–0, −, =</kbd> тип · <kbd>B</kbd> к оружию'
     : '<kbd>ЛКМ</kbd> огонь · <kbd>R</kbd> перезарядка · <kbd>B</kbd> строить<br><kbd>F</kbd> починить робота<br><kbd>Q</kbd> ремонтный робот · <kbd>G</kbd> союзники';
   if(!on){ ghost.visible = false; $('tip').textContent = ''; }
   renderBar(); touchLabels();
@@ -6802,6 +7083,7 @@ function startPlay(){
 function newGame(){
   if(PILOT){ hideBody(PILOT.prev, false); setGlowRig(rig, false); const pv = PILOT.prev; PILOT = null; setCharacter(pv); }
   for(const b of built.slice()) dropWall(b);
+  digClear(); store.set(KEY + '.dig', []);
   P.repair = null; allyMode = 'follow'; droneHome(); vehReset();
   for(const u of [...enemies, ...allies, ...wrecks]) removeUnit(u);
   rocketsClear(); shahedClear();
@@ -7432,6 +7714,7 @@ function resetForRoom(){
   P.repair = null; droneHome(); if(PILOT) pilotOut(false);
   for(const u of [...enemies, ...allies, ...wrecks]) removeUnit(u);
   for(const b of built.slice()) dropWall(b);
+  digClear();
   NET.units.clear();
   Object.assign(G, {phase:'build', timer:BUILD_FIRST, wave:0, res:START_RES, parts:START_PARTS, hq:G.hqMax, kills:0, queue:[]});
   updateCount();
@@ -7474,7 +7757,7 @@ function becomeHost(){
     toast('Теперь роботами управляет ваше устройство');
   } else if(NET.st){
     // the first one in: the world the room kept
-    netApplyWalls(NET.st.w || []); for(const b of built) WALL_ID = Math.max(WALL_ID, b.id);
+    netApplyWalls(NET.st.w || []); digApply(NET.st.d || [], []); for(const b of built) WALL_ID = Math.max(WALL_ID, b.id);
     const [wave, res, parts, hq, kills, best] = NET.st.g || [];
     Object.assign(G, {phase:'build', timer:BUILD_NEXT, wave:wave | 0, res:res ?? START_RES, parts:parts ?? START_PARTS, hq:hq > 0 ? hq : G.hqMax, kills:kills | 0, best:best | 0, queue:[]});
     updateCount();
@@ -7492,7 +7775,7 @@ function becomeGuest(){
 // the room keeps a copy of the world: walls, resources and the wave number
 function saveRoom(){
   if(!NET.on || NET.role !== 'host' || NET.hub) return;
-  pub('st', JSON.stringify({g:[G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], w:built.map(b => [b.id, b.t, b.x, r2(b.y), b.z, b.r, Math.round(b.hp)]), h:Date.now()}), true);
+  pub('st', JSON.stringify({g:[G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], w:built.map(b => [b.id, b.t, b.x, r2(b.y), b.z, b.r, Math.round(b.hp)]), d:digList(), h:Date.now()}), true);
 }
 
 function netUpdateFlags(){
@@ -7564,7 +7847,10 @@ function netOnMessage(m, from){
     case 'it': itemRemote(m, from); break;
     case 'hatch': { const b = built.find(w => w.id === m.id); if(b){ b.open = !!m.o; if(NET.host && from !== NET.myId) netSend({t:'hatch', id:b.id, o:m.o}); } } break;
     case 's': if(NET.guest) netApplySnap(m); break;
-    case 'walls': if(NET.guest) netApplyWalls(m.w); break;
+    case 'walls': if(NET.guest){ netApplyWalls(m.w); if(m.d) digApply(m.d, m.c); } break;
+    case 'dig': if(NET.host && Array.isArray(m.c)){ const q = PEERS.get(from), [i, j, k] = m.c.map(v => v | 0);
+      const why = q ? digWhy(i, j, k, {x:q.p.x, y:q.p.y || 0, z:q.p.z}) : 'нет игрока';
+      if(why) netSendTo(from, {t:'toast', m:why, bad:1}); else digCell(i, j, k); } break;
     case 'banner': banner(m.a, m.b); if(m.s) sfx(m.s); break;
     case 'toast': toast(m.m, !!m.bad); if(m.bad) sfx('err'); break;
     case 'mc': if(!NET.host) ecoEarn(Math.min(500, +m.n || 0), m.k ? 'kill' : 'wave'); break;
@@ -7713,8 +7999,8 @@ function netSendSnap(){
   netSend({t:'s', g:[G.phase, r1(G.timer), G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], u, fx:NET.fx.splice(0), bm:BLOCK.on ? 1 : 0, sa:SHAHED.map(st => st.n), sh:SHD.map(d => [d.id, r1(d.p.x), r1(d.p.y), r1(d.p.z), r1(d.v.x), r1(d.v.y), r1(d.v.z), d.boost ? 1 : 0, d.man ? d.by : 0])});
 }
 function netFx(kind, a, b, col){ if(NET.fx.length < 60) NET.fx.push(kind ? [1, r1(a.x), r1(a.y), r1(a.z)] : [0, r1(a.x), r1(a.y), r1(a.z), r1(b.x), r1(b.y), r1(b.z), col]); }
-function netWallSig(){ let s = built.length; for(const b of built) s += b.id*7919 + Math.round(b.hp); return s; }
-function netSendWalls(){ NET.wSig = netWallSig(); netSend({t:'walls', w:built.map(b => [b.id, b.t, b.x, r2(b.y), b.z, b.r, Math.round(b.hp)])}); }
+function netWallSig(){ let s = built.length + DIG.ver*104729 + DIG.crack.size*31; for(const b of built) s += b.id*7919 + Math.round(b.hp); return s; }
+function netSendWalls(){ NET.wSig = netWallSig(); netSend({t:'walls', w:built.map(b => [b.id, b.t, b.x, r2(b.y), b.z, b.r, Math.round(b.hp)]), d:digList(), c:[...DIG.crack.keys()]}); }
 
 function netApplyWalls(list){
   const want = new Set(list.map(w => w[0]));
@@ -8578,18 +8864,21 @@ function updatePlayer(dt){
       P.vel.y = 3.4; P.onGround = false;
       // on the rungs: stay in the hole until the head is through, then step off forward onto the floor
       if(P.pos.y < lad.y - 0.05){ P.vel.x = (lad.x - P.pos.x)*3; P.vel.z = (lad.z - P.pos.z)*3; }
-    } }
+    } else if(!lad && moving && P.pos.y < -0.5 && state === 'play' && P.dead <= 0 && (keys.Space || keys.KeyW || keys.ArrowUp || (JOY.on && JOY.m > 0.3))
+      && digClimb(P.pos.x + move.x*(P.r + 0.3), P.pos.z + move.z*(P.r + 0.3), P.pos.y)){ P.vel.y = 3.4; P.onGround = false; } }
   const p = P.pos;
   p.x += P.vel.x*dt; p.z += P.vel.z*dt;
-  collideXZ(p);
+  collideXZ(p); digPush(p, P.r, p.y, P.h, P.step);
   for(const e of enemies){
     const dx = p.x - e.p.x, dz = p.z - e.p.z, rs = P.r + e.R.r*0.8, d = Math.hypot(dx, dz);
     if(d < rs && d > 1e-4 && p.y < e.R.h){ p.x = e.p.x + dx/d*rs; p.z = e.p.z + dz/d*rs; }
   }
   if(NET.hub){ p.x = clamp(p.x, HUB.x - 60, HUB.x + 60); p.z = clamp(p.z, HUB.z - 60, HUB.z + 60); }
   else { p.x = clamp(p.x, -320, 320); p.z = clamp(p.z, -320, 320); }
+  const yPrev = p.y;
   p.y += P.vel.y*dt;
-  const g = groundAt(p);
+  // the earth floor is found from where the feet were before the step down, so a long frame cannot drop you through it
+  const g = DIG.set.size ? Math.max(groundAt(p), digFloor(p.x, p.z, yPrev + P.step)) : groundAt(p);
   if(p.y <= g){ p.y = g; P.vel.y = 0; P.onGround = true; } else P.onGround = p.y - g < 0.05 && P.vel.y <= 0;
 
   // facing: where we walk, or where the camera looks while building
@@ -8644,8 +8933,9 @@ function updateCamera(dt){
   camWant.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
   let d = DRIVE ? Math.max(dist, DRIVE.D.camDist) : dist;
   for(const c of COLS){ if(passable(c) || (DRIVE && c === DRIVE.col)) continue; const t = rayBoxT(tgt, camWant, c, d + 0.3); if(t < d + 0.3) d = Math.max(0.6, t - 0.3); }
+  d = digCam(tgt, camWant, d);
   camera.position.copy(tgt).addScaledVector(camWant, d);
-  if(camera.position.y < 0.3) camera.position.y = 0.3;
+  if(camera.position.y < 0.3 && (P.pos.y > -0.5 || DRIVE)) camera.position.y = 0.3;
   camera.lookAt(tgt);
 }
 // doors open for you, your partner, small allies and other players; one warm light follows you into the room you are in
@@ -8868,7 +9158,7 @@ function frame(now){
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
-  updateWorld(dt); warTick(dt); xmasTick(dt);
+  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
   updateGhost();
@@ -9078,7 +9368,7 @@ crCount();
 
 loadGame();
 { const c = store.get('forpost.char'); setCharacter(Number.isInteger(c) && ownsChar(c) ? c : 0); }
-loadWalls(); setBuild(false); syncSettings(); openMenu(); netUpdateFlags();
+loadWalls(); digLoad(); setBuild(false); syncSettings(); openMenu(); netUpdateFlags();
 // ---------- the dial on the main screen: playing now, on the site now, ever visited ----------
 // Every visitor says «I am here» with a retained message that the broker removes when they leave (topic «site/pr/…»);
 // players are counted from the presence messages of all rooms. The total is one retained number: each device adds
