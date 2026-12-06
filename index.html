@@ -1178,7 +1178,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06k';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06l';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4715,6 +4715,7 @@ function keyAction(code){
   else if(e.code === 'KeyR'){ if(build){ rot = WT[sel].kind === 'stairs' || WT[sel].kind === 'ramp' ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
   else if(/^(Digit[0-9]|Minus)$/.test(e.code)){ const i = e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : +e.code[5] - 1; if(i < WT.length){ sel = i; if(!build) setBuild(true); renderBar(); sfx('tick'); } }
   else if(e.code === 'KeyX' && build) removeAim();
+  else if(e.code === 'KeyX' && P.dead <= 0 && !SH_FPV && !DRIVE && nearStation() >= 0) shahedFix(nearStation());
   else if(e.code === 'KeyX' && P.dead <= 0 && !PILOT && !P.repair && !DRIVE){ const w = nearWreck(); if(w) startScrap(w); }
   else if(e.code === 'KeyF' && build) repairAim();
   else if(e.code === 'KeyF' && P.dead <= 0 && !SH_FPV && nearStation() >= 0) shahedUse(nearStation(), true);
@@ -4899,26 +4900,26 @@ if(TOUCH){
   // the yellow buttons appear only when there is something to do: get into a robot, repair it, swap characters
   let ctxKey = '';
   touchCtx = () => {
-    let use = '', fix = '', scrap = '', fixB = '';
+    let use = '', fix = '', scrap = '', fixB = '', scrapB = '';
     if(state === 'play' && P.dead <= 0 && !build){
       if(SH_FPV) use = 'Взорвать';
       else if(P.repair) use = 'Отмена';
       else if(DRIVE) use = 'Выйти';
       else if(PILOT) use = 'Вылезти';
       else if(HOLD) use = 'Положить';
-      else if(nearStation() >= 0){ use = 'Автоприцел'; fix = 'шахед'; fixB = 'Навести'; }
+      else if(nearStation() >= 0){ use = 'Автоприцел'; fix = 'шахед'; fixB = 'Навести'; if(SHAHED[nearStation()].n < SH_N){ scrap = '⚙ ' + SH_FIX; scrapB = 'Починить шахед'; } }
       else if(nearKiosk()) use = 'Военторг';
       else { const a = null, w = nearWreck(), h = w ? null : nearHatch(), n = w || h ? null : nearSlot(), vh = w || a || h || n ? null : nearVeh(), it = w || a || h || n || vh ? null : nearItem();
         use = a ? 'Залезть' : h ? (h.open ? 'Закрыть люк' : 'Открыть люк') : n ? (n.dyn ? 'Надеть' : 'Пересесть') : vh ? 'Сесть' : it ? 'Взять' : ''; fix = w ? (allies.length >= ALLY_MAX ? 'предел' : '⚙ ' + repairCost(w)) : ''; scrap = w ? '+' + scrapGain(w) + ' ⚙' : ''; }
     }
     const down = !!(DRIVE && DRIVE.D.heli && state === 'play');
     const mode = state === 'play' && DRIVE ? (DRIVE.D.heli ? 'heli' : 'car') : '';
-    const key = use + fix + fixB + scrap + down + mode; if(key === ctxKey) return; ctxKey = key;
+    const key = use + fix + fixB + scrap + scrapB + down + mode; if(key === ctxKey) return; ctxKey = key;
     $('tc').classList.toggle('car', mode === 'car'); $('tc').classList.toggle('heli', mode === 'heli');
     touchLabels();
     $('tUse').hidden = !use; if(use) $('tUse').firstChild.textContent = use;
     $('tFix').hidden = !fix; if(fix){ $('tFix').querySelector('small').textContent = fix; $('tFix').querySelector('b').textContent = fixB || 'Починить'; } $('tDown').hidden = !down;
-    $('tScrap').hidden = !scrap; if(scrap) $('tScrap').querySelector('small').textContent = scrap;
+    $('tScrap').hidden = !scrap; if(scrap){ $('tScrap').querySelector('small').textContent = scrap; $('tScrap').querySelector('b').textContent = scrapB || 'Разобрать'; }
   };
 }
 function touchLabels(){
@@ -6913,6 +6914,17 @@ function shahedShow(){
     if(st.shown !== st.n){ st.shown = st.n; st.lab.material.map.dispose(); st.lab.material.map = nameTex(tr(`Шахеды: ${st.n} из ${SH_N}`)); }
   }
 }
+const SH_FIX = 30;     // spare parts ⚙ for one shahed put back together
+function shahedFixFx(st){ const k = Math.max(0, Math.min(SH_N - 1, st.n - 1)); const x = st.x + SH_OX[k], z = st.z - .2;
+  emit(SPARK, x, 1.6, z, 26, 0x6fe0ff, 4.5, .6); emit(SPARK, x, 1.6, z, 12, 0xffe0a0, 3, .4); sfxAt('place', {x, z}); }
+function shahedFix(i){
+  const st = SHAHED[i]; if(!st) return;
+  if(st.n >= SH_N){ toast('Все шахеды на станции целы'); return; }
+  if(G.parts < SH_FIX){ sfx('err'); toast(`Не хватает запчастей: нужно ⚙ ${SH_FIX}, есть ⚙ ${Math.floor(G.parts)}`, true); return; }
+  if(NET.guest){ if(performance.now() - (st.fixT || 0) < 700) return; st.fixT = performance.now(); netSend({t:'shfix', s:i}); toast('Шахед починен'); return; }
+  G.parts -= SH_FIX; st.n++; shahedShow(); shahedFixFx(st); SHAHED.near = -1;
+  toast(`Шахед починен за ⚙ ${SH_FIX}. На станции: ${st.n} из ${SH_N}`);
+}
 function shahedRefill(){ for(const st of SHAHED) st.n = SH_N; shahedShow(); }
 function nearStation(){
   if(DRIVE || PILOT || NET.hub || P.dead > 0 || P.pos.y > 1.5) return -1;
@@ -7056,7 +7068,7 @@ function shahedTick(dt){
 function shahedClear(){ shahedRelease(); for(const d of SHD) scene.remove(d.g); SHD.length = 0; for(const c of CRATERS){ scene.remove(c.m); c.m.material.dispose(); } CRATERS.length = 0; shahedRefill(); }
 // the guest sees the drones and the stations as the host has them
 function shahedSnap(m){
-  if(m.sa) m.sa.forEach((n, i) => { if(SHAHED[i]) SHAHED[i].n = n; });
+  if(m.sa) m.sa.forEach((n, i) => { const st = SHAHED[i]; if(!st) return; const was = st.n; st.n = n; if(n - was === 1) shahedFixFx(st); });
   shahedShow();
   const want = new Map((m.sh || []).map(a => [a[0], a]));
   for(let i = SHD.length - 1; i >= 0; i--){ const d = SHD[i]; if(!want.has(d.id)){ shahedBlastFx(d.p.x, d.p.y, d.p.z); sfxAt('boom', d.p); scene.remove(d.g); SHD.splice(i, 1); if(d === SH_FPV) shahedRelease(); } }
@@ -7075,7 +7087,7 @@ function nearKiosk(){
 function kioskTick(){
   const R = KIOSK.R; if(R){ const d = Math.hypot(P.pos.x - KIOSK.x - .9, P.pos.z - KIOSK.z); if(d < 14) R.root.rotation.y = clamp(Math.atan2(P.pos.x - KIOSK.x - .9, P.pos.z - KIOSK.z), HALF_PI - .9, HALF_PI + .9); }     // turns to watch you, within the counter
   const n = nearKiosk(); if(n && !KIOSK.near) toast(TOUCH ? 'Военторг: нажмите «Военторг»' : 'Военторг: E — открыть'); KIOSK.near = n;
-  const sn = nearStation(); if(sn >= 0 && SHAHED.near !== sn) toast(`Станция шахедов: ${SHAHED[sn].n} из ${SH_N}. ` + (TOUCH ? '«Автоприцел» — в самую толпу роботов, «Навести» — вести самому' : 'E — автоприцел в самую толпу роботов, F — навести самому')); SHAHED.near = sn;
+  const sn = nearStation(); if(sn >= 0 && SHAHED.near !== sn) toast(`Станция шахедов: ${SHAHED[sn].n} из ${SH_N}. ` + (TOUCH ? '«Автоприцел» — в самую толпу роботов, «Навести» — вести самому' : 'E — автоприцел в самую толпу роботов, F — навести самому') + (SHAHED[sn].n < SH_N ? (TOUCH ? `. «Починить шахед» — за ⚙ ${SH_FIX}` : `. X — починить шахед за ⚙ ${SH_FIX}`) : '')); SHAHED.near = sn;
 }
 function openKiosk(){ sfx('ui'); if(state === 'play') openMenu(); renderKiosk(); const el = $('kMsg'); el.classList.remove('ok', 'bad'); el.textContent = (TOUCH ? 'Запчасти ⚙ дают за каждого подбитого робота и за отбитую волну. Подбитого робота можно разобрать: подойдите и нажмите «Разобрать».' : 'Запчасти ⚙ дают за каждого подбитого робота и за отбитую волну. Подбитого робота можно разобрать: подойдите и нажмите X.'); showPanel('pKiosk'); }
 function renderKiosk(){
@@ -7581,6 +7593,7 @@ function netOnMessage(m, from){
       G.parts -= cost; reviveAlly(w); } break;
     case 'wave': if(NET.host && G.phase === 'build') G.timer = 0; break;
     case 'shahed': if(NET.host) shahedLaunch(m.s | 0, 'peer:' + from, !!m.m); break;
+    case 'shfix': if(NET.host){ const st = SHAHED[m.s | 0]; if(st && st.n < SH_N && G.parts >= SH_FIX){ G.parts -= SH_FIX; st.n++; shahedShow(); shahedFixFx(st); } } break;
     case 'shsteer': if(NET.host){ const d = SHD.find(q => q.id === m.id && q.by === 'peer:' + from); if(d && d.man && Array.isArray(m.d)){ d.steer.set(+m.d[0] || 0, +m.d[1] || 0, +m.d[2] || 0); if(m.b) d.det = true; } } break;
     case 'again': if(NET.host && G.phase === 'over') newGame(); break;
     case 'reset': if(NET.host && from !== NET.myId) hostReset(pName(from)); else if(NET.guest && from === NET.leader) guestReset(String(m.by || pName(from)).slice(0, 18)); break;
