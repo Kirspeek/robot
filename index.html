@@ -1216,7 +1216,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06r';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06s';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -5387,7 +5387,9 @@ function digCam(o, dir, d){
 function digAim(){
   raycaster.setFromCamera(CENTER, camera); raycaster.near = 0; raycaster.far = rig.camDist + 20;
   for(const h of raycaster.intersectObjects(rayTargets, false)){
-    if(h.object.userData.built) return null;
+    const hb = h.object.userData.built;
+    if(hb && WT[hb.t].kind === 'column') continue;          // a column never stands in the way of the shovel
+    if(hb) return null;
     if(!h.object.userData.dig && digHoleAt(h.point)) continue;
     const n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
     const q = h.point.clone().addScaledVector(n, -0.3);
@@ -5410,7 +5412,7 @@ function digWhy(i, j, k, by){
     if(overlap2(cb, HQ) || overlap2(cb, BHQ)) return 'Под штабом копать нельзя';
   }
   const y1 = -3*k, y0 = y1 - 3;
-  for(const b of built){ if(b.col.y0 <= y1 + .02 && b.col.y1 >= y0 - .02 && overlap2(grow(cb, .1), b.col)) return 'Мешает постройка'; }
+  for(const b of built){ if(WT[b.t].kind === 'column') continue; if(b.col.y0 <= y1 + .02 && b.col.y1 >= y0 - .02 && overlap2(grow(cb, .1), b.col)) return 'Мешает постройка'; }
   return '';
 }
 // K: the weapon is put away, a shovel in hands; the left button (or «Копать» on a phone) digs, held — digs on and on
@@ -5435,6 +5437,7 @@ function digAction(hold){
 }
 function digCell(i, j, k){
   DIG.set.add(digKey(i, j, k)); G.res += DIG_GAIN; digChanged(); digFx(i, j, k);
+  if(built.some(b => b.y < -0.01) && collapse()) saveWalls();
   if(k >= 1 && digSolid(i, j, k - 1) && !DIG.tip){ DIG.tip = 1; toast('Подземный ход: потолок держится только рядом с шахтой. Дальше ставьте колонны (=) на углы, иначе обвалится'); }
 }
 function digFx(i, j, k){
