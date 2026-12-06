@@ -391,6 +391,12 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .qdlg{z-index:90;overflow:auto;place-items:start center}
 .qcard{width:min(760px,100%);margin:auto 0}
 .qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#streak{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%);pointer-events:none;z-index:40;text-align:center;opacity:0;font-family:"Russo One",Impact,sans-serif}
+#streak b{display:block;font-weight:400;font-size:clamp(28px,5.4vw,64px);letter-spacing:.04em;color:#ffd24a;-webkit-text-stroke:2px #5a0d00;text-shadow:0 0 18px rgba(255,90,20,.85),0 4px 0 #6b1400,0 8px 20px rgba(0,0,0,.6)}
+#streak small{display:block;margin-top:4px;font-size:clamp(13px,1.8vw,20px);color:#ffe7c0;letter-spacing:.2em;text-transform:uppercase;text-shadow:0 2px 6px #000}
+#streak.on{animation:streakIn 1.9s cubic-bezier(.2,1.4,.4,1) forwards}
+#streak.big b{color:#ff5a2a;-webkit-text-stroke:2px #2a0000;text-shadow:0 0 26px rgba(255,40,0,.95),0 4px 0 #3a0000,0 10px 26px rgba(0,0,0,.7)}
+@keyframes streakIn{0%{opacity:0;transform:translate(-50%,-50%) scale(2.6) rotate(-6deg)}12%{opacity:1;transform:translate(-50%,-50%) scale(.92) rotate(1deg)}20%{transform:translate(-50%,-50%) scale(1.06)}28%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-60%) scale(.9)}}
 @media (min-width:760px){.qgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .qopt{display:grid;gap:4px;text-align:left;padding:8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
 .qopt:hover,.qopt:focus-visible{border-color:var(--accent);background:rgba(255,255,255,.08);outline:none}
@@ -1172,7 +1178,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06g';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06h';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1299,11 +1305,16 @@ function resize(){
 addEventListener('resize', resize); resize();
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.ShaderMaterial({
-  side:THREE.BackSide, depthWrite:false, fog:false,
+  side:THREE.BackSide, depthWrite:false, fog:false, uniforms:{uWar:{value:0}, uFlash:{value:0}},
   vertexShader:'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader:'varying vec3 vP; void main(){ float h = vP.y; ' + 'vec3 top = vec3(.42,.55,.70), hor = vec3(.80,.83,.85), gnd = vec3(.78,.80,.82);'
+  fragmentShader:'uniform float uWar, uFlash; varying vec3 vP; void main(){ float h = vP.y; ' + 'vec3 top = vec3(.42,.55,.70), hor = vec3(.80,.83,.85), gnd = vec3(.78,.80,.82);'
     + ' vec3 c = h > 0. ? mix(hor, top, pow(h, .55)) : mix(hor, gnd, min(1., -h*5.));'
     + ' float sun = max(0., dot(vP, normalize(vec3(-.45,.8,.35)))); c += vec3(1.,.9,.7)*pow(sun, 300.)*1.2 + vec3(.25,.2,.1)*pow(sun, 8.)*.4;'
+    + ' vec3 wT = vec3(.12,.09,.11), wH = vec3(.95,.40,.16), wG = vec3(.33,.20,.16);'
+    + ' vec3 w = h > 0. ? mix(wH, wT, pow(h, .38)) : mix(wH, wG, min(1., -h*5.));'
+    + ' float sm = .5 + .5*sin(vP.x*11. + vP.z*6. + sin(vP.z*8. + vP.x*3.)*2.3)*sin(vP.y*17. + vP.x*4. - vP.z*5.);'
+    + ' w = mix(w, w*.45, sm*smoothstep(.03, .45, h)*.85); w += vec3(1.,.45,.15)*pow(sun, 10.)*.55;'
+    + ' c = mix(c, w, uWar); c += vec3(.6,.62,.75)*uFlash*(.3 + max(0., h));'
     + ' gl_FragColor = vec4(c, 1.); }'
 }));
 sky.renderOrder = -1; scene.add(sky);
@@ -5982,7 +5993,7 @@ function killReward(e, by){
   const T = e.T, parts = by === 'wire' ? Math.ceil(T.parts/2) : T.parts;
   G.res += T.reward; G.parts += parts; G.kills++;
   if(by === 'player') qAdd('kills'); else if(by === 'turret') qAdd('turret');
-  if(by === 'player') hitMark(true);
+  if(by === 'player'){ hitMark(true); warKill(); }
   const text = `${tname(T)}: +${T.reward} ◆ +${parts} ⚙`, who = {player:'вы', ally:'союзник', wire:'проволока', turret:'турель'};
   const pid = String(by).startsWith('peer:') ? by.slice(5) : by === 'player' ? NET.myId : '';
   feed(text, by === 'player' ? 'вы' : pid ? pName(pid) : who[by] || 'взрыв', pid && by !== 'player' ? 'ally' : by);
@@ -6437,6 +6448,7 @@ function updateGame(dt){
   if(G.hq < G.hqMax*.7 && rnd() < dt*(1 - G.hq/G.hqMax)*12) emit(PUFF, rr(-8, 8), 8.4, rr(-56, -48), 1, 0x3a3835, .6, 3.5, -1.2, 1.2);
 }
 function startWave(){
+  warSlam();
   G.wave++; G.queue = waveList(G.wave); G.phase = 'wave'; G.spawnT = 0;
   const hard = G.wave - 1, wh = waveHard(G.wave);
   banner(`Волна ${G.wave}`, G.wave > 5 ? `Роботов: ${G.queue.length}. Броня +${Math.round(wh*HP_UP*100)}%, урон +${Math.round(wh*DMG_UP*100)}%, есть элита (золотые огни)` : hard > 0 ? `Легка хвиля · роботів: ${G.queue.length}` : `${BUNKER_ON ? 'Роботы идут на базу и по улице к бункеру' : 'Роботы наступают с юга'}: ${G.queue.length}`); sfx('alarm'); saveGame();
@@ -6913,6 +6925,7 @@ function shahedBlastFx(x, y, z){
   boomLight.position.set(x, gy + 2, z); boomLight.intensity = 6;
   const ball = new THREE.Mesh(SH_BALL_GEO, new THREE.MeshBasicMaterial({color:0xffb040, transparent:true, opacity:.9, depthWrite:false}));
   ball.position.set(x + WOX, gy, z + WOZ); scene.add(ball); SHFX.push({m:ball, t:0});
+  { const dc = ball.position.distanceTo(camera.position); if(dc < 70) WAR.white = Math.max(WAR.white, .55*(1 - dc/70)); }
   // the crater: always on the ground under the blast, it fades away after a minute and a half
   const c = new THREE.Mesh(SH_CRATER_GEO, new THREE.MeshBasicMaterial({map:SH_CRATER_TEX, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}));
   const sz = SH_R*1.2*(y < 4 ? 1 : .8); c.scale.set(sz, 1, sz); c.rotation.y = Math.random()*6.28; c.position.set(x + WOX, .04 + CRATERS.length*.002, z + WOZ); c.renderOrder = 1; scene.add(c);
@@ -7821,7 +7834,7 @@ const MUSIC = (() => {
   // the whole song is rendered once into a sound buffer and then loops on the audio thread by itself:
   // a busy game frame can no longer delay or drop notes. Melody and bass are an octave higher than written,
   // so phone speakers (which hardly play low notes) still carry them.
-  let ac = null, out = null, src = null, buf = null, armed = false;
+  let ac = null, out = null, src = null, buf = null, armed = false, mode = 'peace', wbuf = null, wout = null, wsrc = null;
   function render(){
     // the samples are computed right here (a few hundred thousand simple sums: a fraction of a second)
     const N = Math.ceil(LEN*BEAT*RATE), TAIL = Math.ceil(1.5*RATE), d = new Float32Array(N + TAIL), ATT = Math.round(.012*RATE);
@@ -7850,6 +7863,62 @@ const MUSIC = (() => {
     const kk = peak > 0 ? .5/peak : 1;                     // the same loudness on every device
     buf = (ac || audioCtx()).createBuffer(1, N, RATE); const o = buf.getChannelData(0); for(let k = 0; k < N; k++) o[k] = d[k]*kk;
   }
+  // the battle theme, rendered once like the song: 16 bars at 152 beats a minute, looping
+  function renderWar(){
+    const R = RATE, BT = 60/152, PROG = ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Bb', 'A', 'A'], BARS = 16;
+    const CH = {Dm:[50, 53, 57], Bb:[46, 50, 53], C:[48, 52, 55], A:[49, 52, 57]}, RT = {Dm:38, Bb:34, C:36, A:33};
+    const N = Math.ceil(BARS*4*BT*R), TAIL = Math.ceil(1.5*R), d = new Float32Array(N + TAIL);
+    const tone = (t, f0, f1, len, peak, wave, att = .004) => {
+      const k0 = Math.round(t*R), n = Math.min(Math.round(len*R), d.length - k0), fall = Math.pow(.001, 1/Math.max(1, n)), A = Math.max(1, Math.round(att*R));
+      let ph = 0, g = peak;
+      for(let k = 0; k < n; k++){ const f = f1 + (f0 - f1)*Math.exp(-k/(R*.035)); ph += f/R; ph -= Math.floor(ph);
+        const w = wave === 1 ? 1 - 4*Math.abs(ph - .5) : wave === 2 ? 2*ph - 1 : Math.sin(ph*6.2831853);
+        d[k0 + k] += w*(k < A ? peak*k/A : g); g *= fall; }
+    };
+    const noise = (t, len, peak, hp) => {
+      const k0 = Math.round(t*R), n = Math.min(Math.round(len*R), d.length - k0), fall = Math.pow(.001, 1/Math.max(1, n));
+      let g = peak, x0 = 0, y = 0;
+      for(let k = 0; k < n; k++){ const x = Math.random()*2 - 1; y = hp ? .5*(y + x - x0) : y*.55 + x*.45; x0 = x; d[k0 + k] += y*g; g *= fall; }
+    };
+    const NT = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
+    const mid = n => { const acc = n[1] === '#' ? 1 : n[1] === 'b' ? -1 : 0; return 12*(+n.slice(-1) + 1) + NT[n[0]] + acc; };
+    const MEL = 'D5:1.5 A4:.5 D5:1 E5:1 F5:2 E5:1 D5:1 D5:1.5 C5:.5 Bb4:1 D5:1 C5:3 G4:1 A4:1 D5:1 F5:1 A5:1 G5:2 F5:1 D5:1 E5:1.5 F5:.5 E5:1 C#5:1 A4:4';
+    for(let bar = 0; bar < BARS; bar++){
+      const c = PROG[bar % 8], t0 = bar*4*BT, last = bar % 8 === 7;
+      // bass: eighths on the root with octave kicks, a saw with a sine under it
+      [0, 0, 12, 0, 0, 12, 0, 7].forEach((o, i) => { const m = RT[c] + 12 + o, t = t0 + i*BT/2; tone(t, hz(m), hz(m), .2, .12, 2); tone(t, hz(m - 12), hz(m - 12), .22, .1, 0); });
+      // drums
+      const kicks = bar % 2 ? [0, 1.5, 2, 3.5] : [0, 1.5, 2];
+      if(!last) for(const b of kicks) tone(t0 + b*BT, 150, 44, .3, .55, 0);
+      else { tone(t0, 150, 44, .3, .55, 0); tone(t0 + BT, 150, 44, .3, .5, 0); }
+      for(const b of [1, 3]) if(!(last && b === 3)){ noise(t0 + b*BT, .17, .34, true); tone(t0 + b*BT, 210, 180, .08, .12, 1); }
+      for(let h = 0; h < 8; h++) noise(t0 + h*BT/2, .03, h % 2 ? .08 : .045, true);
+      if(last) for(let i = 0; i < 8; i++) tone(t0 + (2 + i*.25)*BT, 240 - i*18, 95 - i*6, .22, .3, 0);      // a tom roll into the next round
+      if(bar % 8 === 0) noise(t0, 1.5, .2, true);                                                            // crash
+      // brass stabs and a low string bed
+      for(const b of [0, 1.5]) for(const m of CH[c]){ tone(t0 + b*BT, hz(m + 12), hz(m + 12), .34, .045, 2, .01); }
+      for(const m of CH[c]) tone(t0, hz(m), hz(m), 4*BT, .03, 1, .2);
+    }
+    // the tune: a low horn the first time round, the heroic lead an octave up the second time
+    for(const pass of [0, 1]){ let b = pass*32;
+      for(const tok of MEL.split(' ')){ const [n, du] = tok.split(':'), m = mid(n), t = b*BT, len = +du*BT*.95 + .08;
+        if(pass === 0) tone(t, hz(m - 12), hz(m - 12), len, .11, 1, .03);
+        else { tone(t, hz(m), hz(m), len, .07, 2, .02); tone(t, hz(m), hz(m), len, .07, 1, .02); tone(t, hz(m - 12), hz(m - 12), len, .05, 1, .03); }
+        b += +du; } }
+    for(let k = 0; k < TAIL; k++) d[k] += d[N + k];
+    let peak = 0; for(let k = 0; k < N; k++) peak = Math.max(peak, Math.abs(d[k]));
+    const kk = peak > 0 ? .55/peak : 1;
+    wbuf = (ac || audioCtx()).createBuffer(1, N, RATE); const o = wbuf.getChannelData(0); for(let k = 0; k < N; k++) o[k] = d[k]*kk;
+  }
+  function won(){
+    ac = audioCtx();
+    wout = ac.createGain(); wout.gain.value = 0; wout.connect(ac.destination); wout.gain.setTargetAtTime(vol(), ac.currentTime, .3);
+    wsrc = ac.createBufferSource(); wsrc.buffer = wbuf; wsrc.loop = true; wsrc.connect(wout); wsrc.start(ac.currentTime + .05);
+  }
+  function woff(){
+    const o = wout, s_ = wsrc; wout = null; wsrc = null; if(!o) return;
+    o.gain.setTargetAtTime(0, ac.currentTime, .6); setTimeout(() => { try { s_.stop(); } catch(e){} o.disconnect(); }, 3500);
+  }
   let ducked = false;
   const vol = () => ducked ? 0 : .9*(+S.mvol || 0);
   function on(){
@@ -7862,18 +7931,23 @@ const MUSIC = (() => {
     o.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { try { s_.stop(); } catch(e){} o.disconnect(); }, 900);
   }
   function sync(){
-    const want = armed && S.sound && S.music && +S.mvol > 0 && !document.hidden;
+    const all = armed && S.sound && S.music && +S.mvol > 0 && !document.hidden, want = all && mode === 'peace', ww = all && mode === 'war';
     if(want && !buf) render();
+    if(ww && !wbuf) renderWar();
     if(want && !src) on(); else if(!want && src) off();
     else if(want && out) out.gain.setTargetAtTime(vol(), ac.currentTime, .1);
+    if(ww && !wsrc) won(); else if(!ww && wsrc) woff();
+    else if(ww && wout) wout.gain.setTargetAtTime(vol(), ac.currentTime, .1);
   }
   // browsers let sound start only after the first click or key press
-  const arm = () => { if(armed) return; armed = true; removeEventListener('pointerdown', arm, true); removeEventListener('keydown', arm, true); sync(); };
+  const arm = () => { if(armed) return; armed = true; removeEventListener('pointerdown', arm, true); removeEventListener('keydown', arm, true); sync();
+    setTimeout(() => { try { if(!wbuf && S.music) renderWar(); } catch(e){} }, 2500); };     // the battle theme is made ahead, in the calm before the first wave
   addEventListener('pointerdown', arm, true); addEventListener('keydown', arm, true);
   document.addEventListener('visibilitychange', sync);
   // quiet for a moment (the death screen), then back
-  const duck = v => { ducked = !!v; if(out) out.gain.setTargetAtTime(vol(), ac.currentTime, v ? .25 : 1.2); };
-  return {sync, duck, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length};
+  const duck = v => { ducked = !!v; for(const o of [out, wout]) if(o) o.gain.setTargetAtTime(vol(), ac.currentTime, v ? .25 : 1.2); };
+  const setMode = m => { if(m === mode) return; mode = m; sync(); };
+  return {sync, duck, setMode, get mode(){ return mode; }, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length};
 })();
 function voiceSend(){
   const n = VOICE.acc.length; if(!n) return;
@@ -8512,6 +8586,91 @@ function updateDoors(dt){
   const k0 = ROOM_LIGHT.k; ROOM_LIGHT.k += ((R ? 1 : 0) - ROOM_LIGHT.k)*Math.min(1, 4*dt);
   if(Math.abs(k0 - ROOM_LIGHT.k) > 1e-4) hemi.intensity = HEMI0 + .3*ROOM_LIGHT.k;
 }
+// ---------- battle atmosphere: while a wave is on the world turns grim and loud ----------
+// the sky burns red under storm clouds, the light goes orange, the fog closes in, embers drift past, fires smoke beyond the fence,
+// red beacons spin on the headquarters, lightning strikes now and then, the music becomes a battle theme. Back to calm after the wave
+const WAR = {k:0, flash:0, fl2:0, bolt:6, thunder:0, white:0, streak:0, streakT:0, hb:0, vig:-1, wf:-1};
+const WAR_LOOK = {fog:new THREE.Color(0x6a4c44), sky:new THREE.Color(0xd08a66), gnd:new THREE.Color(0x4a3833), sun:new THREE.Color(0xff9455), near:75, far:420};
+const WAR_FIRES = [[-80, 30], [78, -18], [42, 84], [-52, 82], [-84, -40], [86, 46]];
+const WAR_BEAMS = [];
+{
+  for(const x of [-10, 10]){
+    const g = new THREE.Group(); g.position.set(x + WOX, 8.76, -46 + WOZ); scene.add(g);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(.24, .28, .45, 10), new THREE.MeshBasicMaterial({color:0x4a0a06})); lamp.position.y = .22; g.add(lamp);
+    const geo = new THREE.ConeGeometry(1.6, 11, 14, 1, true); geo.translate(0, -5.5, 0); geo.rotateZ(HALF_PI);
+    const beam = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({color:0xff2a18, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, fog:false}));
+    beam.position.y = .25; beam.visible = false; g.add(beam); WAR_BEAMS.push({g, lamp, beam, ph:x > 0 ? Math.PI : 0});
+  }
+}
+const WAR_L = S.lite ? null : new THREE.PointLight(0xff2a18, 0, 30, 2);
+if(WAR_L){ WAR_L.position.set(0 + WOX, 10, -44 + WOZ); scene.add(WAR_L); }
+const warEl = (id, css) => { const e = document.createElement('div'); e.id = id; e.style.cssText = css; document.body.append(e); return e; };
+const WAR_VIG = warEl('warVig', 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 50%,rgba(110,0,0,.5) 85%,rgba(60,0,0,.85) 100%)');
+const WAR_FL = warEl('warFlash', 'position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:#fff8ee');
+const STREAK = warEl('streak', '');
+function warBeat(){
+  if(!S.sound) return;
+  try { const ac = audioCtx(), t = ac.currentTime;
+    for(const [dt0, v] of [[0, .5], [.17, .32]]){ const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(70, t + dt0); o.frequency.exponentialRampToValueAtTime(38, t + dt0 + .14);
+      g.gain.setValueAtTime(0, t + dt0); g.gain.linearRampToValueAtTime(v, t + dt0 + .012); g.gain.exponentialRampToValueAtTime(.001, t + dt0 + .2); o.connect(g); g.connect(ac.destination); o.start(t + dt0); o.stop(t + dt0 + .25); }
+  } catch(e){}
+}
+function warStab(n){
+  if(!S.sound) return;
+  try { const ac = audioCtx(), t = ac.currentTime, f = 110*Math.pow(2, Math.min(n, 9)/12), out = ac.createGain(), lp = ac.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 2400; out.gain.setValueAtTime(.0001, t); out.gain.exponentialRampToValueAtTime(.22, t + .02); out.gain.exponentialRampToValueAtTime(.001, t + .7); lp.connect(out); out.connect(ac.destination);
+    for(const k of [1, 1.5, 2, 3]){ const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f*k; o.detune.value = rr(-8, 8); o.connect(lp); o.start(t); o.stop(t + .75); }
+  } catch(e){}
+}
+// a run of kills in quick succession gets a shout across the screen
+const STREAK_TXT = ['', '', 'ДВОЙНОЕ УБИЙСТВО!', 'ТРОЙНОЕ УБИЙСТВО!', 'МЯСОРУБКА!', 'НЕУДЕРЖИМЫЙ!', 'РАЗРУШИТЕЛЬ!'];
+function warKill(){
+  const now = performance.now(); WAR.streak = now - WAR.streakT < 3500 ? WAR.streak + 1 : 1; WAR.streakT = now;
+  if(WAR.streak < 2) return;
+  const n = WAR.streak; STREAK.innerHTML = ''; const b = document.createElement('b'); b.textContent = STREAK_TXT[n] || 'БОГ ВОЙНЫ!'; const sm = document.createElement('small'); sm.textContent = `серия: ${n}`;
+  STREAK.append(b, sm); STREAK.className = ''; void STREAK.offsetWidth; STREAK.className = 'on' + (n >= 4 ? ' big' : '');
+  warStab(n); if(n >= 4){ WAR.white = Math.max(WAR.white, .18); SHAKE = Math.min(1, SHAKE + .25); }
+}
+// a wave starts with a slam
+function warSlam(){ WAR.white = Math.max(WAR.white, .35); SHAKE = Math.min(1, SHAKE + .5); sfx('boom', .8); }
+function warTick(dt){
+  const boss = enemies.some(e => e.T.boss && !e.dead);
+  const want = started && !NET.hub && !CR && G.phase === 'wave' ? (boss ? 1 : .85) : 0;
+  MUSIC.setMode(want > 0 ? 'war' : 'peace');
+  const k0 = WAR.k; WAR.k += clamp(want - WAR.k, -dt*.3, dt*.4);
+  const k = WAR.k*WAR.k*(3 - 2*WAR.k);
+  // lightning: a double flash, the thunder a moment later
+  if(k > .5){ WAR.bolt -= dt; if(WAR.bolt <= 0){ WAR.bolt = rr(boss ? 5 : 8, boss ? 11 : 20); WAR.flash = 1; WAR.fl2 = .13; WAR.thunder = rr(.5, 1.5); } }
+  if(WAR.fl2 > 0){ WAR.fl2 -= dt; if(WAR.fl2 <= 0) WAR.flash = Math.max(WAR.flash, .75); }
+  if(WAR.thunder > 0){ WAR.thunder -= dt; if(WAR.thunder <= 0) sfx('boom', .35); }
+  WAR.flash = Math.max(0, WAR.flash - dt*6);
+  if(k > .001 || k0 > .001 || WAR.flash > 0){
+    const A = LOOK_A, B = LOOK_B, lk = Math.max(0, lookK);
+    scene.fog.color.copy(A.fog).lerp(B.fog, lk).lerp(WAR_LOOK.fog, k*.85);
+    scene.fog.near = ((A.near + (B.near - A.near)*lk)*(1 - k) + WAR_LOOK.near*k)*FOG_K(); scene.fog.far = ((A.far + (B.far - A.far)*lk)*(1 - k) + WAR_LOOK.far*k)*FOG_K();
+    hemi.color.copy(A.sky).lerp(B.sky, lk).lerp(WAR_LOOK.sky, k*.7); hemi.groundColor.copy(A.gnd).lerp(B.gnd, lk).lerp(WAR_LOOK.gnd, k*.7);
+    sun.color.copy(A.sun).lerp(B.sun, lk).lerp(WAR_LOOK.sun, k*.8); sun.intensity = (A.si + (B.si - A.si)*lk)*(1 - .12*k) + WAR.flash*1.8;
+    sky.material.uniforms.uWar.value = k; sky.material.uniforms.uFlash.value = WAR.flash;
+  }
+  // beacons and the red light over the headquarters
+  const on = k > .03;
+  for(const w of WAR_BEAMS){ w.beam.visible = on; if(on){ w.g.rotation.y = time*3.2 + w.ph; w.beam.material.opacity = .22*k; } w.lamp.material.color.setHex(on && Math.sin(time*12) > 0 ? 0xff2a18 : 0x4a0a06); }
+  if(WAR_L) WAR_L.intensity = on ? k*(1.1 + Math.sin(time*6.4)*.9) : 0;
+  // embers round the player, smoke and flames from the fires beyond the fence
+  if(k > .3 && state === 'play'){
+    const c = P.pos;
+    if(rnd() < dt*24*k){ const a = rnd()*6.283, r = rr(3, 24); emit(SPARK, c.x + Math.cos(a)*r, rr(.2, 3.5), c.z + Math.sin(a)*r, 1, rnd() < .5 ? 0xff6a1e : 0xffb040, .6, 3.2, -0.45, 1.3); }
+    for(const f of WAR_FIRES) if(rnd() < dt*4*k){ emit(PUFF, f[0] + rr(-3, 3), 3, f[1] + rr(-3, 3), 1, 0x231e1b, 2.5, 8, -1.5, 3.5); if(rnd() < .6) emit(SPARK, f[0] + rr(-2, 2), 1, f[1] + rr(-2, 2), 2, 0xff8a2a, 3, 1.1, -2.5, 2.5); }
+  }
+  // the red edge of the screen: a little while fighting, pulsing with the heartbeat when badly hurt
+  const low = state === 'play' && P.dead <= 0 && P.hp < P.maxHp*.3;
+  if(low){ WAR.hb -= dt; if(WAR.hb <= 0){ WAR.hb = .55 + .5*P.hp/(P.maxHp*.3); warBeat(); } }
+  const vig = Math.min(1, .3*k + (low ? .55 + .35*Math.max(0, Math.sin(time*7)) : 0) + (P.hurt || 0)*.3);
+  if(Math.abs(vig - WAR.vig) > .01){ WAR.vig = vig; WAR_VIG.style.opacity = vig.toFixed(2); }
+  WAR.white = Math.max(0, WAR.white - dt*2.2);
+  const wf = Math.min(.9, WAR.white + WAR.flash*.12);
+  if(Math.abs(wf - WAR.wf) > .01){ WAR.wf = wf; WAR_FL.style.opacity = wf.toFixed(2); }
+}
 function updateWorld(dt){
   updateDoors(dt); syncStatues(); updateVehicles(dt);
   if(BUNKER_ON){ updateBunkerWorld(dt); updateLook(camera.position.x); }
@@ -8547,7 +8706,7 @@ function frame(now){
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
-  updateWorld(dt);
+  updateWorld(dt); warTick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
   updateGhost();
