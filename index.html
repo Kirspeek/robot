@@ -391,6 +391,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .qdlg{z-index:90;overflow:auto;place-items:start center}
 .qcard{width:min(760px,100%);margin:auto 0}
 .qgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:760px){.qgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .qopt{display:grid;gap:4px;text-align:left;padding:8px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
 .qopt:hover,.qopt:focus-visible{border-color:var(--accent);background:rgba(255,255,255,.08);outline:none}
 .qopt.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
@@ -979,7 +980,7 @@ nav{gap:12px}
       <label class="set"><span class="top">Поле зрения <output id="oFov"></output></span><input type="range" id="sFov" min="55" max="95" step="1"></label>
       <label class="chk">Вид от первого лица <input type="checkbox" id="sFp"></label>
       <div class="set qset"><span class="top">Качество графики <output id="qNow"></output></span>
-        <div class="qseg" id="qSeg" role="radiogroup" aria-label="Качество графики"><button type="button" class="mini" data-q="low">Низкое</button><button type="button" class="mini" data-q="mid">Среднее</button><button type="button" class="mini" data-q="high">Высокое</button><button type="button" class="mini" data-q="ultra">Ультра</button></div>
+        <div class="qseg" id="qSeg" role="radiogroup" aria-label="Качество графики"><button type="button" class="mini" data-q="potato">Минимальное</button><button type="button" class="mini" data-q="low">Низкое</button><button type="button" class="mini" data-q="mid">Среднее</button><button type="button" class="mini" data-q="high">Высокое</button><button type="button" class="mini" data-q="ultra">Ультра</button></div>
         <button class="btn" id="bQual" type="button">Сравнить по картинкам</button></div>
       <label class="chk">Тени <input type="checkbox" id="sShadows"></label>
       <label class="chk">Высокое разрешение <input type="checkbox" id="sHq"></label>
@@ -1171,7 +1172,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06d';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-06e';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1187,17 +1188,27 @@ const DEF = {sens:1, fov:70, shadows:true, hq:true, sound:true, sharp:TOUCH ? 1.
 const S = {...DEF};
 // graphics presets, picked by pictures on the first start (see openQuality at the end)
 const QUALS = [
-  {id:'low', name:'Низкое', desc:'Без теней и падающего снега, картинка мягче. Для слабых телефонов: игра идёт плавнее всего.', set:{shadows:false, hq:false, lowres:true, snow:false}},
-  {id:'mid', name:'Среднее', desc:'Тени и снег, обычная чёткость. Хороший выбор для телефона.', set:{shadows:true, hq:false, lowres:false, snow:true}},
-  {id:'high', name:'Высокое', desc:'Всё включено, чёткая картинка.', set:{shadows:true, hq:true, lowres:false, sharp:1.25, snow:true}},
-  {id:'ultra', name:'Ультра', desc:'Самая чёткая картинка и подробные тени. Для мощных компьютеров.', set:{shadows:true, hq:true, lowres:false, sharp:2, snow:true}}
+  {id:'potato', name:'Минимальное', desc:'Для очень слабых телефонов: меньше пикселей, без сглаживания и лишнего света, ближе туман, меньше роботов и искр. Зато игра не тормозит.', set:{shadows:false, hq:false, lowres:true, snow:false, lite:true}},
+  {id:'low', name:'Низкое', desc:'Без теней и падающего снега, картинка мягче. Для слабых телефонов: игра идёт плавнее всего.', set:{shadows:false, hq:false, lowres:true, snow:false, lite:false}},
+  {id:'mid', name:'Среднее', desc:'Тени и снег, обычная чёткость. Хороший выбор для телефона.', set:{shadows:true, hq:false, lowres:false, snow:true, lite:false}},
+  {id:'high', name:'Высокое', desc:'Всё включено, чёткая картинка.', set:{shadows:true, hq:true, lowres:false, sharp:1.25, snow:true, lite:false}},
+  {id:'ultra', name:'Ультра', desc:'Самая чёткая картинка и подробные тени. Для мощных компьютеров.', set:{shadows:true, hq:true, lowres:false, sharp:2, snow:true, lite:false}}
 ];
-const Q_REC = TOUCH ? 'mid' : 'high';
+// a weak device: a phone with little memory or few cores, or an old / software graphics chip anywhere
+const WEAK = (() => { try {
+  const mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 8;
+  let gpu = ''; const gl = document.createElement('canvas').getContext('webgl');
+  if(gl){ const e = gl.getExtension('WEBGL_debug_renderer_info'); if(e) gpu = String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL) || ''); const l = gl.getExtension('WEBGL_lose_context'); if(l) l.loseContext(); }
+  const oldGpu = /Mali-(4\d\d|T6|T7|T8|G31|G51|G52)|Adreno \(TM\) ([2-4]\d\d|50\d|51\d|52\d|60\d)|PowerVR (SGX|Rogue G)|SwiftShader|llvmpipe|Intel.*HD Graphics [2-5]\d\d0?\b/i.test(gpu);
+  return oldGpu || (TOUCH && (mem <= 3 || cores <= 4));
+} catch(e){ return false; } })();
+const Q_REC = WEAK ? 'potato' : TOUCH ? 'mid' : 'high';
 const store = {
   get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 Object.assign(S, store.get('forpost.settings') || {});
+if(!S.q && WEAK) Object.assign(S, QUALS[0].set, {q:'potato'});     // a weak phone starts on the lightest graphics straight away
 const KUP = store.get('forpost.kup') || {};     // upgrades bought at the kiosk «Военторг» (see there)
 try{ localStorage.removeItem('forpost.buddy'); }catch(e){}     // the bot partner is gone for good: forget his old on/off setting
 if(!store.get('forpost.perf1')){ S.sharp = Math.min(+S.sharp || 1.25, 1.25); store.set('forpost.perf1', 1); store.set('forpost.settings', S); }     // one-time: older saves had ×2
@@ -1216,19 +1227,29 @@ const START_Z = 18;
 const MAP_NAME = BUNKER_ON ? 'База и бункер' : 'Военная база';
 
 // ---------- renderer, scene, light ----------
+// the lightest graphics: every «standard» (physically based) material the game makes is a cheaper Phong one instead — no reflections
+// of the sky, simpler light, the same colours, textures and snow. The single biggest saving on a weak phone's graphics chip
+if(S.lite){
+  class LiteStd extends THREE.MeshPhongMaterial {
+    constructor(p){ super(); this.isLiteStd = true; this.roughness = 1; this.metalness = 0; this.envMapIntensity = 1; this.roughnessMap = null; this.metalnessMap = null;
+      if(p) this.setValues(p); this.shininess = 3 + (1 - this.roughness)**2*50; this.specular.setScalar((.03 + .3*this.metalness)*(1 - .7*this.roughness)); }
+    copy(src){ super.copy(src); this.isLiteStd = true; this.roughness = src.roughness ?? 1; this.metalness = src.metalness ?? 0; this.envMapIntensity = src.envMapIntensity ?? 1; return this; }
+  }
+  THREE.MeshStandardMaterial = LiteStd;
+}
 const canvas = $('c');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+const renderer = new THREE.WebGLRenderer({canvas, antialias:!S.lite, powerPreference:S.lite ? 'low-power' : 'default'});
 renderer.shadowMap.enabled = S.shadows;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;     // the shadows are redrawn every other frame (see the render call): half the cost, no visible difference
 let SHADOW_T = 0, SHADOW_N = 2;     // the shadow map is redrawn every SHADOW_N-th frame (more on a phone that is still too slow)
 const MAX_ANISO = Math.min(16, renderer.capabilities.getMaxAnisotropy() || 8);
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xc6ced4, 150, 640);
+scene.fog = new THREE.Fog(0xc6ced4, S.lite ? 68 : 150, S.lite ? 290 : 640);
 // winter: every surface that faces up is covered with snow, in soft drifts with a little of the ground showing through.
 // Robots and the hats opt out (define NOSNOW). Added to the standard shader once, before anything is drawn.
 THREE.ShaderChunk.emissivemap_fragment = `
-#if defined( STANDARD ) && !defined( NOSNOW )
+#if ( defined( STANDARD ) || defined( PHONG ) ) && !defined( NOSNOW )
 {
   vec3 snN = inverseTransformDirection( normal, viewMatrix );
   vec3 snP = cameraPosition + ( vec4( -vViewPosition, 0.0 ) * viewMatrix ).xyz;
@@ -1242,7 +1263,9 @@ THREE.ShaderChunk.emissivemap_fragment = `
   snK *= uSnowAmt;
   #endif
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.80, 0.84, 0.89 ) * ( 0.93 + 0.07 * sn2 ), snK );
+  #ifdef STANDARD
   roughnessFactor = mix( roughnessFactor, 0.82, snK ); metalnessFactor = mix( metalnessFactor, 0.0, snK );
+  #endif
 }
 #endif
 ` + THREE.ShaderChunk.emissivemap_fragment;
@@ -1254,7 +1277,7 @@ function snowLayer(root){
   root.traverse(o => {
     if(!o.isMesh || !o.material || o.isInstancedMesh) return;
     const one = m => {
-      if(!m.isMeshStandardMaterial || (m.defines && 'NOSNOW' in m.defines)) return m;
+      if(!(m.isMeshStandardMaterial || m.isLiteStd) || (m.defines && 'NOSNOW' in m.defines)) return m;
       let c = copies.get(m);
       if(!c){ c = m.clone(); c.defines = Object.assign({}, c.defines, {SNOWAMT:''}); c.onBeforeCompile = SNOW_OBC; c.userData.snowU = u; copies.set(m, c); }
       return c;
@@ -1265,7 +1288,8 @@ function snowLayer(root){
 }
 const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.1, 850);
 const BLOCK = {on:false, t:-9};     // the blocky world (chat word «minecraft» on a server)
-const prFor = () => BLOCK.on ? .34 : S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, TOUCH ? 2 : 3) : S.lowres ? .7 : 1;
+const prFor = () => BLOCK.on ? .34 : S.lite ? .55 : S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, TOUCH ? 2 : 3) : S.lowres ? .7 : 1;
+const FOG_K = () => S.lite ? .45 : 1;
 function resize(){
   // «Резкость»: how many real pixels per screen point. Above the screen's own density the picture is supersampled (smoother, crisper edges)
   renderer.setPixelRatio(prFor());
@@ -1284,7 +1308,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.Shad
 }));
 sky.renderOrder = -1; scene.add(sky);
 
-const hemi = new THREE.HemisphereLight(0xd8e6f0, 0x9aa0a6, 0.4); scene.add(hemi);     // a little softer: the bright ground used to glare
+const hemi = new THREE.HemisphereLight(0xd8e6f0, 0x9aa0a6, S.lite ? .84 : 0.4); scene.add(hemi);     // a little softer: the bright ground used to glare
 // a soft fill light from the side opposite the sun, without shadows: the shaded sides are not black
 const fillLight = new THREE.DirectionalLight(0xb8c8e0, 0.26); fillLight.position.set(0.5, 0.45, -0.75); scene.add(fillLight);
 {
@@ -1305,8 +1329,8 @@ const LOOK_B = {fog:new THREE.Color(0x9fa585), near:60, far:400, sky:new THREE.C
 let lookK = -1;
 function updateLook(x){
   const k = clamp((x - 78)/40, 0, 1); if(Math.abs(k - lookK) < .002) return; lookK = k;
-  scene.fog.color.copy(LOOK_A.fog).lerp(LOOK_B.fog, k); scene.fog.near = LOOK_A.near + (LOOK_B.near - LOOK_A.near)*k; scene.fog.far = LOOK_A.far + (LOOK_B.far - LOOK_A.far)*k;
-  hemi.color.copy(LOOK_A.sky).lerp(LOOK_B.sky, k); hemi.groundColor.copy(LOOK_A.gnd).lerp(LOOK_B.gnd, k); hemi.intensity = LOOK_A.hi + (LOOK_B.hi - LOOK_A.hi)*k;
+  scene.fog.color.copy(LOOK_A.fog).lerp(LOOK_B.fog, k); scene.fog.near = (LOOK_A.near + (LOOK_B.near - LOOK_A.near)*k)*FOG_K(); scene.fog.far = (LOOK_A.far + (LOOK_B.far - LOOK_A.far)*k)*FOG_K();
+  hemi.color.copy(LOOK_A.sky).lerp(LOOK_B.sky, k); hemi.groundColor.copy(LOOK_A.gnd).lerp(LOOK_B.gnd, k); hemi.intensity = (LOOK_A.hi + (LOOK_B.hi - LOOK_A.hi)*k)*(S.lite ? 2.1 : 1);
   sun.color.copy(LOOK_A.sun).lerp(LOOK_B.sun, k); sun.intensity = LOOK_A.si + (LOOK_B.si - LOOK_A.si)*k;
 }
 sun.castShadow = true; sun.shadow.mapSize.set(TOUCH ? 1024 : 2048, TOUCH ? 1024 : 2048);
@@ -2799,7 +2823,7 @@ if(BUNKER_ON){
     box(17.6, .6, 19.1, M.bcon, 0, 4.6, zc);
     for(const s of [-1, 1]) mesh(new THREE.PlaneGeometry(18.3, .3), texMat(TEX.hazard, 14, 1), s*7.98, .9, zc, {ry:-s*HALF_PI, shadow:false});
     for(const z of [-51.5, -57.5, -63.5]) box(2.2, .12, .4, MAT.lamp, 0, 4.48, z, {col:false});
-    for(const z of [-53, -62]){ const L = new THREE.PointLight(0xffe4b0, 1.1, 18, 2); L.position.set(0, 4, z); scene.add(L); }
+    if(!S.lite) for(const z of [-53, -62]){ const L = new THREE.PointLight(0xffe4b0, 1.1, 18, 2); L.position.set(0, 4, z); scene.add(L); }
     // command desk with three green monitors and a «ШТАБ» sign
     const scr = canvasTex(128, 96, (g, w, h) => { g.fillStyle = '#062a10'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5dff7a'; g.lineWidth = 2;
       g.beginPath(); for(let x = 0; x < w; x += 4) g.lineTo(x, h*.5 + Math.sin(x*.15)*h*.25*rnd()); g.stroke();
@@ -2846,7 +2870,7 @@ if(BUNKER_ON){
     mesh(new THREE.PlaneGeometry(1.5, 1.5), M.sign, s*7, 4.4, -45.68, {shadow:false});
     box(.6, .35, .4, MAT.lamp, s*5.2, 6.1, -45.5, {col:false});
   }
-  { const L = new THREE.PointLight(0xffe2a0, 1, 20, 2); L.position.set(0, 5.8, -43.5); scene.add(L); }
+  if(!S.lite){ const L = new THREE.PointLight(0xffe2a0, 1, 20, 2); L.position.set(0, 5.8, -43.5); scene.add(L); }
   // ventilation shafts with spinning fans, an antenna with a blinking light
   for(const s of [-1, 1]){
     const x = s*9, z = -62; cyl(1.1, 1.1, 4.5, M.bcon, x, 4.6, z, 18); cyl(1.2, 1.2, .3, MAT.steel, x, 9.1, z, 18);
@@ -3062,7 +3086,7 @@ function liftPaint(m){
     if(!x || !x.color || x.userData.lifted || SHARED_MATS.has(x) || x.transparent || (x.emissive && x.emissive.getHex() && x.emissiveIntensity >= .5)) continue;
     x.userData.lifted = 1;
     const c = x.color.getHSL({}); if(c.l < .5) x.color.setHSL(c.h, Math.min(1, c.s*1.1), .17 + c.l*.78);
-    if(x.isMeshStandardMaterial){ x.envMapIntensity = x.metalness > .3 ? 1.15 : .7; if(x.roughness > .7) x.roughness = .62; }
+    if((x.isMeshStandardMaterial || x.isLiteStd)){ x.envMapIntensity = x.metalness > .3 ? 1.15 : .7; if(x.roughness > .7) x.roughness = .62; }
   }
 }
 // extra armour on the walking robots: shoulder plates, knee and elbow caps, hydraulic rams, exhausts with a glow, an antenna
@@ -3095,7 +3119,7 @@ function decorate(R){
 // Anything the animation or the game reaches by name (R.head, legs, arms, the gun, jets…) is left as it is.
 // plain painted parts that differ only in colour share one material, the colour goes into the vertices
 function matKey(m){
-  if(!m.isMeshStandardMaterial || m.transparent || m.vertexColors || (m.emissive && m.emissive.getHex() && m.emissiveIntensity > .05)) return m.uuid;
+  if(!(m.isMeshStandardMaterial || m.isLiteStd) || m.transparent || m.vertexColors || (m.emissive && m.emissive.getHex() && m.emissiveIntensity > .05)) return m.uuid;
   return 'vc|' + (m.map ? m.map.uuid : '') + '|' + (m.metalness > .45 ? 'M' : 'P') + '|' + m.side + '|' + (m.flatShading ? 1 : 0);
 }
 function mergeNode(root, keep, byColour = false){
@@ -3125,7 +3149,7 @@ function rigSkin(R){
   R.root.traverse(o => { all.push(o); if(!o.isMesh || o.children.length){ bi.set(o, bones.length); bones.push(o); } });
   const glowSet = new Set(R.glow), buckets = new Map();
   for(const o of all){
-    if(!o.isMesh || o.isSkinnedMesh || o.children.length || keep.has(o) || !o.visible || o.name === 'hat' || Array.isArray(o.material) || !o.material.isMeshStandardMaterial) continue;
+    if(!o.isMesh || o.isSkinnedMesh || o.children.length || keep.has(o) || !o.visible || o.name === 'hat' || Array.isArray(o.material) || !(o.material.isMeshStandardMaterial || o.material.isLiteStd)) continue;
     const g = o.geometry, m = o.material; if(!g.attributes.uv || !g.attributes.normal || !bi.has(o.parent) || g.morphAttributes && Object.keys(g.morphAttributes).length) continue;
     const vc = !glowSet.has(m) && !m.transparent && !(m.emissive && m.emissive.getHex() && m.emissiveIntensity > .05);
     const key = (vc ? 'vc|' + (m.map ? m.map.uuid : '') + '|' + (m.metalness > .45 ? 'M' : 'P') + '|' + m.side + '|' + (m.flatShading ? 1 : 0) : m.uuid) + '|' + (o.castShadow ? 1 : 0);
@@ -3285,7 +3309,7 @@ function finish(R, st){
   R.root.traverse(o => { if(!o.isMesh) return; o.castShadow = !o.userData.noShadow; o.receiveShadow = true; liftPaint(o.material);
     const m = o.material; if(m.emissive && m.emissiveIntensity >= 0.9 && m.emissive.getHex() && !R.glow.includes(m)){ m.userData.base = m.emissiveIntensity; R.glow.push(m); } });
   if(!R.update) mergeNode(R.root, rigKeep(R), true);
-  R.root.traverse(o => { if(o.isMesh) for(const m of [].concat(o.material)) if(m.isMeshStandardMaterial && !(m.defines && 'NOSNOW' in m.defines)){ m.defines = {...(m.defines || {}), NOSNOW:''}; m.needsUpdate = true; } });
+  R.root.traverse(o => { if(o.isMesh) for(const m of [].concat(o.material)) if((m.isMeshStandardMaterial || m.isLiteStd) && !(m.defines && 'NOSNOW' in m.defines)){ m.defines = {...(m.defines || {}), NOSNOW:''}; m.needsUpdate = true; } });
   addHat(R);
   R.root.traverse(o => { if(!o.isMesh) return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if(o.geometry.boundingSphere.radius < R.h*.07) o.castShadow = false; });
   return R;
@@ -3915,7 +3939,7 @@ function skinRig(R, id){
     R.skm = []; const keep = new Set(R.glow || []), seen = new Map();
     for(const v of Object.values(R)){ if(v && v.isMaterial) keep.add(v); else if(Array.isArray(v)) for(const x of v) if(x && x.isMaterial) keep.add(x); }
     R.root.traverse(o => {
-      if(!o.isMesh || !o.material || Array.isArray(o.material) || o.name === 'hat' || o.material === HAT_MAT || keep.has(o.material) || !o.material.isMeshStandardMaterial) return;
+      if(!o.isMesh || !o.material || Array.isArray(o.material) || o.name === 'hat' || o.material === HAT_MAT || keep.has(o.material) || !(o.material.isMeshStandardMaterial || o.material.isLiteStd)) return;
       if((o.material.emissiveIntensity || 0) > .4 && o.material.emissive && o.material.emissive.getHex()) return;   // lights and glowing parts stay as they are
       let c = seen.get(o.material);
       if(!c){ c = o.material.clone(); c.userData = {...c.userData, c0:c.color.clone(), m0:c.metalness, r0:c.roughness, e0:c.emissive.clone(), ei0:c.emissiveIntensity}; seen.set(o.material, c); R.skm.push(c); }
@@ -4858,16 +4882,22 @@ function autoQuality(dt){
   if(time > AQ.capT) AQ.cap = 9;                                   // try higher again after a long while
   AQ.slow = ms > 20 ? AQ.slow + 1 : 0; AQ.fast = ms < 17.5 ? AQ.fast + 1 : 0;
   let next = pr;
-  if(AQ.slow >= 1 && pr <= 0.61){ if(SHADOW_N < 4) SHADOW_N++; AQ.slow = 0; }   // already as low as it goes: draw the shadows less often
+  const floor = S.lite ? .4 : .6;
+  if(ms > 45 && pr <= floor + .01 && !S.lite){ AQ.bad = (AQ.bad || 0) + 1; if(AQ.bad >= 3){ AQ.bad = 0; liteAuto(); return; } } else AQ.bad = 0;
+  if(AQ.slow >= 1 && pr <= floor + .01){ if(SHADOW_N < 4) SHADOW_N++; AQ.slow = 0; }   // already as low as it goes: draw the shadows less often
   else if(AQ.fast >= 4 && SHADOW_N > 2){ SHADOW_N--; AQ.fast = 0; }             // room again: shadows first, then sharpness
   else if(AQ.slow >= 1){
-    next = Math.max(Math.min(0.6, top), pr - (ms > 40 ? 0.3 : 0.15));
+    next = Math.max(Math.min(floor, top), pr - (ms > 40 ? 0.3 : 0.15));
     if(time - AQ.raisedT < 12){ AQ.cap = next; AQ.capT = time + 180; }   // we just raised it and it got slow: stay below that
     AQ.slow = 0;
   } else if(AQ.fast >= 4 && time - AQ.lastT > 10 && pr < Math.min(top, AQ.cap) - 0.01){
     next = Math.min(top, AQ.cap, pr + 0.1); AQ.raisedT = time; AQ.fast = 0;
   }
   if(Math.abs(next - pr) > 0.01){ AQ.lastT = time; renderer.setPixelRatio(next); }   // setPixelRatio resizes the buffers itself, once
+}
+function liteAuto(){
+  Object.assign(S, QUALS[0].set, {q:'potato'}); shadowRes(); applySettings();
+  toast('Графика снижена до минимальной, чтобы игра не тормозила. Поменять: Настройки → «Качество графики»');
 }
 const IOS = /iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1 && !document.documentElement.requestFullscreen);
 const STANDALONE = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
@@ -5260,6 +5290,7 @@ const RING = makeMarks(400, 2, 2, 0, `vec2 q = vUv*2.0 - 1.0; float r = length(q
 const SKID = makeMarks(200, 1, 1, 0, `float e = 1.0 - smoothstep(.2, .5, abs(vUv.x - .5)), l = smoothstep(0.0, .08, vUv.y)*(1.0 - smoothstep(.9, 1.0, vUv.y));
   k = .62*e*l*(.85 + .15*(1.0 - abs(vUv.x - .5)*4.0));`);
 function emit(ps, x, y, z, n, color, speed, life, grav = 9.8, up = 0){
+  if(S.lite) n = Math.ceil(n/2);
   tc.setHex(color);
   for(let k = 0; k < n; k++){
     const i = ps.i++ % ps.n, j = i*3, a = rnd()*Math.PI*2, b = Math.acos(rr(-1, 1)), s = speed*rr(.3, 1), v = rr(.75, 1.1);
@@ -6043,7 +6074,7 @@ function makeWreck(u){
   setGlow(u, 'wreck'); tintRig(u.R, 0.42);
   deathFx(u);
   wrecks.push(u);
-  if(wrecks.length > WRECK_MAX) removeUnit(wrecks.find(w => !(P.repair && P.repair.w === w)) || wrecks[0]);
+  if(wrecks.length > (S.lite ? 8 : WRECK_MAX)) removeUnit(wrecks.find(w => !(P.repair && P.repair.w === w)) || wrecks[0]);
 }
 // falling over (f = 0 standing … 1 lying): walkers fall on their face, the spider slumps on its side
 function poseFall(u){
@@ -6384,7 +6415,7 @@ function updateGame(dt){
   else if(G.phase === 'build'){ G.timer -= dt; if(G.timer <= 0) startWave(); }
   else if(G.phase === 'wave'){
     G.spawnT -= dt;
-    { const hard = waveHard(G.wave); if(G.queue.length && G.spawnT <= 0 && enemies.length < Math.min(14, 9 + hard*.5)){ spawnEnemy(G.queue.shift()); G.spawnT = Math.max(.7, rr(1.1, 2.8)/(1 + hard*.05))*(G.wave <= 5 ? 1.35 : 1); } }
+    { const hard = waveHard(G.wave); if(G.queue.length && G.spawnT <= 0 && enemies.length < (S.lite ? 8 : Math.min(14, 9 + hard*.5))){ spawnEnemy(G.queue.shift()); G.spawnT = Math.max(.7, rr(1.1, 2.8)/(1 + hard*.05))*(G.wave <= 5 ? 1.35 : 1); } }
     if(!G.queue.length && !enemies.length) endWave();
   }
   P.fireCD = Math.max(0, P.fireCD - dt); P.aimT = Math.max(0, P.aimT - dt); P.recoil = Math.max(0, P.recoil - dt*8); rig.recoil = P.recoil;
@@ -6885,6 +6916,7 @@ function syncSettings(){
 }
 function applySettings(){
   camera.fov = S.fov; camera.updateProjectionMatrix();
+  try { if(HUB.look){ scene.fog.near = 70*FOG_K(); scene.fog.far = 260*FOG_K(); } else { lookK = -1; updateLook(P.pos.x); } } catch(e){ scene.fog.near = 150*FOG_K(); scene.fog.far = 640*FOG_K(); }
   if(renderer.shadowMap.enabled !== S.shadows){ renderer.shadowMap.enabled = S.shadows; scene.traverse(o => { if(o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
   resize(); store.set('forpost.settings', S); syncSettings();
 }
@@ -7503,7 +7535,7 @@ const BLOCK_TREE = {trunk:new THREE.BoxGeometry(.6, 2.4, .6).translate(0, 1.2, 0
 function blockApply(){
   const seen = BLOCK.seen;
   scene.traverse(o => { if(!o.material) return; for(const m of [].concat(o.material)){ if(seen.has(m)) continue; const r = {m, flat:m.flatShading, maps:[]}; seen.set(m, r);
-    if(m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial){ m.flatShading = true; m.needsUpdate = true; }
+    if((m.isMeshStandardMaterial || m.isLiteStd) || m.isMeshLambertMaterial || m.isMeshPhongMaterial){ m.flatShading = true; m.needsUpdate = true; }
     for(const k of ['map', 'emissiveMap']){ const t = m[k]; if(t && t.isTexture && t !== BLOCK_TEX && !r.maps.some(x => x[0] === t)){ r.maps.push([t, t.magFilter, t.minFilter]); t.magFilter = t.minFilter = THREE.NearestFilter; t.needsUpdate = true; } } } });
 }
 function blockMode(on, by){
@@ -7976,7 +8008,7 @@ function mergeStatic(){
   for(const o of scene.children) if(o.isGroup && o.userData.tent) mergeNode(o, new Set());
 }
 mergeStatic();
-scene.traverse(o => { if(!o.material) return; for(const m of [].concat(o.material)) if(m.isMeshStandardMaterial && !m.userData.lifted && m.envMapIntensity === 1) m.envMapIntensity = .6; });
+scene.traverse(o => { if(!o.material) return; for(const m of [].concat(o.material)) if((m.isMeshStandardMaterial || m.isLiteStd) && !m.userData.lifted && m.envMapIntensity === 1) m.envMapIntensity = .6; });
 function drawSign(P_, title, line2, line3){
   const g = P_.c.getContext('2d'), w = P_.c.width, h = P_.c.height;
   g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(38,46,28,.92)'; g.beginPath(); g.roundRect ? g.roundRect(6, 6, w - 12, h - 12, 22) : g.rect(6, 6, w - 12, h - 12); g.fill();
@@ -8009,7 +8041,7 @@ function setHubLook(on){
   if(HUB.look === on) return; HUB.look = on;
   for(const o of HUB_INST) o.visible = on; for(const o of BASE_INST) o.visible = !on;
   document.documentElement.classList.toggle('hub', on);
-  scene.fog.near = on ? 70 : 150; scene.fog.far = on ? 260 : 640;
+  scene.fog.near = (on ? 70 : 150)*FOG_K(); scene.fog.far = (on ? 260 : 640)*FOG_K();
 }
 function updateHub(dt){
   if(HUB.fire) HUB.fire.light.visible = !!NET.hub;
@@ -9596,14 +9628,14 @@ function openQuality(){
     b.append(shots[q.id] || Object.assign(document.createElement('i'), {className:'qph'}));
     const t = document.createElement('b'); t.textContent = q.name; if(q.id === Q_REC){ const r = document.createElement('em'); r.textContent = 'рекомендуем'; t.append(r); }
     const d = document.createElement('small'); d.textContent = q.desc; b.append(t, d);
-    b.onclick = () => { Object.assign(S, q.set, {q:q.id}); shadowRes(); applySettings(); $('qDlg').hidden = true; sfx('ui'); toast(`Качество графики: ${q.name}`); };
+    b.onclick = () => { Object.assign(S, q.set, {q:q.id}); shadowRes(); applySettings(); $('qDlg').hidden = true; sfx('ui'); toast(`Качество графики: ${q.name}` + (renderer.getContext().getContextAttributes().antialias === !!S.lite ? ' · полностью — после перезапуска игры' : '')); };
     grid.appendChild(b);
   }
   const f = grid.querySelector('.qopt.on'); if(f) f.focus({preventScroll:true});
 }
 $('bQual').onclick = () => { sfx('ui'); openQuality(); };
 $('qSeg').onclick = e => { const b = e.target.closest('button'), q = b && QUALS.find(x => x.id === b.dataset.q); if(!q) return;
-  Object.assign(S, q.set, {q:q.id}); shadowRes(); applySettings(); sfx('ui'); toast(`Качество графики: ${q.name}`); };
+  Object.assign(S, q.set, {q:q.id}); shadowRes(); applySettings(); sfx('ui'); toast(`Качество графики: ${q.name}` + (renderer.getContext().getContextAttributes().antialias === !!S.lite ? ' · полностью — после перезапуска игры' : '')); };
 shadowRes();
 // the first time: once the world has been drawn a few times (so the frame behind the menu is a real one)
 if(!S.q) setTimeout(openQuality, 1500);
