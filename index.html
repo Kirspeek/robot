@@ -1270,7 +1270,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-07b';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-07c';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1372,10 +1372,10 @@ THREE.ShaderChunk.emissivemap_fragment = `
     if( rUv.x > 0.0 && rUv.x < 1.0 && rUv.y > 0.0 && rUv.y < 1.0 && snP.y < texture2D( uRoof, rUv ).r * 31.875 - 0.12 ) snK = 0.0;
   }
   vec3 snC = vec3( 0.80, 0.84, 0.89 ) * ( 0.93 + 0.07 * sn2 );
-  snC = mix( snC, vec3( 0.31, 0.40, 0.12 ) * ( 0.8 + 0.35 * sn2 ), uWorld.x );
+  snC = mix( snC, vec3( 0.40, 0.39, 0.31 ) * ( 0.85 + 0.25 * sn2 ), uWorld.x );
+  snK *= 1.0 - 0.7 * uWorld.x;
   snC = mix( snC, vec3( 0.12, 0.10, 0.09 ) * ( 0.8 + 0.4 * sn2 ), uWorld.y );
   diffuseColor.rgb = mix( diffuseColor.rgb, snC, snK );
-  if( uWorld.x > 0.0 ) totalEmissiveRadiance += vec3( 0.32, 0.95, 0.08 ) * smoothstep( 0.8, 0.86, sn1 ) * snK * uWorld.x * ( 0.65 + 0.35 * sin( uWorld.z * 2.0 + sn2 * 6.0 ) );
   if( uWorld.y > 0.0 ) totalEmissiveRadiance += vec3( 1.0, 0.32, 0.04 ) * ( 1.0 - smoothstep( 0.0, 0.04, abs( sn1 - 0.5 ) ) ) * snK * uWorld.y * ( 0.75 + 0.25 * sin( uWorld.z * 1.5 + sn2 * 5.0 ) );
   #ifdef STANDARD
   roughnessFactor = mix( roughnessFactor, 0.82, snK ); metalnessFactor = mix( metalnessFactor, 0.0, snK );
@@ -1529,7 +1529,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.Shad
     + ' vec3 w = h > 0. ? mix(wH, wT, pow(h, .38)) : mix(wH, wG, min(1., -h*5.));'
     + ' float sm = .5 + .5*sin(vP.x*11. + vP.z*6. + sin(vP.z*8. + vP.x*3.)*2.3)*sin(vP.y*17. + vP.x*4. - vP.z*5.);'
     + ' w = mix(w, w*.45, sm*smoothstep(.03, .45, h)*.85); w += vec3(1.,.45,.15)*pow(sun, 10.)*.55;'
-    + ' vec3 tx = h > 0. ? mix(vec3(.78,.86,.36), vec3(.30,.40,.16), pow(h, .5)) : mix(vec3(.78,.86,.36), vec3(.25,.3,.1), min(1., -h*5.)); tx += vec3(.5,.8,.2)*pow(sun, 12.)*.4;'
+    + ' vec3 tx = h > 0. ? mix(vec3(.66,.68,.53), vec3(.40,.46,.36), pow(h, .5)) : mix(vec3(.66,.68,.53), vec3(.36,.35,.28), min(1., -h*5.)); tx += vec3(.95,.93,.7)*pow(sun, 300.)*.6 + vec3(.25,.25,.12)*pow(sun, 8.)*.3;'
     + ' vec3 lv = h > 0. ? mix(vec3(.95,.32,.08), vec3(.10,.03,.03), pow(h, .35)) : mix(vec3(.95,.32,.08), vec3(.2,.05,.02), min(1., -h*5.)); lv += vec3(1.,.4,.1)*pow(sun, 10.)*.5;'
     + ' c = mix(c, tx, uWorld.x); c = mix(c, lv, uWorld.y);'
     + ' c = mix(c, w, uWar*(1. - .6*max(uWorld.x, uWorld.y))); c += vec3(.6,.62,.75)*uFlash*(.3 + max(0., h));'
@@ -9712,7 +9712,7 @@ function xmasTick(dt){
 const WORLDS = [
   {name:'Зимний мир'},
   {name:'Радиоактивный мир', sub:'Волны 11–20. Открылась улица к бункеру № 7, роботы идут и туда. Зелёные лужи жгут. На 20-й волне — Радиоактивный Колосс',
-   fog:0x8a9a52, near:55, far:330, sky:0xc8e07a, gnd:0x3c4a1c, sun:0xd4ff8a, si:.6, flake:0xb6ff4a, fx:0x8aff3a},
+   fog:0x9fa585, near:60, far:400, sky:0xcfd8b4, gnd:0x4a4636, sun:0xf2f0c2, si:.7, flake:0xd6dac2, fx:0x8aff3a, mote:0xb8ff8a},
   {name:'Лавовый мир', sub:'Волны 21–30 и дальше. На 30-й волне — Лавовый Колосс',
    fog:0x5c2a1a, near:50, far:300, sky:0xff9a5a, gnd:0x3a1a10, sun:0xff8a4a, si:.72, flake:0xff7a2a, fx:0xff6a1e}];
 const WORLD = {i:-1, ready:false, base:null, t:0, tk:0, fx:[], dec:[]};
@@ -9737,8 +9737,8 @@ function worldApply(i){
 function worldDecor(i){
   const T = BLOCK.trees;
   if(T && !T.mat0){ T.mat0 = [T.crowns.material.color.getHex(), T.trunks.material.color.getHex()]; }
-  if(T){ const c = [[T.mat0[0], T.mat0[1]], [0x7a7434, 0x4a3a26], [0x1e1a17, 0x15110e]][i]; T.crowns.material.color.setHex(c[0]); T.trunks.material.color.setHex(c[1]); }
-  for(const h of BLOCK.hills || []){ if(h.userData.c0 === undefined) h.userData.c0 = h.material.color.getHex(); h.material.color.setHex(i === 1 ? 0x5d6430 : i === 2 ? 0x2a1814 : h.userData.c0); }
+  if(T){ const c = [[T.mat0[0], T.mat0[1]], [0x6a6540, 0x3f3528], [0x1e1a17, 0x15110e]][i]; T.crowns.material.color.setHex(c[0]); T.trunks.material.color.setHex(c[1]); }
+  for(const h of BLOCK.hills || []){ if(h.userData.c0 === undefined) h.userData.c0 = h.material.color.getHex(); h.material.color.setHex(i === 1 ? 0x5c5b46 : i === 2 ? 0x2a1814 : h.userData.c0); }
   if(i && !WORLD.dec[i]) WORLD.dec[i] = decorBuild(i);
   for(const k of [1, 2]) if(WORLD.dec[k]) WORLD.dec[k].g.visible = k === i;
 }
@@ -9765,7 +9765,7 @@ function decorBuild(w){
     const pud = new THREE.CircleGeometry(1, 18).rotateX(-HALF_PI);
     inst(pud, basic(0x5aff1a, {transparent:true, opacity:.75, depthWrite:false}), pts.length, k => { const [x, z] = pts[k]; q.identity(); v.set(x + .8, .03, z + .5); sc.set(RR(1, 2.4), 1, RR(.8, 1.8)); D.spots.push([x + .8, z + .5]); });
     // acid puddles on the base itself, as on the radioactive street of the first versions: they glow, crackle and burn whoever steps in
-    { const pm = new THREE.MeshStandardMaterial({color:0x2c7a16, emissive:0x55ff22, emissiveIntensity:.95, roughness:.12, metalness:.1, transparent:true, opacity:.93, defines:{NOSNOW:''}});
+    { const pm = new THREE.MeshStandardMaterial({color:0x2c7a16, emissive:0x55ff22, emissiveIntensity:.95, roughness:.12, metalness:.1, transparent:true, opacity:.93, envMapIntensity:.15, defines:{NOSNOW:''}});
       const gt = glowTex('rgba(150,255,90,.9)', 'rgba(60,255,30,0)'); let made = 0;
       for(let k = 0; k < 300 && made < 10; k++){
         const x = RR(-62, 62), z = RR(-64, 62), r = RR(1.4, 2.6);
@@ -9859,8 +9859,8 @@ function worldTick(dt){
   if(i !== WORLD.i){ const jump = WORLD.ready && WORLD.i >= 0 && i > WORLD.i && state === 'play'; worldApply(i); if(jump) worldJump(i); }
   WORLD.ready = started;
   // motes in the air: green specks drifting up in the radioactive world, embers in the lava world
-  if(WORLD.i > 0 && state === 'play'){ const c = P.pos, n = S.lite ? 5 : 14;
-    if(rnd() < dt*n){ const a = rnd()*6.283, r = rr(2, 22); emit(SPARK, c.x + Math.cos(a)*r, rr(0, 1.5), c.z + Math.sin(a)*r, 1, WORLDS[WORLD.i].fx, .35, 2.6, WORLD.i === 2 ? -1.6 : -.5, .9); } }
+  if(WORLD.i > 0 && state === 'play'){ const c = P.pos, n = WORLD.i === 1 ? (S.lite ? 3 : 7) : S.lite ? 5 : 14;
+    if(rnd() < dt*n){ const a = rnd()*6.283, r = rr(2, 22); emit(SPARK, c.x + Math.cos(a)*r, rr(0, 1.5), c.z + Math.sin(a)*r, 1, WORLDS[WORLD.i].mote || WORLDS[WORLD.i].fx, WORLD.i === 1 ? .1 : .35, 2.6, WORLD.i === 2 ? -1.6 : -.5, .9); } }
   bfxTick(dt); decorTick(dt);
 }
 // ---------- what the big bosses do ----------
