@@ -463,6 +463,30 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .touch .hubhint .nt{display:none}
 .touch .hubhint{bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + 54px);font-size:12px}
 .hub .phase,.hub .bar,.hub .vitals,.hub .inv,.hub .hint,.hub .feed,.hub #wallCount,.hub #res,.hub .mode .dot,.hub #modeName{display:none !important}
+.arhud{position:absolute;inset:0;pointer-events:none}
+.arsc{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:auto auto auto;align-items:center;column-gap:12px;padding:7px 20px 6px;border-radius:16px;background:rgba(255,255,255,.88);color:#4a4060;box-shadow:0 8px 24px rgba(140,100,170,.25);font:600 16px "Golos Text",system-ui,sans-serif;white-space:nowrap}
+.arsc b{font:400 28px "Russo One",Impact,sans-serif;vertical-align:-3px}
+.arsc .t0 b{color:#2f8cf0}.arsc .t1 b{color:#f0448f}
+.arsc i{display:inline-block;width:12px;height:12px;border-radius:50%;margin:0 7px;vertical-align:middle}
+.arsc .t0 i{background:#4aa8ff}.arsc .t1 i{background:#ff5fa8}
+.arsc em{font:400 24px "Russo One",Impact,sans-serif;color:#b9a8d0;font-style:normal}
+.arsc small{grid-column:1/-1;text-align:center;font:500 12px "Golos Text",system-ui,sans-serif;color:#8a7fa0}
+.arside{position:absolute;top:84px;right:14px;width:214px;display:grid;gap:5px;padding:10px;border-radius:14px;background:rgba(255,255,255,.86);color:#4a4060;box-shadow:0 8px 24px rgba(140,100,170,.22);pointer-events:auto;z-index:3;font:500 12px "Golos Text",system-ui,sans-serif}
+.arcoin b{font:400 24px "Russo One",Impact,sans-serif;color:#c8961e}
+.arcoin small{display:block;color:#8a7fa0;margin-top:1px}
+.arshop{display:grid;gap:4px}
+.arbtn{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:1px solid #e6dcf2;border-radius:10px;background:#fbf8ff;color:#4a4060;font:600 13px "Golos Text",system-ui,sans-serif;cursor:pointer;text-align:left;pointer-events:auto}
+.arbtn b{margin-left:auto;color:#c8961e}
+.arbtn kbd{min-width:20px;padding:1px 5px;border-radius:6px;background:#efe7fb;color:#7a6a9a;font:600 12px monospace;text-align:center}
+.arbtn.no{opacity:.45}
+.arbtn.arsh{background:#fff3e8;border-color:#f6d7bb}
+.arbots{color:#8a7fa0}
+@media (max-width:1300px){html:not(.touch) .arsc{top:66px}html:not(.touch) .arside{top:140px}}
+.touch .arside{top:max(58px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));width:158px;padding:6px;gap:3px}
+.touch .arbtn{padding:5px 7px;font-size:12px}.touch .arbtn kbd{display:none}.touch .arcoin b{font-size:19px}
+.touch .arsc{top:max(6px,env(safe-area-inset-top));padding:4px 14px 4px;font-size:13px}.touch .arsc b{font-size:22px}
+.touch.arena #netHud{display:none}
+.arena .phase,.arena .bar,.arena .inv,.arena .hint,.arena #wallCount,.arena #res,.arena #bossBar,.arena .tb.bld,.arena .tb.bx,.arena .tb.bf,.arena .tb.bk{display:none !important}
 .hub .tb.fire,.hub .tb.rel,.hub .tb.bld,.hub .tb.bx,.hub .tb.bf,.hub .tb.bk,.hub #tMore{display:none !important}
 .card.wide{width:min(860px,100%)}
 .lobby{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -750,6 +774,15 @@ nav{gap:12px}
   <div class="chat" id="chat"><div class="chatlog" id="chatLog" aria-live="polite"></div><input id="chatIn" maxlength="160" hidden placeholder="Сообщение — Enter отправить, Esc отмена" autocomplete="off" aria-label="Сообщение в чат"></div>
   <div class="mic" id="micHud" hidden></div>
   <div class="hubhint" id="hubHint">Лобби · пройдите через ворота КПП, чтобы попасть на сервер<span class="nt"> · Enter — чат · M — микрофон · Esc — список серверов</span></div>
+  <div class="arhud" id="arHud" hidden>
+    <div class="arsc"><span class="t0"><i></i>Синие <b id="arS0">0</b></span><em>:</em><span class="t1"><b id="arS1">0</b> Розовые<i></i></span><small>до 10 очков · вы — <span id="arWho">синие</span><span id="arCodeT"></span></small></div>
+    <div class="arside" id="arSide">
+      <div class="arcoin"><b>🪙 <span id="arMoney">0</span></b><small id="arZone"></small></div>
+      <div class="arshop" id="arShop"></div>
+      <small class="arbots" id="arBots"></small>
+      <button class="arbtn arsh" id="arSh" type="button"><kbd>G</kbd><span>Шахед</span><b><span id="arShN">3</span> / 3</b></button>
+    </div>
+  </div>
   <div class="tc" id="tc">
     <div class="joy" id="joy"><i id="joyKnob"></i></div>
     <div class="joyhint">палец сюда —<br>идти</div>
@@ -956,6 +989,7 @@ nav{gap:12px}
         <button class="btn tile" id="bChar"><i aria-hidden="true">🤖</i><span>Персонаж</span><small id="charName">Солдат</small></button>
         <button class="btn tile" id="bNet"><i aria-hidden="true">🌐</i><span>Сервер · по сети</span><small id="netState">выкл</small></button>
         <button class="btn tile" id="bFriends"><i aria-hidden="true">💬</i><span>Друзья и чаты</span><small id="frBadge" class="frb">0</small></button>
+        <button class="btn tile" id="bArena"><i aria-hidden="true">⚔</i><span>PvP-арена</span><small>роботы и шахеды</small></button>
         <button class="btn tile" id="bCreative"><i aria-hidden="true">🧱</i><span>Креатив</span><small id="crTile">свои карты</small></button>
         <button class="btn tile" id="bVideos"><i aria-hidden="true">🎬</i><span>Видео</span><small id="vidCount">лента</small></button>
         <button class="btn tile" id="bControls"><i aria-hidden="true">🎮</i><span>Управление</span><small>клавиши</small></button>
@@ -1180,6 +1214,16 @@ nav{gap:12px}
       <button class="btn back">Назад</button>
     </section>
 
+    <section class="panel" id="pArena" hidden>
+      <h2>PvP-арена</h2>
+      <p class="note">Светлая арена: мраморный пол, белые стены с золотом, маленькие горы — всё симметрично. Две команды: синие и розовые. Стойте на золотом круге — капают монеты (если на нём нет врага). За монеты покупайте роботов (клавиши 1–6): они сами идут на врага, и их можно сбить. У каждого 3 шахеда (G). Очко команде — за каждого выбитого игрока соперника, до 10 очков.</p>
+      <button class="btn primary" id="bArBot">Играть против бота <small>сразу, одному</small></button>
+      <button class="btn" id="bArQuick">Быстрый PvP <small>с любым игроком онлайн</small></button>
+      <button class="btn" id="bArMake">Арена с другом <small>получить код</small></button>
+      <div class="joinrow"><input id="arCode" placeholder="КОД" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Код арены"><button class="btn" id="bArJoin">Войти по коду</button></div>
+      <button class="btn back">Назад</button>
+    </section>
+
     <section class="panel" id="pCreative" hidden>
       <h2>Креатив</h2>
       <p class="note">Стройте свою карту на военной базе: ресурсов сколько угодно, роботов нет, все умеют летать (пробел — вверх, Shift — вниз). Карта сохраняется сама. Оставьте её себе или опубликуйте, тогда на ней смогут сыграть все игроки.</p>
@@ -1216,7 +1260,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-06y';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-07a';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1268,7 +1312,11 @@ let BUNKER_ON = false;
 const MODE = (() => { try { const q = new URLSearchParams(location.search), c = q.get('cr'), m = q.get('pm');
   if(c && /^[\w-]{4,24}$/.test(c)) return {cr:c}; if(m && /^[\w-]{4,24}$/.test(m)) return {pm:m}; } catch(e){} return {}; })();
 const CR = MODE.cr || '', PM = MODE.pm || '';
-const KEY = CR ? 'forpost.cr.' + CR : PM ? 'forpost.pm.' + PM : 'forpost.world';
+// the PvP arena: «?arena=bot», «?arena=quick» or «?arena=<5-letter code>» (see «PvP arena» further down)
+const AR_Q = (() => { try { const a = (new URLSearchParams(location.search).get('arena') || '').trim(); return a === 'bot' || a === 'quick' ? a : /^[A-Za-z0-9]{5}$/.test(a) ? a.toUpperCase() : ''; } catch(e){ return ''; } })();
+const AR = {on:!!AR_Q, X:0, Z:1400, W:34, L:54, ZR:5, built:false, ready:false, my:0, team:new Map(), hum:[1, 0], ai:1, money:100, earn:0, sc:[0, 0], sh:3, shn:[3, 3],
+  bots:[], id:0, hero:null, heroT:2, aiMoney:100, aiT:2, aiWant:null, aiSh:3, aiShT:60, fx:[], sendT:0, zones:[], pads:[], cols:[], shd:[], shid:0, safe:0, hurtT:9, lastBy:'', over:0, inZ:-1, tT:1, btn:[]};
+const KEY = AR_Q ? 'forpost.arena' : CR ? 'forpost.cr.' + CR : PM ? 'forpost.pm.' + PM : 'forpost.world';
 const CR_MAX = 2000;          // pieces in one creative map
 const START_Z = 18;
 const MAP_NAME = BUNKER_ON ? 'База и бункер' : 'Военная база';
@@ -5043,6 +5091,7 @@ addEventListener('keydown', e => {
   if(e.code === 'Space') e.preventDefault();
 });
 function keyAction(code){
+  if(AR.on){ if(arKey(code)) return; if(/^(KeyB|KeyT|KeyQ|KeyX|KeyF|KeyK|Digit\d|Minus|Equal)$/.test(code)) return; }
   if(NET.hub && /^(KeyB|KeyT|KeyQ|KeyG|KeyR|KeyX|KeyF|KeyK|Digit\d|Minus|Equal)$/.test(code)) return;     // the lobby: just walking and talking
   const e = {code};
   if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|KeyK|Digit\d|Minus|Equal)$/.test(e.code)) return;
@@ -6645,6 +6694,7 @@ function hitWall(b, dmg, pt){
 }
 function explode(pt, rad, dmg, src, safe){
   itemsBlast(pt, rad);
+  if(AR.on && src === 'player') arSplash(pt, rad, dmg);
   burst(pt.x, pt.y, pt.z, 30, 0xff9a3a, 9, 1.0); emit(PUFF, pt.x, pt.y, pt.z, 14, 0x55524c, 3, 2.2, -0.6, 1);
   boomLight.position.copy(pt); boomLight.intensity = 3; sfxAt('boom', pt);
   if(NET.host && (src !== 'player' || safe)) netFx(1, pt);
@@ -6700,14 +6750,15 @@ function damageAlly(a, d){
   if(a.hp <= 0){ toast(`${tname(a.T)} выведен из строя. Его можно починить снова`, true); makeWreck(a); }
 }
 function damagePlayer(d, quiet){
-  if(P.dead > 0 || state !== 'play' || CR) return;
+  if(P.dead > 0 || state !== 'play' || CR || (AR.on && AR.safe > 0)) return;
+  if(AR.on) AR.hurtT = 0;
   d *= kupArmorK();     // body armour, helmet and the armoured cab from the kiosk
   P.hp -= d; if(!quiet) P.hurt = Math.min(1, P.hurt + d/P.maxHp*3 + .15);
   if(P.hp <= 0 && PILOT){ pilotOut(true); return; }
   if(P.hp <= 0){
     P.hp = 0; P.dead = 3.6; firing = false; if(build) setBuild(false); DIGM = false; QT.died = true;
     if(DRIVE) vehExit(true);
-    deathShow(!NET.on);
+    if(AR.on) arDied(); else deathShow(!NET.on);
     burst(P.pos.x, P.pos.y + 1, P.pos.z, 30, 0xff6a3a, 6, 1); sfx('boom');
   }
 }
@@ -6738,13 +6789,14 @@ function playerFire(){
     _v2.set(rr(-1, 1)*k, rr(-1, 1)*k);
     raycaster.setFromCamera(_v2, camera);
     raycaster.near = Math.max(0, camera.position.distanceTo(tgt) - 0.3); raycaster.far = 220;
-    const h = raycaster.intersectObjects(hitTargets.concat(rayTargets, ITEM_HITS), false)[0];
+    const h = raycaster.intersectObjects(hitTargets.concat(rayTargets, ITEM_HITS), false).find(arPass);
     raycaster.near = 0;
     const end = h ? FIRE_END.copy(h.point) : FIRE_END.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 220);
     tracer(from, end, col);
     if(h){
       const e = h.object.userData.enemy, b = h.object.userData.built;
-      if(e){ damageEnemy(e, W.dmg); if(!e.dead) hitMark(false); emit(SPARK, end.x, end.y, end.z, 6, W.sk ? col : 0xffc060, 4, .35); }
+      if(h.object.userData.ab){ arShot(h.object.userData.ab, W.dmg); emit(SPARK, end.x, end.y, end.z, 6, W.sk ? col : 0xffc060, 4, .35); }
+      else if(e){ damageEnemy(e, W.dmg); if(!e.dead) hitMark(false); emit(SPARK, end.x, end.y, end.z, 6, W.sk ? col : 0xffc060, 4, .35); }
       else if(h.object.userData.item){ itemShot(h.object.userData.item, W.dmg, raycaster.ray.direction); emit(SPARK, end.x, end.y, end.z, 5, 0xffc060, 3, .3); }
       else if(b) hitWall(b, W.dmg*W.wallF, end);
       else emit(SPARK, end.x, end.y, end.z, 4, W.sk ? col : 0xc8bea8, 2.5, .3);
@@ -7181,6 +7233,7 @@ $('bDAgain').onclick = () => { sfx('ui'); deathHide(); if(NET.on){ P.dead = 0; r
 $('bDMenu').onclick = () => {
   sfx('ui'); deathHide(); P.dead = 0; P.hp = P.maxHp;
   if(NET.on || NET.joining || NET.hub){ netLeave(); return; }
+  if(AR.on){ location.href = location.pathname; return; }
   started = false; openMenu(); if(G.phase === 'over') $('kicker').textContent = 'Вы погибли';
 };
 // the sound: a rising rush, then a deep hit, a dark brass chord and a gong ringing out in a big hall
@@ -7361,6 +7414,8 @@ function sfx(kind, vol = 1){
     else if(kind === 'boom'){ noise(0.9, 600, 0.6); tone(60, 24, 0.7, 0.55); }
     else if(kind === 'punch'){ tone(110, 45, 0.15, 0.45); noise(0.1, 700, 0.35); }
     else if(kind === 'geiger'){ noise(.012, 6000, .5); if(Math.random() < .3) setTimeout(() => sfx('geiger', vol*.8), 30 + Math.random()*60); }
+    else if(kind === 'coin'){ for(const [f, d] of [[1318, 0], [1760, .075]]){ const o = AC.createOscillator(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, t + d); g.gain.linearRampToValueAtTime(.18, t + d + .01); g.gain.exponentialRampToValueAtTime(.001, t + d + .28); o.connect(g).connect(out); o.start(t + d); o.stop(t + d + .3); } }
     else if(kind === 'warp'){ tone(140, 1900, 1.1, .35, 'sawtooth'); tone(70, 900, 1.2, .3); noise(1.3, 3000, .35); }
     else if(kind === 'clatter'){ for(let i = 0; i < 12; i++){ const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = 900 + (i % 2)*300;
       g.gain.setValueAtTime(.12, t + i*.07); g.gain.exponentialRampToValueAtTime(0.001, t + i*.07 + .03); o.connect(g).connect(out); o.start(t + i*.07); o.stop(t + i*.07 + .04); } }
@@ -7394,7 +7449,7 @@ $('bNet').onclick = () => { sfx('ui'); if(!$('nickDlg').hidden) return; if(NET.o
 $('bNetOff').onclick = () => { sfx('ui'); if(NET.hub) netLeave(); else enterHub(); };
 $('mapList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; if(b.dataset.map === MAP){ sfx('ui'); showPanel('pMain'); return; } pickMap(b.dataset.map); };
 if(BUNKER_ON) $('lede').textContent = 'У вас 5 минут, чтобы укрепить базу и бункер стенами и колючей проволокой. Потом роботы пойдут с юга на базу и по радиоактивной улице к бункеру: ворота на восток ведут к нему. Не наступайте в зелёные лужи — там радиация.';
-function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pQuests', 'pKiosk', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
+function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pQuests', 'pKiosk', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood', 'pArena']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
 function openMenu(){
   document.documentElement.classList.remove('playing');
   if(NET.joining) NET.paused = true;
@@ -7403,6 +7458,7 @@ function openMenu(){
   const over = G.phase === 'over';
   $('kicker').textContent = over ? 'Штаб разрушен' : started ? 'Пауза' : (BUNKER_ON ? 'База и бункер № 7' : 'Оборона военной базы');
   if(CR) $('kicker').textContent = started ? 'Креатив · пауза' : 'Креатив';
+  if(AR.on) $('kicker').textContent = started ? 'PvP-арена · пауза' : 'PvP-арена';
   $('bPlay').firstChild.textContent = over ? 'Новая игра ' : started ? 'Продолжить ' : CR ? 'Строить ' : 'Играть ';
   crBarUI();
   $('lede').hidden = started;
@@ -7424,7 +7480,8 @@ function startPlay(){
   if(!started){ started = true; yaw = 0; pitch = 0.32; }
   state = 'play'; $('menu').hidden = true; $('hud').classList.remove('off');
   sfx('ui'); goFullscreen(); lock();
-  if(first && CR){ setBuild(true); banner('Креатив', 'B — строить, 1–0, −, = — что, пробел — лететь, Shift — вниз. Карта сохраняется сама'); }
+  if(first && AR.on) banner('PvP-арена', 'Стойте на золотом круге — капают монеты. 1–6 — купить робота, G — шахед');
+  else if(first && CR){ setBuild(true); banner('Креатив', 'B — строить, 1–0, −, = — что, пробел — лететь, Shift — вниз. Карта сохраняется сама'); }
   else if(first && G.phase === 'build') banner(G.wave ? 'Передышка' : 'Подготовка', G.wave ? 'Чините стены, волна скоро' : `5 минут, чтобы укрепить ${BUNKER_ON ? 'базу и бункер' : 'базу'}. Потом пойдут роботы`);
 }
 function newGame(){
@@ -7625,14 +7682,15 @@ const CRATERS = [], SHFX = [];
 // the look of a shahed going off: a fireball that swells and fades, a ring of fire, smoke, debris and a crater. Hosts and guests both draw it
 function shahedBlastFx(x, y, z){
   const gy = Math.max(.4, y);
-  burst(x, gy, z, 90, 0xffc060, 14, 1.4); burst(x, gy, z, 60, 0xff6a20, 9, 1.1); emit(PUFF, x, gy, z, 40, 0x3a3632, 5, 3.5, -0.5, 1.5);
-  for(let i = 0; i < 16; i++){ const a = i/16*6.283; emit(PUFF, x + Math.cos(a)*SH_R*.6, .5, z + Math.sin(a)*SH_R*.6, 2, 0x6a5e50, 3, 2.2, -0.3, .6); }
+  burst(x, gy, z, 90, 0xffc060, 14, 1.4); burst(x, gy, z, 60, 0xff6a20, 9, 1.1); emit(PUFF, x, gy, z, 40, AR.on ? 0xc9bcd6 : 0x3a3632, 5, 3.5, -0.5, 1.5);
+  for(let i = 0; i < 16; i++){ const a = i/16*6.283; emit(PUFF, x + Math.cos(a)*SH_R*.6, .5, z + Math.sin(a)*SH_R*.6, 2, AR.on ? 0xe2d6ea : 0x6a5e50, 3, 2.2, -0.3, .6); }
   debris(x, gy, z, 16, 0x55594f, 10, .2); shakeAt({x, z}, 1); SHAKE = Math.min(1, SHAKE + .35);
   boomLight.position.set(x, gy + 2, z); boomLight.intensity = 6;
   const ball = new THREE.Mesh(SH_BALL_GEO, new THREE.MeshBasicMaterial({color:0xffb040, transparent:true, opacity:.9, depthWrite:false}));
   ball.position.set(x + WOX, gy, z + WOZ); scene.add(ball); SHFX.push({m:ball, t:0});
   { const dc = ball.position.distanceTo(camera.position); if(dc < 70) WAR.white = Math.max(WAR.white, .55*(1 - dc/70)); }
-  // the crater: always on the ground under the blast, it fades away after a minute and a half
+  // the crater: always on the ground under the blast, it fades away after a minute and a half (not on the arena's marble)
+  if(AR.on) return;
   const c = new THREE.Mesh(SH_CRATER_GEO, new THREE.MeshBasicMaterial({map:SH_CRATER_TEX, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}));
   const sz = SH_R*1.2*(y < 4 ? 1 : .8); c.scale.set(sz, 1, sz); c.rotation.y = Math.random()*6.28; c.position.set(x + WOX, .04 + CRATERS.length*.002, z + WOZ); c.renderOrder = 1; scene.add(c);
   CRATERS.push({m:c, t:0}); if(CRATERS.length > 12){ const o = CRATERS.shift(); scene.remove(o.m); o.m.material.dispose(); }
@@ -7801,6 +7859,7 @@ $('bAdmGo').onclick = () => {
 function exitToMenu(){
   sfx('ui');
   if(NET.on || NET.joining || NET.hub){ netLeave(); return; }
+  if(AR.on){ location.href = location.pathname; return; }
   if(HOLD) dropItem(false);
   if(P.repair) cancelRepair('Ремонт отменён, запчасти возвращены');
   saveGame(); saveWalls();
@@ -7808,7 +7867,7 @@ function exitToMenu(){
   toast('Вы в главном меню. «Играть» — продолжить с того же места');
 }
 $('bExit').onclick = exitToMenu;
-$('bNew').onclick = () => { sfx('ui'); if(NET.hub){ toast('В лобби нечего начинать заново', true); return; } if(built.length || G.wave) showPanel('pConfirm'); else netNewGame(); };
+$('bNew').onclick = () => { sfx('ui'); if(AR.on){ toast('На арене раунды начинаются сами', true); return; } if(NET.hub){ toast('В лобби нечего начинать заново', true); return; } if(built.length || G.wave) showPanel('pConfirm'); else netNewGame(); };
 $('bAgain').onclick = () => { clearInterval(OVER_T); newGame(); };
 $('bYes').onclick = netNewGame;
 // a new game from the first wave. On a server anyone can start it: a guest asks the leader, the leader resets the world
@@ -8031,20 +8090,20 @@ async function netJoinRoom(room, label, max){
   const quit = () => { for(const c of cs) try { c.end(true); } catch(e){} NET.cs = null; NET.joining = false; };
   // look who is already in the room; the common world sends you on to the next one when it is full
   await new Promise(r => setTimeout(r, 2200));
-  if(/^(w|hub)\d+$/.test(room) && livePlayers() >= max){
+  if(/^(w|hub|aq)\d+$/.test(room) && livePlayers() >= max){
     const pre = room.replace(/\d+$/, ''), n = +room.slice(pre.length); quit();
-    const next = pre === 'hub' ? 'Лобби ' + (n + 1) : 'Мир ' + (n + 1);
+    const next = pre === 'hub' ? 'Лобби ' + (n + 1) : pre === 'aq' ? 'Арена ' + (n + 1) : 'Мир ' + (n + 1);
     if(n < 20){ toast(`${label} заполнен, захожу в «${next}»`); netJoinRoom(pre + (n + 1), next, max); }
     else netFail('Все миры заполнены, попробуйте позже');
     return;
   }
-  if(!/^(w|hub)\d+$/.test(room) && livePlayers() >= max){ quit(); netFail(`На сервере уже ${max} игроков`); return; }
+  if(!/^(w|hub|aq)\d+$/.test(room) && livePlayers() >= max){ quit(); netFail(`На сервере уже ${max} игроков`); return; }
   if(room.startsWith('r') && !NET.creating && livePlayers() === 0){ quit(); netFail(`Игра с кодом ${NET.code} не найдена. Проверьте код: друг должен держать игру открытой.`); return; }
   if(room.startsWith('s') && NET.creating) pub('meta', JSON.stringify({n:label, h:Date.now()}), true);
   NET.creating = false;
   // our own world gives way to the room's world
   resetForRoom();
-  if(NET.hub) hubSpawn(); else { P.pos.set(0, 0, START_Z); P.vel.set(0, 0, 0); P.face = Math.PI; yaw = 0; heroGroup.position.copy(P.pos); }
+  if(NET.hub) hubSpawn(); else if(AR.on){ arClear(); AR.tT = 0; arSpawn(); } else { P.pos.set(0, 0, START_Z); P.vel.set(0, 0, 0); P.face = Math.PI; yaw = 0; heroGroup.position.copy(P.pos); }
   NET.on = true; NET.joining = false; NET.joinT = Date.now();
   for(const c of cs) if(c.connected) c.subscribe(ROOM_SUBS(), {qos:0});
   announce();
@@ -8204,6 +8263,15 @@ function netOnMessage(m, from){
     case 'mc': if(!NET.host) ecoEarn(Math.min(500, +m.n || 0), m.k ? 'kill' : 'wave'); break;
     case 'feed': if(m.k === NET.myId){ feed(m.x, 'вы', 'player'); hitMark(true); qAdd('kills'); } else feed(m.x, m.w, 'ally'); break;
     case 'hurt': damagePlayer(m.d); break;
+    case 'ab': if(AR.on && NET.guest) arApply(m); break;
+    case 'afeed': if(AR.on) arFeed(String(m.a || '').slice(0, 24), String(m.b || '').slice(0, 24), m.c | 0); break;
+    case 'awin': if(AR.on && AR.over <= 0) arWin(m.w | 0); break;
+    case 'ahurt': if(AR.on) arHurtMe(m); break;
+    case 'acash': if(AR.on) arCash(Math.min(1000, Math.max(0, +m.n || 0)), String(m.w || '').slice(0, 24)); break;
+    case 'abuy': if(AR.on && NET.host){ const it = AR_SHOP[m.n | 0], tm = arTeamOf(from); if(it && !arBuy(it.k, tm)) netSendTo(from, {t:'acash', n:it.p, w:'возврат'}); } break;
+    case 'abh': if(AR.on && NET.host){ const b = AR.bots.find(o => o.id === m.id); if(b && arTeamOf(from) !== b.tm) arDamage(b, Math.min(600, Math.max(0, +m.d || 0)), from); } break;
+    case 'ashl': if(AR.on && NET.host) arShLaunch(arTeamOf(from), from); break;
+    case 'adie': if(AR.on && NET.host) arDeath(arTeamOf(from), pName(from), String(m.by || '')); break;
     case 'pilotok': if(NET.guest && !pilotStart(m)) netSend({...m, t:'unpilot', d:0}); break;
     // requests to the leader
     case 'pilot': if(NET.host){ const a = allies.find(u => u.id === m.id && u.T.c >= 0), q = PEERS.get(from);
@@ -8272,6 +8340,7 @@ function getPeer(id){
 function peerGone(id, silent){
   dcClose(id);
   const q = PEERS.get(id); if(!q) return;
+  if(q.arHit){ const i = hitTargets.indexOf(q.arHit); if(i >= 0) hitTargets.splice(i, 1); }
   scene.remove(q.g, q.label); if(q.petO) scene.remove(q.petO.root); if(q.R) q.g.remove(q.R.root); if(q.dr) scene.remove(q.dr.g);
   PEERS.delete(id);
   if(NET.on && !silent) chatLine('', `${q.name || 'Игрок'} вышел`);
@@ -8437,6 +8506,7 @@ function netTick(dt){
   }
   NET.presT -= dt; if(NET.presT <= 0) announce();
   if(NET.hub) return;
+  if(AR.on){ if(NET.role !== 'host' && NET.peer && performance.now() - NET.lastSnap > 15000){ const p = NET.pres.get(NET.leader); if(p) p.h = 0; NET.lastSnap = performance.now(); electLeader(); } return; }
   if(NET.role !== 'host'){
     // the leader has gone silent (frozen tab, lost connection): count them out and pick the next one
     if(NET.peer && performance.now() - NET.lastSnap > 15000){ const p = NET.pres.get(NET.leader); if(p) p.h = 0; NET.lastSnap = performance.now(); electLeader(); }
@@ -9376,6 +9446,7 @@ function updatePlayer(dt){
     if(d < rs && d > 1e-4 && p.y < e.R.h){ p.x = e.p.x + dx/d*rs; p.z = e.p.z + dz/d*rs; }
   }
   if(NET.hub){ p.x = clamp(p.x, HUB.x - 60, HUB.x + 60); p.z = clamp(p.z, HUB.z - 60, HUB.z + 60); }
+  else if(AR.on){ p.x = clamp(p.x, AR.X - AR.W + .4, AR.X + AR.W - .4); p.z = clamp(p.z, AR.Z - AR.L + .4, AR.Z + AR.L - .4); }
   else { p.x = clamp(p.x, -320, 320); p.z = clamp(p.z, -320, 320); }
   const yPrev = p.y;
   p.y += P.vel.y*dt;
@@ -9773,6 +9844,7 @@ function worldJump(i){
 }
 function worldTick(dt){
   WORLD.t += dt; WORLD_U.value.z = WORLD.t % 1000;
+  if(AR.on) return;
   const i = started ? worldNow() : 0;
   if(i !== WORLD.i){ const jump = WORLD.ready && WORLD.i >= 0 && i > WORLD.i && state === 'play'; worldApply(i); if(jump) worldJump(i); }
   WORLD.ready = started;
@@ -9866,12 +9938,616 @@ function bossUI(){
   $('bossFill').style.width = (100*clamp(b.hp/b.max, 0, 1)).toFixed(1) + '%';
   $('bossHp').textContent = `${Math.ceil(b.hp)} / ${Math.ceil(b.max)}`;
 }
+// ---------- PvP arena («?arena=bot» — against a bot, «?arena=<CODE>» — with friends by code, «?arena=quick» — with anyone online) ----------
+// A bright map of its own far from the base: a marble floor, white walls with gold, small pastel mountains, all mirror-symmetric.
+// Two teams: blue in the south, pink in the north. Standing on one of the two gold rings earns coins (not while an enemy stands
+// on it too); coins buy robots that go and hunt the other team and can be shot down; everyone has 3 shaheds a round.
+// A team scores when a player of the other team falls; the first to 10 wins the round. While nobody plays for a team a bot does.
+// The leader (or the only player) runs the robots, the bot and the shaheds; everyone counts their own coins.
+const AR_COL = [0x4aa8ff, 0xff5fa8], AR_TEAM = ['Синие', 'Розовые'], AR_WIN = 10, AR_RATE = 8, AR_BOTMAX = 10, AR_SHN = 3;
+const AR_SHOP = [{k:'scout', p:60}, {k:'bronze', p:80}, {k:'guard', p:150}, {k:'spider', p:240}, {k:'red', p:360}, {k:'titan', p:700}];
+const AR_HERO = {name:'Бот', c:0, hp:220, speed:4.6, dmg:9, rate:4.5, range:28, acc:.36};
+const AR_TK = ['scout', 'bronze', 'guard', 'spider', 'red', 'titan', 'hero'];
+const arT = k => k === 'hero' ? AR_HERO : ETYPES[k];
+const arHost = () => NET.on ? NET.role === 'host' : !NET.joining;     // while connecting nobody runs the arena
+const arMe = () => NET.on ? NET.myId : 'me';
+const arTeamOf = id => id === 'me' || id === arMe() ? AR.my : AR.team.has(id) ? AR.team.get(id) : 1 - AR.my;
+const _arP = new THREE.Vector3();
+
+function arBuild(){
+  if(AR.built) return; AR.built = true;
+  const X = AR.X, Z = AR.Z, W = AR.W, L = AR.L;
+  const g = new THREE.Group(); scene.add(g); AR.g = g;
+  const NS = {NOSNOW:''};
+  const am = (c, r = .6, m = 0, o = {}) => std(c, r, m, {defines:NS, ...o});
+  const solid = [];
+  const col = (x0, x1, y0, y1, z0, z1) => { const c = addCol(X + x0, X + x1, y0, y1, Z + z0, Z + z1); AR.cols.push(c); return c; };
+  const put = (geo, mat, x, y, z, ry = 0, hard = false) => { const m = new THREE.Mesh(geo, mat); m.position.set(X + x, y, Z + z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; g.add(m); if(hard) solid.push(m); return m; };
+  const sym = (x, z, fn) => { for(const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) fn(x*sx, z*sz, sx, sz); };
+  // the floor: big marble tiles, mint and lilac rosettes by turns, thin gold joints
+  const floorTex = canvasTex(512, 512, (c, w, h) => {
+    const s = w/2;
+    for(let i = 0; i < 2; i++) for(let j = 0; j < 2; j++){
+      const x = i*s, y = j*s, k = (i + j) & 1;
+      const gr = c.createLinearGradient(x, y, x + s, y + s); gr.addColorStop(0, k ? '#fdf8f1' : '#f8f3fd'); gr.addColorStop(1, k ? '#f1e8dc' : '#ebe3f6'); c.fillStyle = gr; c.fillRect(x, y, s, s);
+      c.strokeStyle = 'rgba(185,165,200,.22)'; c.lineWidth = 1.3;
+      for(let v = 0; v < 4; v++){ c.beginPath(); let px = x + rnd()*s, py = y; c.moveTo(px, py); for(let q = 0; q < 10; q++){ px = clamp(px + (rnd() - .5)*34, x, x + s); py += s/10; c.lineTo(px, py); } c.stroke(); }
+      const cx = x + s/2, cy = y + s/2, c1 = k ? '#a6e6d3' : '#cdbcf4', c2 = k ? '#6ccaae' : '#a68ce6';
+      c.fillStyle = c1; for(let p = 0; p < 8; p++){ const a = p/8*Math.PI*2; c.beginPath(); c.ellipse(cx + Math.cos(a)*36, cy + Math.sin(a)*36, 30, 12, a, 0, Math.PI*2); c.fill(); }
+      c.fillStyle = c2; c.beginPath(); c.arc(cx, cy, 21, 0, Math.PI*2); c.fill();
+      c.fillStyle = '#ecc97a'; c.beginPath(); c.arc(cx, cy, 9, 0, Math.PI*2); c.fill();
+      c.strokeStyle = '#e4c47e'; c.lineWidth = 3; c.beginPath(); c.arc(cx, cy, 80, 0, Math.PI*2); c.stroke();
+      c.strokeStyle = 'rgba(228,196,126,.55)'; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, 88, 0, Math.PI*2); c.stroke();
+    }
+    for(const [px, py, k] of [[0, 0, 0], [s, 0, 1], [0, s, 1], [s, s, 0], [w, 0, 0], [0, h, 0], [w, h, 0], [w, s, 1], [s, h, 1]]){
+      c.fillStyle = k ? '#ffd3c4' : '#bfe5f6'; c.beginPath(); c.moveTo(px, py - 24); c.lineTo(px + 24, py); c.lineTo(px, py + 24); c.lineTo(px - 24, py); c.closePath(); c.fill(); }
+    c.strokeStyle = '#dcb86c'; c.lineWidth = 5; for(let k = 0; k <= 2; k++){ c.beginPath(); c.moveTo(k*s, 0); c.lineTo(k*s, h); c.stroke(); c.beginPath(); c.moveTo(0, k*s); c.lineTo(w, k*s); c.stroke(); }
+  });
+  { const t = floorTex; t.repeat.set(W*2/8, L*2/8);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(W*2, L*2), am(0xffffff, .32, .04, {map:t})); f.rotation.x = -HALF_PI; f.position.set(X, .02, Z); f.receiveShadow = true; g.add(f); }
+  // outside the walls the floor goes on to the horizon: pale lilac and white diamonds
+  { const t = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#efe8f8'; c.fillRect(0, 0, w, h); c.fillStyle = '#fbf7ff';
+      c.beginPath(); c.moveTo(w/2, 0); c.lineTo(w, h/2); c.lineTo(w/2, h); c.lineTo(0, h/2); c.closePath(); c.fill();
+      c.strokeStyle = 'rgba(214,190,140,.7)'; c.lineWidth = 3; c.stroke(); });
+    t.repeat.set(110, 110);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(1100, 1100), am(0xffffff, .45, 0, {map:t})); f.rotation.x = -HALF_PI; f.position.set(X, -.03, Z); f.receiveShadow = true; g.add(f); }
+  // a band of the team's colour along each half, and the centre line in gold
+  for(const tm of [0, 1]){ const s = tm ? -1 : 1, m = am(AR_COL[tm], .4, 0, {transparent:true, opacity:.28});
+    for(const sx of [-1, 1]){ const b = new THREE.Mesh(new THREE.PlaneGeometry(.6, L - 6), m); b.rotation.x = -HALF_PI; b.position.set(X + sx*(W - 4), .03, Z + s*(L/2 + 1)); g.add(b); } }
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(W*2 - 2, .35), am(0xe4c47e, .4, .2, {emissive:0x9a7428, emissiveIntensity:.55})); m.rotation.x = -HALF_PI; m.position.set(X, .03, Z); g.add(m); }
+  // the walls: white with mint-to-lilac panels framed in gold, a gold cap
+  const wallTex = canvasTex(512, 256, (c, w, h) => { c.fillStyle = '#fcf8f1'; c.fillRect(0, 0, w, h);
+    const rr_ = (x, y, ww, hh, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + ww, y, x + ww, y + hh, r); c.arcTo(x + ww, y + hh, x, y + hh, r); c.arcTo(x, y + hh, x, y, r); c.arcTo(x, y, x + ww, y, r); c.closePath(); };
+    for(let i = 0; i < 2; i++){ const x = 22 + i*256, gr = c.createLinearGradient(0, 36, 0, h - 36); gr.addColorStop(0, '#c4f0e2'); gr.addColorStop(1, '#ddd0f8'); c.fillStyle = gr; rr_(x, 36, 212, h - 72, 30); c.fill(); c.strokeStyle = '#e1c07a'; c.lineWidth = 6; c.stroke();
+      c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.arc(x + 106, h/2, 36, 0, Math.PI*2); c.fill(); c.strokeStyle = 'rgba(225,192,122,.8)'; c.lineWidth = 3; c.stroke(); }
+    c.fillStyle = '#e1c07a'; c.fillRect(0, 0, w, 9); c.fillRect(0, h - 12, w, 12); });
+  const WH = 3.4, WT = .8, gold = am(0xecc87e, .35, .45, {emissive:0x9a7428, emissiveIntensity:.4}), white = am(0xfbf7f0, .45, .05, {emissive:0xfbf7f0, emissiveIntensity:.3}), lampM = am(0xfff3d6, .3, 0, {emissive:0xffe7b0, emissiveIntensity:1.1});
+  const wall = (len, x, z, along) => {
+    const m = texMat(wallTex, len/8, 1, {roughness:.5, defines:NS, emissive:0xffffff, emissiveIntensity:.3}); m.emissiveMap = m.map;
+    put(new THREE.BoxGeometry(along ? len : WT, WH, along ? WT : len), m, x, WH/2, z, 0, true);
+    put(new THREE.BoxGeometry(along ? len + .3 : WT + .3, .28, along ? WT + .3 : len + .3), gold, x, WH + .14, z);
+    if(along) col(x - len/2, x + len/2, 0, WH + .3, z - WT/2, z + WT/2); else col(x - WT/2, x + WT/2, 0, WH + .3, z - len/2, z + len/2);
+  };
+  wall(W*2 + WT*2, 0, -L - WT/2, true); wall(W*2 + WT*2, 0, L + WT/2, true);
+  wall(L*2, -W - WT/2, 0, false); wall(L*2, W + WT/2, 0, false);
+  // white columns along the walls with gold rings and a glowing lamp on top (instanced: four meshes for all of them)
+  { const pts = [];
+    for(let z = -48; z <= 48; z += 12) pts.push([-W + .5, z], [W - .5, z]);
+    for(const x of [-30, -20, -10, 10, 20, 30]) pts.push([x, -L + .5], [x, L - .5]);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
+    const inst = (geo, mat, y) => { const im = new THREE.InstancedMesh(geo, mat, pts.length); pts.forEach(([x, z], i) => im.setMatrixAt(i, m4.compose(v.set(X + x, y, Z + z), q, one))); im.castShadow = true; g.add(im); return im; };
+    inst(new THREE.CylinderGeometry(.42, .48, 4.4, 14), white, 2.2);
+    inst(new THREE.CylinderGeometry(.58, .58, .22, 14), gold, .11); inst(new THREE.CylinderGeometry(.56, .5, .3, 14), gold, 4.5);
+    inst(new THREE.SphereGeometry(.42, 16, 10), lampM, 5.05);
+    for(const [x, z] of pts) col(x - .45, x + .45, 0, 4.6, z - .45, z + .45); }
+  // round towers in the corners with mint roofs
+  sym(W + .4, L + .4, (x, z) => { put(new THREE.CylinderGeometry(2.4, 2.6, 6.2, 18), white, x, 3.1, z, 0, true);
+    put(new THREE.CylinderGeometry(2.7, 2.7, .35, 18), gold, x, 6.3, z); put(new THREE.ConeGeometry(2.9, 3.4, 18), am(0x9fe3cf, .5), x, 8.15, z);
+    put(new THREE.SphereGeometry(.32, 12, 8), gold, x, 10, z); col(x - 2.4, x + 2.4, 0, 6.4, z - 2.4, z + 2.4); });
+  // each team's end: an arch in its colour over the back wall with the team's name
+  for(const tm of [0, 1]){
+    const s = tm ? -1 : 1, z = s*(L + .4), tc = AR_COL[tm], cm = am(tc, .4, .1, {emissive:tc, emissiveIntensity:.25});
+    for(const x of [-5.2, 5.2]){ put(new THREE.BoxGeometry(1.2, 7.4, 1.2), white, x, 3.7, z, 0, true); put(new THREE.BoxGeometry(1.4, .3, 1.4), gold, x, 7.5, z); col(x - .6, x + .6, 0, 7.6, z - .6, z + .6); }
+    const arc = put(new THREE.TorusGeometry(5.2, .55, 10, 30, Math.PI), cm, 0, 7.4, z); arc.castShadow = false;
+    const nt = canvasTex(512, 128, (c, w, h) => { c.fillStyle = 'rgba(255,255,255,.95)'; c.beginPath(); c.moveTo(30, 6); c.arcTo(w - 6, 6, w - 6, h - 6, 24); c.arcTo(w - 6, h - 6, 6, h - 6, 24); c.arcTo(6, h - 6, 6, 6, 24); c.arcTo(6, 6, w - 6, 6, 24); c.fill();
+      c.strokeStyle = '#' + tc.toString(16).padStart(6, '0'); c.lineWidth = 8; c.stroke(); c.fillStyle = c.strokeStyle; c.font = '400 70px "Russo One", Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(tr(AR_TEAM[tm]).toUpperCase(), w/2, h/2 + 3); });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.6), new THREE.MeshBasicMaterial({map:nt, transparent:true, side:THREE.DoubleSide})); sign.position.set(X, 5.2, Z + z - s*.75); sign.rotation.y = tm ? 0 : Math.PI; g.add(sign);
+    // the spawn: a ring of light in the team's colour
+    const sp = new THREE.Mesh(new THREE.CircleGeometry(4.2, 40), new THREE.MeshBasicMaterial({color:tc, transparent:true, opacity:.22, depthWrite:false})); sp.rotation.x = -HALF_PI; sp.position.set(X, .035, Z + s*46); g.add(sp);
+    const rg = new THREE.Mesh(new THREE.RingGeometry(3.9, 4.25, 48), am(tc, .3, 0, {emissive:tc, emissiveIntensity:.9})); rg.rotation.x = -HALF_PI; rg.position.set(X, .04, Z + s*46); g.add(rg);
+    // low cover walls in front of the spawn
+    for(const sx of [-1, 1]){ const x = sx*7.5, zz = s*38.5; put(new THREE.BoxGeometry(5, 1.3, .7), white, x, .65, zz, 0, true); put(new THREE.BoxGeometry(5.2, .18, .9), gold, x, 1.39, zz); col(x - 2.5, x + 2.5, 0, 1.45, zz - .35, zz + .35); }
+    // the shahed pad behind the spawn: three drones on rails aimed at the middle of the arena
+    const pg = new THREE.Group(); pg.position.set(X, 0, Z + s*51.2); pg.rotation.y = tm ? 0 : Math.PI; g.add(pg);
+    const pb = new THREE.Mesh(new THREE.BoxGeometry(9.8, .16, 4.2), am(0xf2ecf8, .5)); pb.position.y = .08; pb.receiveShadow = true; pg.add(pb);
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(9.8, .04, .3), am(tc, .4, 0, {emissive:tc, emissiveIntensity:.5})); edge.position.set(0, .18, 1.95); pg.add(edge);
+    const steel = am(0xcfd3dc, .35, .7), racks = [];
+    for(let i = 0; i < AR_SHN; i++){
+      const rail = new THREE.Group(); rail.position.set(SH_OX[i], .6, -1.7); rail.rotation.x = -SH_TILT; pg.add(rail);
+      const r = new THREE.Mesh(new THREE.BoxGeometry(.32, .14, 3.6), steel); r.position.z = 1.6; r.castShadow = true; rail.add(r);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(.18, 3.2*Math.sin(SH_TILT) + .6, .18), steel); leg.position.set(SH_OX[i], (3.2*Math.sin(SH_TILT) + .6)/2, -1.7 + 3.2*Math.cos(SH_TILT)); pg.add(leg);
+      const d = shahedMesh(); d.position.set(0, .22, 1.7); rail.add(d); racks.push(d);
+    }
+    AR.pads[tm] = {g:pg, racks};
+  }
+  // ---- the mountains: small, all different, each one four times (mirrored left-right and front-back) ----
+  const flat = (c, o = {}) => am(c, .75, 0, {flatShading:true, ...o});
+  // pink peaks with snow caps, three in a cluster
+  sym(13, 20, (x, z, sx, sz) => {
+    for(const [dx, dz, r, h, c] of [[0, 0, 2.6, 6.4, 0xf7b9a6], [2.4*sx, 1.6*sz, 1.8, 4.2, 0xf4c6b4], [-1.6*sx, 2.2*sz, 1.4, 3, 0xfad2c2]]){
+      put(new THREE.ConeGeometry(r, h, 7), flat(c), x + dx, h/2, z + dz, rnd()*3, true);
+      put(new THREE.ConeGeometry(r*.36 + .02, h*.36, 7), flat(0xffffff), x + dx, h*.64 + h*.18, z + dz);
+      col(x + dx - r*.55, x + dx + r*.55, 0, h*.62, z + dz - r*.55, z + dz + r*.55);
+    }
+  });
+  // mint terraces you can climb, a cherry tree on top
+  const sakura = (x, z, y = 0, k = 1) => {
+    put(new THREE.CylinderGeometry(.14*k, .22*k, 2.2*k, 7), flat(0x8a5a48), x, y + 1.1*k, z);
+    for(const [dx, dy, dz, r, c] of [[0, 2.5, 0, 1.15, 0xffb7d5], [.7, 2.2, .3, .8, 0xffc9e0], [-.6, 2.25, -.35, .85, 0xffa8cc], [.1, 2.9, -.5, .7, 0xffd6e8]])
+      put(new THREE.IcosahedronGeometry(r*k, 0), flat(c), x + dx*k, y + dy*k, z + dz*k);
+  };
+  sym(26, 33, (x, z) => {
+    const rs = [5, 4, 3, 2], cs = [0x9fdcc6, 0xb4e7d4, 0xc9f0e1, 0xdff7ee];
+    rs.forEach((r, i) => { put(new THREE.CylinderGeometry(r, r + .15, .45, 9), flat(cs[i]), x, i*.45 + .225, z, i*.3, true); col(x - r*.74, x + r*.74, i*.45, (i + 1)*.45, z - r*.74, z + r*.74); });
+    sakura(x, z, 1.8, .85);
+  });
+  // lilac domes
+  sym(10, 31, (x, z) => { const m = put(new THREE.SphereGeometry(3, 12, 8, 0, Math.PI*2, 0, HALF_PI), flat(0xcdb9f3), x, 0, z, 0, true); m.scale.y = .75;
+    put(new THREE.SphereGeometry(.9, 8, 6, 0, Math.PI*2, 0, HALF_PI), flat(0xe6dcfb), x + .8, 1.9, z - .4).scale.y = .6;
+    col(x - 2.1, x + 2.1, 0, 1.7, z - 2.1, z + 2.1); });
+  // turquoise crystals by the rings: cover on the way in
+  sym(22, 9.5, (x, z) => {
+    const m = am(0x8ee8f0, .15, .2, {emissive:0x3fc9d8, emissiveIntensity:.35, flatShading:true});
+    for(const [dx, dz, s, t] of [[0, 0, 1, 0], [.9, .5, .7, .4], [-.8, .4, .6, -.35], [.2, -.8, .55, .2]]){
+      const c = put(new THREE.OctahedronGeometry(.7*s, 0), m, x + dx, 1.25*s, z + dz, rnd()*3, true); c.scale.set(1, 2.2, 1); c.rotation.z = t; }
+    col(x - 1.1, x + 1.1, 0, 2.4, z - 1.1, z + 1.1); });
+  // the mountain in the middle: a rose mesa crowned with glowing pink crystals
+  { put(new THREE.CylinderGeometry(4.2, 5.3, 2.6, 8), flat(0xf3c7bb), 0, 1.3, 0, .2, true); put(new THREE.CylinderGeometry(3.3, 4.2, 1.2, 8), flat(0xf7d6cc), 0, 3.2, 0, .6, true);
+    const cm = am(0xffb0dc, .15, .2, {emissive:0xff6ab8, emissiveIntensity:.55, flatShading:true});
+    for(const [dx, dz, s] of [[0, 0, 1.4], [1.3, .6, .9], [-1.1, .8, .8], [.4, -1.3, .85], [-.9, -.8, .7]]){ const c = put(new THREE.OctahedronGeometry(.8*s, 0), cm, dx, 3.8 + 1.4*s, dz, rnd()*3); c.scale.set(1, 2.3, 1); }
+    col(-3.8, 3.8, 0, 3.8, -3.8, 3.8); col(-2.9, 2.9, 0, 6, -2.9, 2.9); }
+  // cherry trees along the long walls, flower beds at their feet
+  for(const z of [-42, -18, 18, 42]) for(const sx of [-1, 1]){ sakura(sx*(W - 2.4), z); col(sx*(W - 2.4) - .3, sx*(W - 2.4) + .3, 0, 2.5, z - .3, z + .3); }
+  { const N = 360, im = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.17, 0), am(0xffffff, .6), N), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3(), cc = new THREE.Color();
+    const cols = [0xff8fb8, 0xffd36e, 0xb59cf5, 0x7fd9ff, 0xfff4f8, 0xff9f7a, 0x9be8b0];
+    for(let i = 0; i < N; i++){ const side = i % 4, t = rr(-1, 1);
+      const [x, z] = side < 2 ? [(side ? 1 : -1)*(W - rr(.4, 1.3)), t*(L - 3)] : [t*(W - 3), (side === 2 ? 1 : -1)*(L - rr(.4, 1.1))];
+      if(side >= 2 && Math.abs(x) < 6.5) { v.set(0, -10, 0); } else v.set(X + x, rr(.12, .3), Z + z);
+      const k = i % 5 === 0 ? 2.2 : 1; sc.set(k, k*.8, k); im.setMatrixAt(i, m4.compose(v, q, sc)); im.setColorAt(i, cc.setHex(i % 5 === 0 ? 0x86cf9a : cols[i % cols.length])); }
+    g.add(im); }
+  // the two gold rings that pay
+  AR.zones = [];
+  for(const sx of [-1, 1]){
+    const x = sx*22, z = 0, zr = AR.ZR;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(zr - .3, 48), new THREE.MeshBasicMaterial({map:canvasTex(256, 256, (c, w, h) => { const gr = c.createRadialGradient(w/2, h/2, 0, w/2, h/2, w/2); gr.addColorStop(0, 'rgba(255,236,170,.15)'); gr.addColorStop(.8, 'rgba(255,214,110,.45)'); gr.addColorStop(1, 'rgba(255,214,110,.7)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); }), transparent:true, depthWrite:false}));
+    disc.rotation.x = -HALF_PI; disc.position.set(X + x, .036, Z + z); g.add(disc);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(zr - .35, zr, 64), am(0xffd23a, .3, .3, {emissive:0xffd23a, emissiveIntensity:1})); ring.rotation.x = -HALF_PI; ring.position.set(X + x, .045, Z + z); g.add(ring);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(zr*.97, zr*.97, 7, 40, 1, true), new THREE.MeshBasicMaterial({color:0xffd23a, transparent:true, opacity:.18, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending,
+      map:canvasTex(16, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); })}));
+    beam.position.set(X + x, 3.5, Z + z); g.add(beam);
+    const coin = new THREE.Group(); coin.position.set(X + x, 3.2, Z + z); g.add(coin);
+    const cm = am(0xffcf4a, .25, .85, {emissive:0xc88a10, emissiveIntensity:.45});
+    const cd = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .2, 36), cm); cd.rotation.x = HALF_PI; cd.castShadow = true; coin.add(cd);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(.92, .07, 8, 36), am(0xfff0b0, .2, .9)); coin.add(rim);
+    for(const s of [-1, 1]){ const st = new THREE.Mesh(new THREE.CylinderGeometry(.42, .42, .05, 5), am(0xfff3c4, .2, .9)); st.rotation.x = HALF_PI; st.position.z = s*.11; coin.add(st); }
+    AR.zones.push({x:X + x, z:Z + z, ring, beam, coin, mode:0});
+  }
+  // big soft mountains far outside, in the haze
+  { const fm = [0xf4c6d6, 0xd9c8f5, 0xc4ebdf, 0xf8d9c4];
+    for(let i = 0; i < 16; i++){ const a = i/16*Math.PI*2 + Math.PI/16, r = 300 + (i % 2)*80, h = 70 + (i % 3)*35, rad = 70 + (i % 4)*18;
+      const m = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 7), flat(fm[i % 4], {fog:true})); m.position.set(X + Math.cos(a)*r, h/2 - 2, Z + Math.sin(a)*r); m.rotation.y = i; g.add(m);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(rad*.3, h*.3, 7), flat(0xffffff)); cap.position.set(m.position.x, h*.85 - 2, m.position.z); cap.rotation.y = i; g.add(cap); } }
+  for(const m of solid) rayTargets.push(m);
+  g.traverse(o => { if(o.material && o.material.isMeshStandardMaterial) o.material.envMapIntensity = .22; });
+}
+// the light, the haze and the sky of the arena: soft pink and lilac, petals instead of snow
+function arLook(){
+  for(const L_ of [LOOK_A, LOOK_B]){ L_.fog.setHex(0xfbe3e2); L_.near = 110; L_.far = 520; L_.sky.setHex(0xfff2f8); L_.gnd.setHex(0xd8cdef); L_.hi = .24; L_.sun.setHex(0xfff2df); L_.si = .52; }
+  lookK = -1; updateLook(0);
+  sky.material.fragmentShader = 'varying vec3 vP; void main(){ float h = vP.y; vec3 top = vec3(.56,.70,.96), mid = vec3(.99,.82,.89), hor = vec3(.99,.90,.89);'
+    + ' vec3 c = h > 0. ? mix(hor, mix(mid, top, smoothstep(.12, .75, h)), smoothstep(0., .22, h)) : hor;'
+    + ' float sun = max(0., dot(vP, normalize(vec3(-.45,.8,.35)))); c += vec3(1.,.92,.78)*pow(sun, 220.)*1.1 + vec3(.3,.2,.16)*pow(sun, 6.)*.35;'
+    + ' float cl = sin(vP.x*9. + vP.z*3.)*sin(vP.z*7. - vP.x*2. + 1.3)*.5 + .5; c = mix(c, vec3(1.), smoothstep(.6, .92, cl)*smoothstep(.04, .2, h)*(1. - smoothstep(.35, .62, h))*.6);'
+    + ' gl_FragColor = vec4(c, 1.); }';
+  sky.material.needsUpdate = true;
+  try { SNOWF.mat.color.setHex(0xffbdd8); SNOWF.mat.size = .22; } catch(e){}
+}
+function arInit(){
+  arBuild(); arLook();
+  document.documentElement.classList.add('arena');
+  $('arHud').hidden = false;
+  AR.btn = AR_SHOP.map((it, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'arbtn';
+    b.innerHTML = `<kbd>${i + 1}</kbd><span></span><b>${it.p}</b>`; b.querySelector('span').textContent = tname(ETYPES[it.k]); b.onclick = () => arBuyMine(i); $('arShop').appendChild(b); return {el:b, ok:null}; });
+  $('arSh').onclick = () => arShahed();
+  $('arSide').addEventListener('touchstart', e => { const b = e.target.closest('.arbtn'); if(!b) return; e.preventDefault(); e.stopPropagation(); if(state === 'play') b.onclick(); }, {passive:false});
+  $('arCodeT').textContent = /^[A-Z0-9]{5}$/.test(AR_Q) ? ' · код арены: ' + AR_Q : '';
+  arTeamTick(); arSpawn(); AR.heroT = 2; AR.aiShT = rr(45, 70); AR.ready = true;
+}
+// teams: in the order players came in, by turns blue, pink, blue, pink
+function arTeamTick(){
+  const was = AR.my;
+  if(!NET.on){ AR.team = new Map(); AR.my = 0; AR.hum = [1, 0]; }
+  else {
+    const now = Date.now(), list = [];
+    for(const [id, p] of NET.pres) if(id !== NET.myId && now - p.h < 180000) list.push([p.t || 0, id]);
+    list.push([NET.joinT, NET.myId]); list.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
+    AR.team = new Map(list.map(([, id], i) => [id, i % 2])); AR.my = AR.team.get(NET.myId) | 0;
+    AR.hum = [0, 0]; for(const t of AR.team.values()) AR.hum[t]++;
+  }
+  AR.ai = AR.hum[1] === 0 ? 1 : AR.hum[0] === 0 ? 0 : -1;
+  const who = $('arWho'); if(who.dataset.t !== String(AR.my)){ who.dataset.t = AR.my; who.textContent = tr(AR_TEAM[AR.my]).toLowerCase(); who.style.color = '#' + AR_COL[AR.my].toString(16).padStart(6, '0'); }
+  if(AR.ready && was !== AR.my){ arSpawn(); toast(`Вы играете за команду: ${AR_TEAM[AR.my]}`); }
+}
+function arSpawn(){
+  const s = AR.my ? -1 : 1;
+  P.pos.set(AR.X + rr(-2.5, 2.5), 0, AR.Z + s*46 + rr(-1.5, 1.5)); P.vel.set(0, 0, 0); P.face = AR.my ? 0 : Math.PI; yaw = AR.my ? Math.PI : 0; pitch = .3;
+  P.hp = P.maxHp; P.dead = 0; P.ammo = curW().mag; P.reload = 0; rig.root.rotation.set(0, 0, 0); heroGroup.position.copy(P.pos);
+  AR.safe = 2.5; AR.hurtT = 9; AR.lastBy = '';
+}
+// ---- robots (and the bot player): one object for all, on the leader's screen they think, on the others' they only follow the leader
+function arBot(type, tm, id){
+  const T = arT(type), R = (T.make || CHARS[T.c].make)(); rigSkin(R);
+  const g = new THREE.Group(); g.add(R.root);
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(R.r*1.5, R.h, R.r*1.5), hitMat); hit.position.y = R.h/2; g.add(hit);
+  const bg = new THREE.Sprite(barBgMat), fill = new THREE.Sprite(new THREE.SpriteMaterial({color:AR_COL[tm], depthTest:false}));
+  bg.center.set(0, .5); fill.center.set(0, .5); bg.renderOrder = 20; fill.renderOrder = 21;
+  const b = {id:id || ++AR.id, type, T, R, g, hit, bg, fill, tm, p:new THREE.Vector3(), t:new THREE.Vector3(), lp:new THREE.Vector3(), face:0, tf:0, walk:0, hp:T.hp, max:T.hp,
+    cd:rr(.4, 1.2), punch:0, side:rnd() < .5 ? 1 : -1, sideT:0, hitT:0, tgt:null, tgtT:0, los:false, dead:false, stuck:0, zi:rnd() < .5 ? 0 : 1, zT:0};
+  if(id) AR.id = Math.max(AR.id, id);
+  hit.userData.ab = b;
+  for(const m of R.glow){ m.color.setHex(AR_COL[tm]); m.emissive.setHex(AR_COL[tm]); }
+  if(type === 'hero'){ b.label = new THREE.Sprite(new THREE.SpriteMaterial({map:nameTex(tr('Бот') + ' · ' + tr(AR_TEAM[tm])), depthWrite:false, transparent:true})); b.label.scale.set(2.2, .55, 1); scene.add(b.label); }
+  scene.add(g, bg, fill); hitTargets.push(hit); AR.bots.push(b);
+  return b;
+}
+function arPlace(b, tm){
+  const s = tm ? -1 : 1;
+  b.p.set(AR.X + rr(-6, 6), 0, AR.Z + s*rr(41, 44)); b.t.copy(b.p); b.lp.copy(b.p); b.face = b.tf = tm ? 0 : Math.PI; b.g.position.copy(b.p); b.g.rotation.y = b.face;
+  burst(b.p.x, 1, b.p.z, 30, AR_COL[tm], 5, .8); sfxAt('make', b.p);
+}
+function arRemove(b){
+  b.dead = true; scene.remove(b.g, b.bg, b.fill); if(b.label) scene.remove(b.label);
+  const i = AR.bots.indexOf(b); if(i >= 0) AR.bots.splice(i, 1);
+  const h = hitTargets.indexOf(b.hit); if(h >= 0) hitTargets.splice(h, 1);
+  if(AR.hero === b) AR.hero = null;
+}
+const arCount = tm => AR.bots.reduce((n, b) => n + (b.tm === tm && !b.dead && b.type !== 'hero' ? 1 : 0), 0);
+function arBuy(k, tm){ if(!ETYPES[k] || arCount(tm) >= AR_BOTMAX) return null; const b = arBot(k, tm); arPlace(b, tm); return b; }
+// every living thing of the other team: [{kind:'me'} | {kind:'peer', id} | {kind:'bot', ref}]
+function arEnemies(tm){
+  const out = [];
+  if(AR.my !== tm && P.dead <= 0 && state === 'play') out.push({kind:'me'});
+  for(const q of PEERS.values()) if(q.on && q.R && !q.dead && arTeamOf(q.id) !== tm) out.push({kind:'peer', id:q.id});
+  for(const b of AR.bots) if(!b.dead && b.tm !== tm) out.push({kind:'bot', ref:b});
+  return out;
+}
+function arTP(t){
+  if(!t) return null;
+  if(t.kind === 'me') return P.dead > 0 ? null : _arP.set(P.pos.x, P.pos.y, P.pos.z);
+  if(t.kind === 'peer'){ const q = PEERS.get(t.id); return q && q.on && !q.dead ? _arP.copy(q.p) : null; }
+  return t.ref.dead ? null : _arP.set(t.ref.p.x, 0, t.ref.p.z);
+}
+const arIsHero = t => t.kind !== 'bot' || t.ref.type === 'hero';
+function arPick(b){
+  let best = null, bd = 1e9;
+  for(const t of arEnemies(b.tm)){ const p = arTP(t); if(!p) continue; const d = Math.hypot(p.x - b.p.x, p.z - b.p.z) - (arIsHero(t) ? 6 : 0); if(d < bd){ bd = d; best = t; } }
+  return best;
+}
+function arLos(ax, az, bx, bz, y){
+  const dx = bx - ax, dz = bz - az, n = Math.ceil(Math.hypot(dx, dz)/1.2);
+  for(let s = 1; s < n; s++){ const f = s/n, x = ax + dx*f, z = az + dz*f; for(const c of AR.cols) if(y > c.y0 && y < c.y1 && x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1) return false; }
+  return true;
+}
+function arBlocked(x, z, r){ for(const c of AR.cols) if(c.y0 < .5 && x + r > c.x0 && x - r < c.x1 && z + r > c.z0 && z - r < c.z1) return true; return Math.abs(x - AR.X) > AR.W - r || Math.abs(z - AR.Z) > AR.L - r; }
+function arCollide(p, r){
+  for(const c of AR.cols){
+    if(c.y0 > .5 || p.x + r < c.x0 || p.x - r > c.x1 || p.z + r < c.z0 || p.z - r > c.z1) continue;
+    const cx = clamp(p.x, c.x0, c.x1), cz = clamp(p.z, c.z0, c.z1), dx = p.x - cx, dz = p.z - cz, d2 = dx*dx + dz*dz;
+    if(d2 >= r*r) continue;
+    if(d2 > 1e-8){ const d = Math.sqrt(d2); p.x = cx + dx/d*r; p.z = cz + dz/d*r; }
+    else { const l = p.x - c.x0, rt = c.x1 - p.x, f = p.z - c.z0, bk = c.z1 - p.z, mn = Math.min(l, rt, f, bk);
+      if(mn === l) p.x = c.x0 - r; else if(mn === rt) p.x = c.x1 + r; else if(mn === f) p.z = c.z0 - r; else p.z = c.z1 + r; }
+  }
+  p.x = clamp(p.x, AR.X - AR.W + r, AR.X + AR.W - r); p.z = clamp(p.z, AR.Z - AR.L + r, AR.Z + AR.L - r);
+}
+function arHurt(t, d, by){
+  if(t.kind === 'me'){ if(AR.safe > 0) return; AR.lastBy = by; damagePlayer(d); }
+  else if(t.kind === 'peer') netSendTo(t.id, {t:'ahurt', d:r1(d), by});
+  else arDamage(t.ref, d, by);
+}
+function arDamage(b, d, by){
+  if(b.dead || AR.over > 0) return;
+  hitFx(b, d); b.hp -= d; b.hurtT = 0;
+  if(b.hp <= 0) arKill(b, by);
+}
+function arKill(b, by){
+  const hero = b.type === 'hero', pay = hero ? 50 : Math.round((AR_SHOP.find(s => s.k === b.type) || {p:60}).p*.35), what = hero ? 'бота' : tname(b.T);
+  deathFx(b);
+  if(by === arMe()){ arCash(pay, what); hitMark(true); }
+  else if(by && PEERS.has(by)) netSendTo(by, {t:'acash', n:pay, w:what});
+  arRemove(b);
+  if(hero){ AR.heroT = 6; arDeath(b.tm, tr('Бот'), by); }
+}
+function arName(by){ return by === arMe() ? myName() : by === 'ai' ? tr('Бот') : by === 'bot' ? tr('робот') : PEERS.has(by) ? pName(by) : ''; }
+// the leader keeps the score: a player (or the bot) of team vt fell
+function arDeath(vt, vn, by){
+  if(AR.over > 0) return;
+  const kt = 1 - vt; AR.sc[kt]++;
+  const kn = arName(by) || tr(AR_TEAM[kt]);
+  arFeed(kn, vn, kt); if(NET.on) netSend({t:'afeed', a:kn, b:vn, c:kt});
+  if(AR.sc[kt] >= AR_WIN){ arWin(kt); if(NET.on) netSend({t:'awin', w:kt}); }
+}
+function arFeed(a, b, kt){ feed(' ✖ ' + b, a, kt === AR.my ? 'player' : 'ally'); }
+function arWin(tm){
+  AR.over = 7; const me = tm === AR.my, n = NET.peer ? 100 : 40;
+  banner(me ? 'Победа!' : 'Поражение', `${tr(AR_TEAM[tm])}: ${AR.sc[tm] || AR_WIN} очков. Новый раунд через 7 секунд`); sfx(me ? 'warp' : 'alarm');
+  if(me){ ecoEarn(n, 'kill'); setTimeout(() => toast(`+${n} ${MCS} за победу на арене`), 1200); }
+}
+function arReset(){
+  AR.over = 0; AR.money = 100; AR.sh = AR_SHN; AR.earn = 0; arSpawn();
+  if(arHost()){ for(const b of AR.bots.slice()) arRemove(b); for(const d of AR.shd) scene.remove(d.g); AR.shd.length = 0;
+    AR.hero = null; AR.heroT = 2; AR.sc = [0, 0]; AR.shn = [AR_SHN, AR_SHN]; AR.aiMoney = 100; AR.aiSh = AR_SHN; AR.aiShT = rr(45, 70); AR.aiWant = null; }
+  banner('Новый раунд', 'Стойте на золотом круге — капают монеты. 1–6 — купить робота, G — шахед');
+}
+// a fresh start in a room: the leader's world replaces whatever was here
+function arClear(){
+  for(const b of AR.bots.slice()) arRemove(b); for(const d of AR.shd) scene.remove(d.g); AR.shd.length = 0;
+  Object.assign(AR, {hero:null, heroT:2, sc:[0, 0], shn:[AR_SHN, AR_SHN], aiMoney:100, aiSh:AR_SHN, aiShT:rr(45, 70), aiWant:null, over:0, money:100, sh:AR_SHN});
+}
+function arCash(n, w){ if(!(n > 0)) return; AR.money += n; sfx('coin'); toast(w ? `+${n} 🪙 · ${w}` : `+${n} 🪙`); }
+// ---- me: buying, shahed, hits, death
+function arBuyMine(i){
+  const it = AR_SHOP[i]; if(!it || AR.over > 0 || state !== 'play') return;
+  if(NET.joining){ sfx('err'); toast('Подключаюсь к арене, секунду…', true); return; }
+  if(AR.money < it.p){ sfx('err'); toast(`Не хватает монет: нужно ${it.p} 🪙`, true); return; }
+  if(arCount(AR.my) >= AR_BOTMAX){ sfx('err'); toast(`У команды уже ${AR_BOTMAX} роботов`, true); return; }
+  AR.money -= it.p; sfx('make');
+  if(arHost()) arBuy(it.k, AR.my); else netSend({t:'abuy', n:i});
+  toast(`Куплен робот: ${tname(ETYPES[it.k])}. Он сам пойдёт на врага`);
+}
+function arShahed(){
+  if(AR.over > 0 || P.dead > 0 || state !== 'play') return;
+  if(NET.joining){ sfx('err'); toast('Подключаюсь к арене, секунду…', true); return; }
+  if(AR.sh <= 0){ sfx('err'); toast('Шахеды кончились: у каждого их 3 на раунд', true); return; }
+  if(performance.now() - (AR.shLast || 0) < 1500) return; AR.shLast = performance.now();
+  AR.sh--;
+  if(arHost()) arShLaunch(AR.my, arMe()); else netSend({t:'ashl'});
+  toast(`Шахед полетел к врагу. Осталось: ${AR.sh} из 3`);
+}
+function arKey(code){
+  const m = /^Digit([1-6])$/.exec(code);
+  if(m){ arBuyMine(+m[1] - 1); return true; }
+  if(code === 'KeyG'){ arShahed(); return true; }
+  return false;
+}
+// a shot of mine that met someone: robots and the bot through the leader, players straight to them
+function arShot(o, d){
+  if(!o || o.tm === AR.my || o.dead || AR.over > 0) return;
+  hitMark(false);
+  if(o.peer){ netSendTo(o.peer, {t:'ahurt', d:r1(d), by:NET.myId}); return; }
+  if(arHost()) arDamage(o, d, arMe()); else { hitFx(o, d); netSend({t:'abh', id:o.id, d:r1(d)}); }
+}
+const arPass = h => { const o = h.object.userData.ab; return !(AR.on && o && (o.tm === AR.my || o.dead)); };
+function arSplash(pt, rad, dmg){
+  for(const b of AR.bots.slice()){ if(b.tm === AR.my || b.dead) continue; const d = Math.max(0, Math.hypot(b.p.x - pt.x, b.p.z - pt.z) - b.R.r); if(d < rad) arShot(b, dmg*(1 - d/rad)); }
+  for(const q of PEERS.values()){ if(!q.on || q.dead || !q.arAb || q.arAb.tm === AR.my) continue; const d = Math.hypot(q.p.x - pt.x, q.p.z - pt.z); if(d < rad) arShot(q.arAb, dmg*(1 - d/rad)); }
+}
+function arHurtMe(m){
+  if(P.dead > 0) return;
+  if(m.by && PEERS.has(m.by) && arTeamOf(m.by) === AR.my) return;
+  if(AR.safe > 0) return;
+  AR.lastBy = m.by || 'bot'; damagePlayer(Math.min(400, +m.d || 0));
+}
+function arDied(){
+  P.dead = 4; firing = false;
+  banner('Вы выбиты', 'Снова в строю через 4 секунды');
+  const by = AR.lastBy || '';
+  if(arHost()) arDeath(AR.my, myName(), by); else netSend({t:'adie', by});
+  if(by && PEERS.has(by)) netSendTo(by, {t:'acash', n:50, w:myName()});
+  AR.lastBy = '';
+}
+// ---- the shaheds: launched from the team's pad, they find the nearest enemy player (or the thickest crowd of robots) and dive
+function arShLaunch(tm, by){
+  const pad = AR.pads[tm]; if(!pad || AR.over > 0) return null;
+  const k = Math.max(0, Math.min(AR_SHN - 1, AR.shn[tm] - 1)); AR.shn[tm] = Math.max(0, AR.shn[tm] - 1);
+  const rack = pad.racks[k]; rack.updateWorldMatrix(true, false);
+  const p = new THREE.Vector3(); rack.getWorldPosition(p);
+  const v = new THREE.Vector3(0, Math.sin(SH_TILT), (tm ? 1 : -1)*Math.cos(SH_TILT)).multiplyScalar(9);
+  const g = shahedMesh(); g.position.copy(p); scene.add(g);
+  const d = {id:++AR.shid, tm, by, g, p, v, t:0, tgt:null, tT:0, boost:true}; AR.shd.push(d);
+  emit(PUFF, p.x, p.y, p.z, 14, 0xf2e8f4, 3, 1.2, -0.3, .8); emit(SPARK, p.x, p.y, p.z, 16, 0xffb347, 6, .4); sfxAt('rocket', p);
+  return d;
+}
+function arShPick(tm, p){
+  let best = null, bd = 1e9;
+  for(const t of arEnemies(tm)){ if(!arIsHero(t)) continue; const q = arTP(t); if(!q) continue; const d = Math.hypot(q.x - p.x, q.z - p.z); if(d < bd){ bd = d; best = t; } }
+  if(best) return best;
+  let bs = 0;
+  for(const b of AR.bots){ if(b.dead || b.tm === tm) continue; let n = 0; for(const o of AR.bots) if(!o.dead && o.tm !== tm && Math.hypot(o.p.x - b.p.x, o.p.z - b.p.z) < 8) n++; if(n > bs){ bs = n; best = {kind:'bot', ref:b}; } }
+  return best;
+}
+function arInCol(p){ for(const c of AR.cols) if(p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1 && p.y > c.y0 && p.y < c.y1) return true; return false; }
+function arShSim(dt){
+  for(let i = AR.shd.length - 1; i >= 0; i--){
+    const d = AR.shd[i], p = d.p, v = d.v; d.t += dt; d.tT -= dt;
+    if(d.tT <= 0 || !arTP(d.tgt)){ d.tgt = arShPick(d.tm, p); d.tT = 1; }
+    const boost = d.t < 1.1; d.boost = boost; let hit = false;
+    if(boost){ _shd.copy(v).normalize(); v.addScaledVector(_shd, 15*dt); }
+    else {
+      const tp = arTP(d.tgt), tx = tp ? tp.x : AR.X, tz = tp ? tp.z : AR.Z + (d.tm ? 46 : -46), ty = tp ? (tp.y || 0) + .9 : 0;
+      const hd = Math.hypot(tx - p.x, tz - p.z), dive = hd < Math.max(12, p.y*1.1), spd = dive ? 32 : 24;
+      _shd.set(tx - p.x, (dive ? ty : 16) - p.y, tz - p.z); if(!dive) _shd.y = clamp(_shd.y, -hd*.3, hd*.5);
+      _shd.normalize().multiplyScalar(spd); v.lerp(_shd, Math.min(1, dt*(dive ? 4 : 2.2)));
+      if(tp && hd < 1.6 && Math.abs(p.y - ty) < 1.8) hit = true;
+    }
+    p.addScaledVector(v, dt);
+    d.g.position.copy(p); shahedPose(d.g, v); d.g.prop.rotation.z += dt*60; d.g.fire.visible = boost;
+    if(rnd() < dt*(boost ? 60 : 18)) emit(PUFF, p.x, p.y, p.z, 1, boost ? 0xf4eef6 : 0xb8b2c2, .4, boost ? 1.4 : .8, -0.15, .3);
+    if(hit || d.t > 25 || (p.y <= .3 && d.t > 1.5) || (d.t > .6 && arInCol(p))){ arBoom(d); AR.shd.splice(i, 1); }
+  }
+}
+function arBoom(d){
+  const x = d.p.x, y = Math.max(.4, d.p.y), z = d.p.z, R = 9;
+  scene.remove(d.g); shahedBlastFx(x, y, z); AR.fx.push([2, r1(x), r1(y), r1(z)]);
+  for(const t of arEnemies(d.tm)){ const tp = arTP(t); if(!tp) continue; const dd = Math.hypot(tp.x - x, tp.z - z); if(dd >= R) continue;
+    const k = 1 - dd/R; arHurt(t, arIsHero(t) ? 95*k + 8 : 900*k, d.by); }
+}
+// ---- the leader's world: the bot player, its money and robots, every robot's mind
+function arAiTick(dt){
+  const tm = AR.ai;
+  if(!AR.hero){ const h = AR.bots.find(b => b.type === 'hero' && !b.dead); if(h) AR.hero = h; }
+  if(tm < 0 || (AR.hero && AR.hero.tm !== tm)){ if(AR.hero){ arRemove(AR.hero); AR.hero = null; } AR.heroT = 1; if(tm < 0) return; }
+  if(AR.over > 0) return;
+  if(!AR.hero){ AR.heroT -= dt; if(AR.heroT <= 0){ AR.hero = arBot('hero', tm); arPlace(AR.hero, tm); } }
+  AR.aiMoney += 2*dt;
+  const h = AR.hero;
+  if(h) for(const z of AR.zones) if(Math.hypot(h.p.x - z.x, h.p.z - z.z) < AR.ZR && !arEnemyIn(z, tm)){ AR.aiMoney += AR_RATE*dt; break; }
+  AR.aiT -= dt;
+  if(AR.aiT <= 0){ AR.aiT = rr(1.5, 3.5);
+    if(!AR.aiWant){ const w = [4, 3, 3, 2, 1.4, .8]; let s = rnd()*w.reduce((a, b) => a + b), i = 0; while(i < 5 && s > w[i]){ s -= w[i]; i++; } AR.aiWant = AR_SHOP[i]; }
+    if(AR.aiMoney >= AR.aiWant.p && arCount(tm) < AR_BOTMAX){ AR.aiMoney -= AR.aiWant.p; arBuy(AR.aiWant.k, tm); AR.aiWant = null; } }
+  AR.aiShT -= dt;
+  if(AR.aiShT <= 0){ AR.aiShT = rr(40, 70); if(AR.aiSh > 0 && arEnemies(tm).some(arIsHero) && arShLaunch(tm, 'ai')) AR.aiSh--; }
+}
+function arThink(b, dt){
+  const T = b.T, hero = b.type === 'hero', R = b.R;
+  b.cd -= dt; b.tgtT -= dt; b.sideT -= dt; b.hurtT = (b.hurtT || 0) + dt;
+  if(b.tgtT <= 0){ b.tgtT = rr(.4, .6); b.tgt = arPick(b); const tp = arTP(b.tgt); b.los = tp ? arLos(b.p.x, b.p.z, tp.x, tp.z, Math.max(1.3, (tp.y || 0) + 1)) : false; }
+  const tp = arTP(b.tgt), tx = tp ? tp.x : 0, tz = tp ? tp.z : 0, d = tp ? Math.hypot(tx - b.p.x, tz - b.p.z) : 1e9;
+  const reach = T.melee ? T.range + R.r*.6 + .5 : T.range;
+  let mx = 0, mz = 0, face = null;
+  if(hero){
+    if(b.hurtT > 4 && b.hp < b.max) b.hp = Math.min(b.max, b.hp + 6*dt);
+    const z = AR.zones[b.zi]; b.zT -= dt;
+    if(b.zT <= 0){ b.zT = rr(5, 9); b.wx = z.x + rr(-2.5, 2.5); b.wz = z.z + rr(-2.5, 2.5); if(rnd() < .25) b.zi = 1 - b.zi; }
+    if(tp && d < T.range && b.los){
+      face = Math.atan2(tx - b.p.x, tz - b.p.z);
+      if(b.sideT <= 0){ b.sideT = rr(.9, 1.8); b.side = -b.side; }
+      const ux = (tx - b.p.x)/d, uz = (tz - b.p.z)/d, k = d > 16 ? .6 : d < 8 ? -.6 : 0;
+      mx = ux*k + uz*b.side; mz = uz*k - ux*b.side;
+    } else if(b.wx !== undefined){ const wx = b.wx - b.p.x, wz = b.wz - b.p.z, wd = Math.hypot(wx, wz); if(wd > .8){ mx = wx/wd; mz = wz/wd; } else if(tp) face = Math.atan2(tx - b.p.x, tz - b.p.z); }
+  } else if(tp){
+    if(d > (T.melee ? reach*.8 : Math.min(T.range*.7, 15)) || !b.los){ mx = (tx - b.p.x)/d; mz = (tz - b.p.z)/d; } else face = Math.atan2(tx - b.p.x, tz - b.p.z);
+  } else { const z = AR.zones[b.zi], zx = z.x - b.p.x, zz = z.z - b.p.z, zd = Math.hypot(zx, zz); if(zd > 2.5){ mx = zx/zd; mz = zz/zd; } }
+  // walk round what is in the way: try turning a little, then more, to the robot's own side
+  const ml = Math.hypot(mx, mz);
+  if(ml > .01){ mx /= ml; mz /= ml;
+    const ahead = R.r*.6 + 1.2;
+    if(arBlocked(b.p.x + mx*ahead, b.p.z + mz*ahead, R.r*.5)){
+      for(const a of [.7, 1.2, 1.7, 2.3]){ const ca = Math.cos(a*b.side), sa = Math.sin(a*b.side), nx = mx*ca - mz*sa, nz = mx*sa + mz*ca; if(!arBlocked(b.p.x + nx*ahead, b.p.z + nz*ahead, R.r*.5)){ mx = nx; mz = nz; break; } } }
+    const sp = T.speed*(hero ? 1 : .9)*(hero && face !== null ? .75 : 1);
+    b.p.x += mx*sp*dt; b.p.z += mz*sp*dt;
+    if(face === null) face = Math.atan2(mx, mz);
+  }
+  for(const o of AR.bots){ if(o === b || o.dead) continue; const dx = b.p.x - o.p.x, dz = b.p.z - o.p.z, rs = (R.r + o.R.r)*.7, dd = Math.hypot(dx, dz); if(dd < rs && dd > 1e-4){ b.p.x += dx/dd*(rs - dd)*.5; b.p.z += dz/dd*(rs - dd)*.5; } }
+  arCollide(b.p, R.r*.6);
+  if(face !== null){ let df = face - b.face; df = Math.atan2(Math.sin(df), Math.cos(df)); b.face += df*Math.min(1, dt*8); }
+  b.t.copy(b.p); b.tf = b.face;
+  // attack
+  if(tp && b.cd <= 0 && d <= reach && b.los && AR.over <= 0){
+    b.cd = (1/T.rate)*rr(.85, 1.15);
+    const toP = arIsHero(b.tgt), dmg = T.dmg*(toP && !hero ? .5 : 1);
+    if(T.melee){ b.punch = 1; sfxAt('punch', b.p); const ix = b.p.x + Math.sin(b.face)*(R.r + .6), iz = b.p.z + Math.cos(b.face)*(R.r + .6);
+      emit(SPARK, ix, R.h*.5, iz, 12, 0xffe0a0, 6, .4); AR.fx.push([3, r1(ix), r1(iz)]); arHurt(b.tgt, dmg, hero ? 'ai' : 'bot'); }
+    else {
+      b.g.updateMatrixWorld(true); const from = muzzleOf(R, b.face, _a), to = _b.set(tx, (tp.y || 0) + (toP ? 1.1 : 1), tz), ok = rnd() < T.acc;
+      if(!ok){ to.x += rr(-1.4, 1.4); to.y += rr(-.4, 1); to.z += rr(-1.4, 1.4); }
+      tracer(from, to, AR_COL[b.tm]); emit(SPARK, from.x, from.y, from.z, 3, 0xffd0e8, 2, .15, 0); sfxAt('eshot', from);
+      if(AR.fx.length < 60) AR.fx.push([0, r1(from.x), r1(from.y), r1(from.z), r1(to.x), r1(to.y), r1(to.z), b.tm]);
+      if(ok) arHurt(b.tgt, dmg, hero ? 'ai' : 'bot');
+    }
+  }
+}
+function arEnemyIn(z, tm){
+  const R2 = AR.ZR*AR.ZR, inn = (x, zz) => (x - z.x)*(x - z.x) + (zz - z.z)*(zz - z.z) < R2;
+  if(tm !== AR.my && P.dead <= 0 && inn(P.pos.x, P.pos.z)) return true;
+  for(const q of PEERS.values()) if(q.on && !q.dead && arTeamOf(q.id) !== tm && inn(q.p.x, q.p.z)) return true;
+  for(const b of AR.bots) if(!b.dead && b.tm !== tm && inn(b.p.x, b.p.z)) return true;
+  return false;
+}
+function arSend(){
+  netSend({t:'ab', b:AR.bots.map(o => [o.id, AR_TK.indexOf(o.type), o.tm, r1(o.p.x), r1(o.p.z), r2(o.face), Math.max(1, Math.ceil(o.hp))]),
+    d:AR.shd.map(o => [o.id, r1(o.p.x), r1(o.p.y), r1(o.p.z), r1(o.v.x), r1(o.v.y), r1(o.v.z), o.boost ? 1 : 0]), sc:AR.sc, n:AR.shn, ai:AR.ai, fx:AR.fx.splice(0, 60)});
+}
+// a guest: the leader's robots, shaheds and score
+function arApply(m){
+  const seen = new Set();
+  for(const a of m.b || []){
+    const [id, ti, tm, x, z, f, hp] = a, k = AR_TK[ti]; if(!k) continue; seen.add(id);
+    let b = AR.bots.find(o => o.id === id);
+    if(!b){ b = arBot(k, tm, id); b.p.set(x, 0, z); b.lp.copy(b.p); b.g.position.copy(b.p); b.face = f; }
+    if(b.tm !== tm){ b.tm = tm; for(const mm of b.R.glow){ mm.color.setHex(AR_COL[tm]); mm.emissive.setHex(AR_COL[tm]); } }
+    b.t.set(x, 0, z); b.tf = f; b.hp = hp;
+  }
+  for(const b of AR.bots.slice()) if(!seen.has(b.id)){ if(b.hp < b.max*.5 || b.type === 'hero') deathFx(b); arRemove(b); }
+  const ss = new Set();
+  for(const s of m.d || []){ const [id, x, y, z, vx, vy, vz, bo] = s; ss.add(id); let d = AR.shd.find(o => o.id === id);
+    if(!d){ const g = shahedMesh(); g.position.set(x, y, z); scene.add(g); d = {id, g, p:new THREE.Vector3(x, y, z), v:new THREE.Vector3()}; AR.shd.push(d); sfxAt('rocket', d.p); }
+    d.p.set(x, y, z); d.v.set(vx, vy, vz); d.boost = !!bo; }
+  for(let i = AR.shd.length - 1; i >= 0; i--) if(!ss.has(AR.shd[i].id)){ scene.remove(AR.shd[i].g); AR.shd.splice(i, 1); }
+  if(Array.isArray(m.sc)) AR.sc = m.sc; if(Array.isArray(m.n)) AR.shn = m.n;
+  for(const f of m.fx || []){
+    if(f[0] === 0){ _a.set(f[1], f[2], f[3]); _b.set(f[4], f[5], f[6]); tracer(_a, _b, AR_COL[f[7]] || 0xffffff); sfxAt('eshot', _a); }
+    else if(f[0] === 2) shahedBlastFx(f[1], f[2], f[3]);
+    else if(f[0] === 3){ emit(SPARK, f[1], 1, f[2], 12, 0xffe0a0, 6, .4); sfxAt('punch', _a.set(f[1], 1, f[2])); }
+  }
+}
+// everyone: draw the robots, hit boxes on the other players, the pads, the rings, the HUD
+function arDraw(dt){
+  _cr.setFromMatrixColumn(camera.matrixWorld, 0);
+  const guest = !arHost();
+  for(const b of AR.bots){
+    if(guest){ if(b.p.distanceTo(b.t) > 6) b.p.copy(b.t); else b.p.lerp(b.t, Math.min(1, dt*9)); let df = b.tf - b.face; df = Math.atan2(Math.sin(df), Math.cos(df)); b.face += df*Math.min(1, dt*10); b.punch = Math.max(0, b.punch - dt*3); }
+    else b.punch = Math.max(0, b.punch - dt*3);
+    const hs = Math.hypot(b.p.x - b.lp.x, b.p.z - b.lp.z)/Math.max(dt, 1e-3); b.lp.copy(b.p);
+    b.walk += dt*hs*(b.R.stride || 1);
+    animateRig(b.R, b.walk, Math.min(1, hs/b.T.speed), 0, b.punch, false, 0); poseAlive(b, dt);
+    b.g.position.copy(b.p); b.g.rotation.y = b.face;
+    bar(b, b.hp < b.max ? b.hp/b.max : -1, AR_COL[b.tm]);
+    if(b.label) b.label.position.set(b.p.x, b.R.h + .95, b.p.z);
+  }
+  if(guest) for(const d of AR.shd){ d.p.addScaledVector(d.v, dt); d.g.position.lerp(d.p, Math.min(1, dt*10)); shahedPose(d.g, d.v); d.g.prop.rotation.z += dt*60; d.g.fire.visible = d.boost; }
+  for(const q of PEERS.values()){
+    if(!q.R) continue;
+    if(!q.arHit){ q.arHit = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.9, .9), hitMat); q.arHit.position.y = .95; q.g.add(q.arHit); q.arAb = {peer:q.id, tm:0, dead:false, p:q.p}; q.arHit.userData.ab = q.arAb; hitTargets.push(q.arHit); }
+    q.arAb.tm = arTeamOf(q.id); q.arAb.dead = q.dead || !q.on;
+  }
+  for(const tm of [0, 1]){ const pad = AR.pads[tm]; if(pad) pad.racks.forEach((r, i) => { r.visible = i < (tm === AR.my ? AR.sh : AR.shn[tm]); }); }
+}
+function arZones(dt){
+  AR.inZ = -1;
+  AR.zones.forEach((z, i) => {
+    const me = P.dead <= 0 && state === 'play' && P.pos.y < 2.2 && Math.hypot(P.pos.x - z.x, P.pos.z - z.z) < AR.ZR;
+    let mode = 0;
+    if(me){ AR.inZ = i; mode = arEnemyIn(z, AR.my) ? 2 : 1; }
+    if(mode === 1 && AR.over <= 0){ AR.money += AR_RATE*dt; AR.earn += AR_RATE*dt; if(AR.earn >= 10){ AR.earn -= 10; sfx('coin', .45); } }
+    z.mode = mode;
+    const c = mode === 1 ? AR_COL[AR.my] : mode === 2 ? (Math.sin(time*12) > 0 ? 0xff7a3a : 0xffd23a) : 0xffd23a;
+    z.ring.material.color.setHex(c); z.ring.material.emissive.setHex(c); z.beam.material.color.setHex(c);
+    z.beam.material.opacity = (mode === 1 ? .3 : .17) + Math.sin(time*3 + i*2)*.04;
+    z.coin.rotation.y += dt*(mode === 1 ? 4 : 1.8); z.coin.position.y = 3.2 + Math.sin(time*2 + i)*.25;
+    if(mode === 1 && rnd() < dt*6) emit(SPARK, z.x + rr(-1, 1), 3.2, z.z + rr(-1, 1), 1, 0xffd860, 1.5, .6, 2);
+  });
+}
+function arHudTick(){
+  setT('arS0', String(AR.sc[0])); setT('arS1', String(AR.sc[1])); setT('arMoney', String(Math.floor(AR.money)));
+  setT('arZone', tr(AR.inZ < 0 ? 'встаньте на золотой круг' : AR.zones[AR.inZ].mode === 2 ? 'на круге враг — монет нет' : `+${AR_RATE} в секунду`));
+  setT('arShN', String(AR.sh));
+  const n = arCount(AR.my);
+  setT('arBots', tr(`роботов: ${n} из ${AR_BOTMAX}`) + (AR.ai >= 0 && NET.on ? ' · ' + tr('за другую команду пока бот') : ''));
+  AR_SHOP.forEach((it, i) => { const b = AR.btn[i], ok = AR.money >= it.p && n < AR_BOTMAX; if(b.ok !== ok){ b.ok = ok; b.el.classList.toggle('no', !ok); } });
+}
+function arPlayer(dt){
+  P.fireCD = Math.max(0, P.fireCD - dt); P.aimT = Math.max(0, P.aimT - dt); P.recoil = Math.max(0, P.recoil - dt*8); rig.recoil = P.recoil;
+  P.hurt = Math.max(0, P.hurt - dt*1.5);
+  if(P.reload > 0){ P.reload -= dt; if(P.reload <= 0){ P.reload = 0; P.ammo = curW().mag; } }
+  AR.safe = Math.max(0, AR.safe - dt); AR.hurtT += dt;
+  if(P.dead > 0){ P.dead -= dt; if(P.dead <= 0) arSpawn(); }
+  else if(AR.hurtT > 5 && P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + P.maxHp*.06*dt);
+  if(firing && !SH_FPV && P.dead <= 0 && !HOLD) playerFire();
+  if(hitT > 0){ hitT -= dt; if(hitT <= 0) $('cross').classList.remove('hit'); }
+  for(const b of AR.bots){ if(b.dead) continue; const dx = P.pos.x - b.p.x, dz = P.pos.z - b.p.z, rs = P.r + b.R.r*.8, d = Math.hypot(dx, dz); if(d < rs && d > 1e-4 && P.pos.y < b.R.h){ P.pos.x = b.p.x + dx/d*rs; P.pos.z = b.p.z + dz/d*rs; } }
+}
+function arTick(dt){
+  if(!AR.ready) return;
+  AR.tT -= dt; if(AR.tT <= 0){ AR.tT = 1; arTeamTick(); }
+  if(AR.over > 0){ AR.over -= dt; if(AR.over <= 0) arReset(); }
+  if(state === 'play') arPlayer(dt);
+  if(arHost()){
+    arAiTick(dt);
+    for(const b of AR.bots.slice()) if(!b.dead) arThink(b, dt);
+    arShSim(dt);
+    if(NET.on && NET.role === 'host' && NET.peer){ AR.sendT -= dt; if(AR.sendT <= 0){ AR.sendT = dcOpen() > 0 ? 1/12 : 1/8; arSend(); } } else AR.fx.length = 0;
+  }
+  arDraw(dt); arZones(dt); arHudTick();
+}
 let SKIP = false;
 function frame(now){
   const dt = clamp((now - last)/1000, 0, 0.05); last = now; time += dt;   // never backwards: the first frame's stamp can be older than the page clock
   autoQuality(dt); touchCtx(); deathPicTick(); updateGates(dt);
   if(state === 'play'){ updatePlayer(dt); kioskTick(); }
   if(NET.hub){}
+  else if(AR.on) arTick(dt);
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); updateDrone(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
@@ -11149,7 +11825,20 @@ async function checkUpdate(){
 }
 $('bUpd').onclick = () => location.reload();
 setTimeout(checkUpdate, 4000); setInterval(checkUpdate, 60000);
-try { const q = new URLSearchParams(location.search); if(q.get('join')) netJoin(q.get('join')); else if(q.get('server')) netPlayWorld(); else if(q.get('hub')){ history.replaceState(null, '', location.pathname); setTimeout(() => $('bNet').click(), 600); } } catch(e){}
+// the PvP arena
+$('bArena').onclick = () => { sfx('ui'); showPanel('pArena'); };
+const arGo = a => { sfx('ui'); location.href = location.pathname + '?arena=' + a; };
+$('bArBot').onclick = () => arGo('bot');
+$('bArQuick').onclick = () => arGo('quick');
+$('bArMake').onclick = () => arGo(rid(5).toUpperCase());
+$('bArJoin').onclick = () => { const c = $('arCode').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if(c.length !== 5){ toast('Код — 5 букв и цифр', true); sfx('err'); return; } arGo(c); };
+$('arCode').addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Enter') $('bArJoin').click(); });
+if(AR.on){
+  try { arInit(); } catch(e){ console.error(e); }
+  if(AR_Q === 'quick') netJoinRoom('aq1', 'Арена', 2);
+  else if(AR_Q !== 'bot'){ NET.code = AR_Q; netJoinRoom('a' + AR_Q, 'Арена ' + AR_Q, 4); setTimeout(() => chatLine('', `Код арены: ${AR_Q}. Скажите его друзьям: «PvP-арена» → «Войти по коду».`), 4000); }
+}
+else try { const q = new URLSearchParams(location.search); if(q.get('join')) netJoin(q.get('join')); else if(q.get('server')) netPlayWorld(); else if(q.get('hub')){ history.replaceState(null, '', location.pathname); setTimeout(() => $('bNet').click(), 600); } } catch(e){}
 // ---------- the quality question: on the first start (and from the settings) the same frame of the game is drawn four times,
 // once with each preset, and the player picks the one they want ----------
 function shadowRes(){
