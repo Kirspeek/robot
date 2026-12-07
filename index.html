@@ -1270,7 +1270,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-07e';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-07f';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1314,7 +1314,7 @@ if(!store.get('forpost.perf1')){ S.sharp = Math.min(+S.sharp || 1.25, 1.25); sto
 // The bunker part is built in its own coordinates and shifted by BX metres to the east and BZ to the south: the bunker stands just
 // outside the south wall, east of the main road, and its street runs south beside that road. inBD: a point in the bunker district
 const MAP = 'world', BX = 60, BZ = 155;
-const inBD = (x, z) => Math.abs(x) > BX - 50 && z > BZ - 88;
+const inBD = (x, z) => z > BZ - 88 && x > -40 && x < BX + 160;
 // the radioactive street with bunker № 7 east of the base: always built, but open (seen, solid, robots going there) only in the
 // radioactive world (waves 11–20); otherwise hidden behind a solid east wall. BUNKER_ON says whether it is open now
 const BUNKER_MAP = true;
@@ -2937,7 +2937,7 @@ if(BUNKER_MAP){
     tree: std(0x3b3128, .95)
   };
 
-  slab(290, 690, 95, 260, texMat(tex.ash, 72, 172), 0.015);     // ashen ground under the whole bunker district
+  slab(110, 100, 0, -40, texMat(tex.ash, 28, 25), 0.015);     // ashen ground under the whole bunker district
 
   // ---- loot crates: in every house and in the bunker; E (or «Обыскать») opens one, they fill up again at the next wave
   const crateT = canvasTex(128, 80, (g, w, h) => { g.fillStyle = '#4d5a32'; g.fillRect(0, 0, w, h); speckle(g, w, h, 600, ['rgba(20,25,10,.3)', 'rgba(160,170,120,.2)']);
@@ -2954,11 +2954,12 @@ if(BUNKER_MAP){
     addCol(x - .55, x + .55, y, y + .6, z - .55, z + .55);
     LOOT.push({x:x + WOX, z:z + WOZ, y, lid, glow, open:false, k:0});
   }
-  // the street with its ruined houses is built twice: here at the bunker (Y: with the yard), and a mirror city west of the main road
+  // Y: the yard round the bunker; otherwise the city: ruined houses along the main road, south of the base gate
   const cityBuild = (scene, Y) => {
   // ---- the street: cracked asphalt, sidewalks, the yard in front of the bunker
-  slab(16, 305, 0, 147.5, texMat(tex.road, 2, 38), 0.03);
+  if(!Y){ slab(16, 305, 0, 147.5, texMat(tex.road, 2, 38), 0.034);
   for(const s of [-1, 1]) slab(3, 300, s*9.5, 150, texMat(TEX.concrete, 1, 75, {color:0x7a776d}), 0.034);
+  }
   if(Y) slab(96, 82, 0, -41, texMat(TEX.concrete, 24, 20, {color:0x8c897d}), 0.025);
 
   // ---- ruined houses on both sides of the street
@@ -3002,7 +3003,7 @@ if(BUNKER_MAP){
       const p = mesh(new THREE.SphereGeometry(1, 10, 6, 0, Math.PI*2, 0, HALF_PI), M.rubble, px, 0, pz); p.scale.set(rr(1.6, 2.4), rr(.8, 1.4), rr(1.6, 2.4));
       addCol(px - 1.2, px + 1.2, 0, .9, pz - 1.6, pz + 1.6); }
   }
-  for(const s of [-1, 1]){
+  if(!Y) for(const s of [-1, 1]){
     let z = 2;
     while(z < 258){
       const d = rr(12, 22);
@@ -3018,7 +3019,7 @@ if(BUNKER_MAP){
     mesh(new THREE.BoxGeometry(w, h, d), std(shade(0x45463f, rr(.8, 1.15)), 1), Math.cos(a)*r, h/2, Math.sin(a)*r, {shadow:false}); }
 
   // ---- debris all over the street
-  {
+  if(!Y) {
     const n = 520, im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), M.con, n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for(let i = 0; i < n; i++){ const s = rr(.15, .6), side = rnd() < .5 ? -1 : 1, x = rnd() < .6 ? side*rr(6, 11) : rr(-7, 7), z = rr(-5, 255);
       q.setFromEuler(e.set(rnd()*3, rnd()*3, rnd()*3)); m4.compose(new THREE.Vector3(x, s*.3, z), q, new THREE.Vector3(s*rr(.8, 2), s, s*rr(.8, 1.6))); im.setMatrixAt(i, m4); }
@@ -3026,7 +3027,7 @@ if(BUNKER_MAP){
   }
   // bomb craters
   const craterMat = new THREE.MeshBasicMaterial({map:tex.crater, transparent:true, depthWrite:false});
-  for(const [x, z, r] of [[2, 30, 3], [-3, 84, 3.6], [4, 128, 2.6], [-1, 160, 3.2], [3, 208, 3], [-25, -22, 3]].filter(a => Y || a[1] >= 0)){
+  for(const [x, z, r] of [[2, 30, 3], [-3, 84, 3.6], [4, 128, 2.6], [-1, 160, 3.2], [3, 208, 3], [-25, -22, 3]].filter(a => Y ? a[1] < 0 : a[1] >= 0)){
     const c = new THREE.Mesh(new THREE.PlaneGeometry(r*2.2, r*2.2), craterMat); c.rotation.x = -HALF_PI; c.rotation.z = rnd()*6; c.position.set(x, 0.04, z); scene.add(c); }
 
   // ---- burnt-out cars and a bus, pushed to the sides so the middle lane stays open
@@ -3039,8 +3040,8 @@ if(BUNKER_MAP){
     colFor(x, z, 2, 4.5, 0, 1.55, Math.round(ry/HALF_PI)*HALF_PI);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(2, 1.6, 4.5), new THREE.MeshBasicMaterial({visible:false})); hit.position.y = .8; g.add(hit); solids.push(hit);
   }
-  for(const [x, z, ry] of [[-5.6, 12, .1], [5.8, 36, -.15], [-6, 58, 3.0], [5.4, 77, .3], [-5.2, 101, -.2], [6, 124, 3.3], [-5.8, 150, .05], [5.6, 181, -.25], [-5.5, 214, 2.9], [5.7, 236, .15]]) wreckCar(x, z, ry);
-  { // a burnt bus
+  for(const [x, z, ry] of [[-5.6, 12, .1], [5.8, 36, -.15], [-6, 58, 3.0], [5.4, 77, .3], [-5.2, 101, -.2], [6, 124, 3.3], [-5.8, 150, .05], [5.6, 181, -.25], [-5.5, 214, 2.9], [5.7, 236, .15]].filter(() => !Y)) wreckCar(x, z, ry);
+  if(!Y) { // a burnt bus
     const x = 5.6, z = 160, g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = .04; scene.add(g); const o = {parent:g};
     mesh(new THREE.BoxGeometry(2.6, 2.7, 11), M.rust, 0, 1.6, 0, o);
     mesh(new THREE.BoxGeometry(2.66, .8, 10), M.burnt, 0, 2.2, 0, o);
@@ -3053,9 +3054,9 @@ if(BUNKER_MAP){
     for(const [rx, rz] of [[0, .62], [0, -.62], [HALF_PI, 0]]){ const b = mesh(new THREE.BoxGeometry(.22, .22, 2.4), M.rust, 0, 0, 0, {parent:g}); b.rotation.set(rx + (rz ? 0 : 0), rz ? HALF_PI : 0, rz); }
     addCol(x - .8, x + .8, 0, 1.5, z - .8, z + .8);
   }
-  for(const [x, z] of [[-13, -6], [-16, -3], [13.5, -5], [17, -2.5], [-7.5, 66], [7.6, 112], [-7.4, 190], [-20, -60], [21, -66]].filter(a => Y || a[1] >= 0)) hedgehog(x, z);
-  for(const [x, z] of [[-9, 4], [9, 6], [-8.6, 24], [8.6, 90], [-8.7, 140], [8.6, 222]]) box(.7, .9, 3, M.con, x, 0, z, {ry:0});
-  for(let z = 14; z < 250; z += 26) for(const s of [-1, 1]){
+  for(const [x, z] of [[-13, -6], [-16, -3], [13.5, -5], [17, -2.5], [-7.5, 66], [7.6, 112], [-7.4, 190], [-20, -60], [21, -66]].filter(a => Y ? a[1] < 0 : a[1] >= 0)) hedgehog(x, z);
+  for(const [x, z] of [[-9, 4], [9, 6], [-8.6, 24], [8.6, 90], [-8.7, 140], [8.6, 222]].filter(() => !Y)) box(.7, .9, 3, M.con, x, 0, z, {ry:0});
+  if(!Y) for(let z = 14; z < 250; z += 26) for(const s of [-1, 1]){
     if(rnd() < .3) continue;
     const pole = mesh(new THREE.CylinderGeometry(.08, .12, 6, 8), MAT.dark, s*8.3, 3, z + s*6); pole.rotation.z = s*rr(.05, .35); pole.rotation.x = rr(-.12, .12);
     addCol(s*8.3 - .15, s*8.3 + .15, 0, 2.5, z + s*6 - .15, z + s*6 + .15);
@@ -3063,7 +3064,7 @@ if(BUNKER_MAP){
 
   // ---- radioactive puddles: they glow, hum and burn whoever steps in
   const puddleMat = new THREE.MeshStandardMaterial({color:0x2c7a16, emissive:0x55ff22, emissiveIntensity:.95, roughness:.12, metalness:.1, transparent:true, opacity:.93});
-  for(const [x, z, r] of [[-3.5, 18, 2.2], [4.5, 44, 1.6], [-2, 70, 2.8], [5.5, 96, 1.4], [-4.5, 118, 2], [1, 146, 3], [-5.5, 172, 1.6], [3.5, 196, 2.4], [-2.5, 226, 2], [9.4, 60, 1.2], [-9.4, 132, 1.2], [-30, -8, 2.4], [32, -62, 2.2], [-25, -22, 1.4]].filter(a => Y || a[1] >= 0)){
+  for(const [x, z, r] of [[-3.5, 18, 2.2], [4.5, 44, 1.6], [-2, 70, 2.8], [5.5, 96, 1.4], [-4.5, 118, 2], [1, 146, 3], [-5.5, 172, 1.6], [3.5, 196, 2.4], [-2.5, 226, 2], [9.4, 60, 1.2], [-9.4, 132, 1.2], [-30, -8, 2.4], [32, -62, 2.2], [-25, -22, 1.4]].filter(a => Y ? a[1] < 0 : a[1] >= 0)){
     const sh = new THREE.Shape(), n = 18;
     for(let k = 0; k <= n; k++){ const a = k/n*Math.PI*2, rr_ = r*(k === n ? 1 : rr(.82, 1.12)); if(k === 0) sh.moveTo(Math.cos(a)*r, Math.sin(a)*r); else if(k === n) sh.lineTo(Math.cos(a)*r, Math.sin(a)*r); else sh.lineTo(Math.cos(a)*rr_, Math.sin(a)*rr_); }
     const p = new THREE.Mesh(new THREE.ShapeGeometry(sh), puddleMat); p.rotation.x = -HALF_PI; p.position.set(x, 0.05, z); p.receiveShadow = true; scene.add(p);
@@ -3079,9 +3080,9 @@ if(BUNKER_MAP){
     solids.push(b);
   }
   for(const [x, z, t] of [[-6.4, 19.5, 1], [6.6, 43, 0], [7.2, 44.2, 0], [-7.3, 71, 0], [-7.6, 72.2, 0], [-6.8, 73.4, 1], [7.4, 147, 1], [-32.5, -6, 0], [-33.4, -7.2, 0], [-32, -10.5, 1],
-    [14, -40, 0], [14.9, -40, 0], [14.45, -39.2, 0], [15.8, -39.6, 0], [30, -64, 1], [-11, 119, 1]].filter(a => Y || a[1] >= 0)) barrel(x, z, t);
+    [14, -40, 0], [14.9, -40, 0], [14.45, -39.2, 0], [15.8, -39.6, 0], [30, -64, 1], [-11, 119, 1]].filter(a => Y ? a[1] < 0 : a[1] >= 0)) barrel(x, z, t);
   // warning signs on posts, facing the street
-  for(const [x, z] of [[9.8, -3], [-9.8, -3], [8.6, 38], [-8.6, 112], [8.6, 192], [-27, -14], [28, -56]].filter(a => Y || a[1] >= 0)){
+  for(const [x, z] of [[9.8, -3], [-9.8, -3], [8.6, 38], [-8.6, 112], [8.6, 192], [-27, -14], [28, -56]].filter(a => Y ? a[1] < 0 : a[1] >= 0)){
     const ry = x > 0 ? -HALF_PI : HALF_PI;
     cyl(.05, .05, 2.2, MAT.dark, x, 0, z, 6); mesh(new THREE.PlaneGeometry(1.1, 1.1), M.sign, x + (x > 0 ? -.07 : .07), 2.3, z, {ry});
     addCol(x - .1, x + .1, 0, 2.2, z - .1, z + .1);
@@ -3089,8 +3090,8 @@ if(BUNKER_MAP){
 
   };
   cityBuild(scene, true);
-  { WOX = -BX; const g2 = new THREE.Group(); g2.position.set(-BX, 0, BZ); SCENE0.add(g2); BUNKER_G2 = g2;
-    slab(290, 690, -95, 260, texMat(tex.ash, 72, 172), 0.015); cityBuild(g2, false); WOX = BX; }
+  { WOX = 0; const g2 = new THREE.Group(); g2.position.set(0, 0, BZ); SCENE0.add(g2); BUNKER_G2 = g2;
+    slab(76, 300, 0, 130, texMat(tex.ash, 19, 75), 0.016); cityBuild(g2, false); WOX = BX; }
 
   // ---- the bunker: a concrete portal with a blast door, the rest buried under an earth mound
   // the mound sits behind the portal so the doorway looks into the hall; colliders go round the hall
@@ -3185,7 +3186,7 @@ if(BUNKER_MAP){
   for(const [x, z, r] of [[-6.5, -32, 0], [6.5, -32, 0], [-10.6, -34.5, 1], [10.6, -34.5, 1]]){ const w = WT[3], m = mesh(w.geo, w.mat, x, 0, z, {ry:r*HALF_PI}); solids.push(m); colFor(x, z, w.L, w.T, 0, w.H, r*HALF_PI); }
   // a broken concrete fence round the yard, with gaps you can slip through
   const fenceMat = texMat(TEX.concrete, 1, 1, {color:0x9a978b});
-  for(let t = -78; t < -2; t += 4) for(const s of [-1, 1]){ if(rnd() < .22) continue; const tall = rnd() < .2 ? rr(.8, 1.6) : 2.6; box(.25, tall, 3.9, fenceMat, s*48, 0, t + 2); }
+  for(let t = -78; t < -2; t += 4) for(const s of [1]){ if(rnd() < .22) continue; const tall = rnd() < .2 ? rr(.8, 1.6) : 2.6; box(.25, tall, 3.9, fenceMat, s*48, 0, t + 2); }
   for(let t = -46; t < 46; t += 4){ if(rnd() < .15) continue; box(3.9, 2.6, .25, fenceMat, t + 2, 0, -82); }
 
   // ---- dead trees in the wasteland around
@@ -3195,7 +3196,7 @@ if(BUNKER_MAP){
       [part(new THREE.CylinderGeometry(.03, .06, 1.3, 5), .1, 4.9, -.4, -.7, 0, 0), 0xcccccc]]);
     const n = 150, im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({color:0x3b3128, vertexColors:true, roughness:.95}), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for(let i = 0; i < n; i++){
-      let x, z; do { const a = rnd()*Math.PI*2, r = rr(55, 300); x = Math.cos(a)*r; z = Math.sin(a)*r; } while((Math.abs(x) < 42 && z > -12) || (Math.abs(x) < 56 && z > -90 && z <= -12) || x + BX < 12 || z + BZ < 76);
+      let x, z; do { const a = rnd()*Math.PI*2, r = rr(55, 300); x = Math.cos(a)*r; z = Math.sin(a)*r; } while((Math.abs(x) < 42 && z > -12) || (Math.abs(x) < 56 && z > -90 && z <= -12) || x + BX < 12 || z + BZ < 76 || (Math.abs(x + BX) < 34 && z + BZ > 140));
       const s = rr(.8, 1.5); q.setFromEuler(e.set(rr(-.08, .08), rnd()*6, rr(-.08, .08))); m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s));
       im.setMatrixAt(i, m4); addCol(x - .25*s, x + .25*s, 0, 5*s, z - .25*s, z + .25*s, {tree:true});
     }
@@ -3232,7 +3233,7 @@ function bunkerSet(on){
     T.trunks.instanceMatrix.needsUpdate = T.crowns.instanceMatrix.needsUpdate = true; }
   // the far hills that would stand on the street are taken away while it is open
   for(const h of BLOCK.hills || []){ const r = Math.max(h.scale.x, h.scale.z);
-    h.visible = !(on && Math.abs(h.position.x) + r > BX - 40 && Math.abs(h.position.x) - r < BX + 40 && h.position.z + r > BZ - 90 && h.position.z - r < BZ + 280); }
+    h.visible = !(on && h.position.x + r > -40 && h.position.x - r < BX + 50 && h.position.z + r > BZ - 90 && h.position.z - r < BZ + 280); }
   if(!on) try { P.rad = 0; $('rad').style.opacity = '0'; } catch(e){}
 }
 bunkerSet(false);
@@ -6488,7 +6489,7 @@ function spawnEnemy(type){
   const k = T.boss ? 1 + hard*.06 : (1 + hard*HP_UP)*(elite ? 1.6 : 1)*ez;
   e.dk = T.boss ? 1 + hard*.04 : (1 + hard*DMG_UP)*(elite ? 1.3 : 1)*ez; e.rk = 1 + Math.min(.6, hard*.06); e.sk = 1 + Math.min(.35, hard*.04); e.ab = Math.min(.25, hard*.03); e.elite = elite;
   e.hq = BUNKER_ON && rnd() < .5 ? BHQ : HQ;     // half the wave storms the base, half goes up the radioactive street to the bunker
-  if(e.hq === HQ) e.p.set(BUNKER_ON ? rr(-24, 24) : rr(-55, 55), 0, BUNKER_ON ? rr(165, 200) : rr(150, 195)); else e.p.set(BX + rr(-6, 6), 0, BZ + rr(215, 245)); e.v.set(0, 0, 0);
+  if(e.hq === HQ) e.p.set(BUNKER_ON ? rr(-6, 6) : rr(-55, 55), 0, BUNKER_ON ? rr(385, 415) : rr(150, 195)); else e.p.set(rr(-6, 6), 0, rr(385, 415)); e.v.set(0, 0, 0);
   Object.assign(e, {rockets:T.rk ? T.rk[0] : 0, rT:rr(2, 5), state:'enemy', hp:T.hp*k, max:T.hp*k, face:Math.PI, walk:0, cd:rr(.5, 1.5), dead:false, chkT:1.2, cx:e.p.x, cz:e.p.z, sideT:0, side:1, punch:0, fall:0});
   setGlow(e, 'enemy'); tintRig(e.R, 1); e.R.root.rotation.set(0, 0, 0); e.R.root.position.y = 0;
   if(elite) for(const m of e.R.glow){ m.color.setHex(0xffb020); m.emissive.setHex(0xffb020); }
@@ -6529,8 +6530,8 @@ const distToBox = (x, z, b) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.
 const distToBox3 = (p, c) => Math.hypot(Math.max(c.x0 - p.x, 0, p.x - c.x1), Math.max(c.y0 - p.y, 0, p.y - c.y1), Math.max(c.z0 - p.z, 0, p.z - c.z1));
 // the only way in or out of the base is the south gate; robots outside on other sides walk round the corners first
 function navPoint(p, tx, tz){
-  // on one of the two ruined streets: keep to the road; for a target off this street walk along it to its nearer end first
-  { const sx = p.x > 0 ? BX : -BX;
+  // on the city street (the main road between the ruins): keep to the road; for a target off the street walk along it to its nearer end first
+  { const sx = 0;
     if(Math.abs(p.x - sx) < 9.5 && p.z > BZ + 1 && p.z < BZ + 262 && !(Math.abs(tx - sx) < 9.5 && tz > BZ - 4)){
       const north = tz < p.z || tz < BZ + 120; return {x:sx + clamp(p.x - sx, -4, 4), z:north ? BZ - 8 : BZ + 272, direct:false}; } }
   if(inBD(p.x, p.z) && inBD(tx, tz)) return {x:tx, z:tz, direct:true};   // the bunker district is open
