@@ -1270,7 +1270,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-07c';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-07d';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1311,8 +1311,10 @@ const KUP = store.get('forpost.kup') || {};     // upgrades bought at the kiosk 
 try{ localStorage.removeItem('forpost.buddy'); }catch(e){}     // the bot partner is gone for good: forget his old on/off setting
 if(!store.get('forpost.perf1')){ S.sharp = Math.min(+S.sharp || 1.25, 1.25); store.set('forpost.perf1', 1); store.set('forpost.settings', S); }     // one-time: older saves had ×2
 // one world: the military base, and east of it a ruined radioactive street with bunker № 7 at its north end.
-// The bunker part is built in its own coordinates and shifted by BX metres to the east.
-const MAP = 'world', BX = 140;
+// The bunker part is built in its own coordinates and shifted by BX metres to the east and BZ to the south: the bunker stands just
+// outside the south wall, east of the main road, and its street runs south beside that road. inBD: a point in the bunker district
+const MAP = 'world', BX = 60, BZ = 155;
+const inBD = (x, z) => x > BX - 50 && z > BZ - 88;
 // the radioactive street with bunker № 7 east of the base: always built, but open (seen, solid, robots going there) only in the
 // radioactive world (waves 11–20); otherwise hidden behind a solid east wall. BUNKER_ON says whether it is open now
 const BUNKER_MAP = true;
@@ -2855,11 +2857,11 @@ const radarHead = new THREE.Group(), RADAR = {waves:[]};
     const crowns = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 6, 7).translate(0, 5, 0), std(0x3f5a2e, .95), n);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for(let i = 0; i < n; i++){
-      let x, z; do { const a = rnd()*Math.PI*2, r = rr(88, 330); x = Math.cos(a)*r; z = Math.sin(a)*r; } while((Math.abs(x) < 80 && Math.abs(z) < 80) || (Math.abs(x) < 10 && z > 60) || (BUNKER_ON && x > 78));
+      let x, z; do { const a = rnd()*Math.PI*2, r = rr(88, 330); x = Math.cos(a)*r; z = Math.sin(a)*r; } while((Math.abs(x) < 80 && Math.abs(z) < 80) || (Math.abs(x) < 10 && z > 60) || (BUNKER_ON && inBD(x, z)));
       const s = rr(0.7, 1.4); q.setFromEuler(e.set(0, rnd()*6, 0));
       m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s*rr(.85, 1.2), s));
       trunks.setMatrixAt(i, m4); crowns.setMatrixAt(i, m4); const tc = addCol(x - .3*s, x + .3*s, 0, 7*s, z - .3*s, z + .3*s, {tree:true});
-      if(BUNKER_MAP && x > 66 && Math.abs(z) < 300) (BLOCK.eastTrees = BLOCK.eastTrees || []).push({i, m:m4.clone(), c:tc});
+      if(BUNKER_MAP && x > BX - 56 && z > BZ - 94) (BLOCK.eastTrees = BLOCK.eastTrees || []).push({i, m:m4.clone(), c:tc});
     }
     for(const im of [trunks, crowns]){ im.castShadow = im.receiveShadow = true; im.frustumCulled = false; scene.add(im); BASE_INST.push(im); }
     BLOCK.trees = {trunks, crowns, tg:trunks.geometry, cg:crowns.geometry};
@@ -2872,10 +2874,10 @@ const radarHead = new THREE.Group(), RADAR = {waves:[]};
 // Same orientation as the base: the bunker (the headquarters) is in the north, robots come down the street from the south.
 const PUDDLES = [], FANS = [], BLINK = [], PGLOW = [];
 const DOOR = {o:0, want:0, col:null, L:null, R:null};
-const inBunker = q => BUNKER_ON && Math.abs(q.x - BX) < 8 && q.z < -48.7 && q.z > -67;   // inside the bunker hall
+const inBunker = q => BUNKER_ON && Math.abs(q.x - BX) < 8 && q.z < BZ - 48.7 && q.z > BZ - 67;   // inside the bunker hall
 let DUST = null, DUSTV = null;
-const SCENE0 = scene, BUNKER_G = new THREE.Group(); BUNKER_G.position.x = BX; scene.add(BUNKER_G);
-WOX = BX;
+const SCENE0 = scene, BUNKER_G = new THREE.Group(); BUNKER_G.position.set(BX, 0, BZ); scene.add(BUNKER_G);
+WOX = BX; WOZ = BZ;
 const BK0 = {sc:SCENE0.children.length, col:COLS.length, sol:solids.length};
 if(BUNKER_MAP){
   const scene = BUNKER_G;     // things added straight to the scene in this block land in the shifted group
@@ -2933,7 +2935,7 @@ if(BUNKER_MAP){
     tree: std(0x3b3128, .95)
   };
 
-  slab(300, 760, 90, 90, texMat(tex.ash, 75, 190), 0.015);     // ashen ground under the whole bunker district
+  slab(290, 690, 95, 260, texMat(tex.ash, 72, 172), 0.015);     // ashen ground under the whole bunker district
 
   // ---- the street: cracked asphalt, sidewalks, the yard in front of the bunker
   slab(16, 305, 0, 147.5, texMat(tex.road, 2, 38), 0.03);
@@ -2966,7 +2968,7 @@ if(BUNKER_MAP){
   }
   // distant ruined city in the haze
   for(let i = 0; i < 46; i++){ const a = rnd()*Math.PI*2, r = rr(290, 480), w = rr(14, 34), h = rr(14, 58), d = rr(14, 34);
-    if(Math.cos(a)*r + BX < 150) continue;
+    if(Math.cos(a)*r + BX < 150 && Math.sin(a)*r + BZ < 480) continue;
     mesh(new THREE.BoxGeometry(w, h, d), std(shade(0x45463f, rr(.8, 1.15)), 1), Math.cos(a)*r, h/2, Math.sin(a)*r, {shadow:false}); }
 
   // ---- debris all over the street
@@ -3021,7 +3023,7 @@ if(BUNKER_MAP){
     const p = new THREE.Mesh(new THREE.ShapeGeometry(sh), puddleMat); p.rotation.x = -HALF_PI; p.position.set(x, 0.05, z); p.receiveShadow = true; scene.add(p);
     const s = new THREE.Sprite(new THREE.SpriteMaterial({map:tex.glow, color:0x8dff5a, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, opacity:.55}));
     s.scale.set(r*3.4, r*1.6, 1); s.position.set(x, .7, z); scene.add(s);
-    PUDDLES.push({x:x + BX, z, r}); PGLOW.push({s, base:.55, ph:rnd()*6});
+    PUDDLES.push({x:x + BX, z:z + BZ, r}); PGLOW.push({s, base:.55, ph:rnd()*6});
   }
   // barrels of waste, some tipped over and leaking into the puddles
   function barrel(x, z, tipped){
@@ -3139,7 +3141,7 @@ if(BUNKER_MAP){
       [part(new THREE.CylinderGeometry(.03, .06, 1.3, 5), .1, 4.9, -.4, -.7, 0, 0), 0xcccccc]]);
     const n = 150, im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({color:0x3b3128, vertexColors:true, roughness:.95}), n), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
     for(let i = 0; i < n; i++){
-      let x, z; do { const a = rnd()*Math.PI*2, r = rr(55, 300); x = Math.cos(a)*r; z = Math.sin(a)*r; } while((Math.abs(x) < 42 && z > -12) || (Math.abs(x) < 56 && z > -90 && z <= -12) || x + BX < 84 || (x < -40 && Math.abs(z) < 14));
+      let x, z; do { const a = rnd()*Math.PI*2, r = rr(55, 300); x = Math.cos(a)*r; z = Math.sin(a)*r; } while((Math.abs(x) < 42 && z > -12) || (Math.abs(x) < 56 && z > -90 && z <= -12) || x + BX < 12 || z + BZ < 76);
       const s = rr(.8, 1.5); q.setFromEuler(e.set(rr(-.08, .08), rnd()*6, rr(-.08, .08))); m4.compose(new THREE.Vector3(x, 0, z), q, new THREE.Vector3(s, s, s));
       im.setMatrixAt(i, m4); addCol(x - .25*s, x + .25*s, 0, 5*s, z - .25*s, z + .25*s, {tree:true});
     }
@@ -3155,7 +3157,7 @@ if(BUNKER_MAP){
     DUST.frustumCulled = false; SCENE0.add(DUST);
   }
 }
-WOX = 0;
+WOX = 0; WOZ = 0;
 const BUNK = {cols:COLS.slice(BK0.col), sols:solids.slice(BK0.sol), g2:new THREE.Group(), on:true};
 for(const o of SCENE0.children.slice(BK0.sc)) if(o !== DUST){ o.userData.st = 0; BUNK.g2.add(o); }
 SCENE0.add(BUNK.g2);
@@ -3166,21 +3168,24 @@ function bunkerSet(on){
   BUNKER_G.visible = BUNK.g2.visible = on; if(DUST) DUST.visible = false;
   for(const c of BUNK.cols) tog(c, on);
   for(const m of BUNK.sols){ const k = solids.indexOf(m); if(on && k < 0) solids.push(m); if(!on && k >= 0) solids.splice(k, 1); }
-  if(EAST.plug){ EAST.plug.visible = !on; tog(EAST.plugCol, !on); }
-  if(EAST.coil) EAST.coil.visible = !on;
-  for(const m of EAST.open) m.visible = on;
+  if(EAST.plug){ EAST.plug.visible = true; tog(EAST.plugCol, true); }
+  if(EAST.coil) EAST.coil.visible = true;
+  for(const m of EAST.open) m.visible = false;
   const T = BLOCK.trees;
   if(T && BLOCK.eastTrees){ const z0 = new THREE.Matrix4().makeScale(0, 0, 0);
     for(const t of BLOCK.eastTrees){ T.trunks.setMatrixAt(t.i, on ? z0 : t.m); T.crowns.setMatrixAt(t.i, on ? z0 : t.m); tog(t.c, !on); }
     T.trunks.instanceMatrix.needsUpdate = T.crowns.instanceMatrix.needsUpdate = true; }
+  // the far hills that would stand on the street are taken away while it is open
+  for(const h of BLOCK.hills || []){ const r = Math.max(h.scale.x, h.scale.z);
+    h.visible = !(on && h.position.x + r > BX - 40 && h.position.x - r < BX + 40 && h.position.z + r > BZ - 90 && h.position.z - r < BZ + 280); }
   if(!on) try { P.rad = 0; $('rad').style.opacity = '0'; } catch(e){}
 }
 bunkerSet(false);
 function updateBunkerWorld(dt){
   if(DOOR.L){   // the blast door opens for a player (either of the two) standing at it or inside
-    const near = q => Math.hypot(q.x - BX, q.z + 45.4) < 7 || inBunker(q);
+    const near = q => Math.hypot(q.x - BX, q.z - BZ + 45.4) < 7 || inBunker(q);
     const want = (started && P.dead <= 0 && near(P.pos)) || peerList().some(q => !q.dead && near(q.p)) ? 1 : 0;
-    if(want !== DOOR.want){ DOOR.want = want; sfxAt('door', {x:BX, z:-45.4}); }
+    if(want !== DOOR.want){ DOOR.want = want; sfxAt('door', {x:BX, z:BZ - 45.4}); }
     DOOR.o += clamp(want - DOOR.o, -dt*.7, dt*.7);
     DOOR.L.position.x = BX - 1.525 - DOOR.o*3.05; DOOR.R.position.x = BX + 1.525 + DOOR.o*3.05;
     DOOR.col.y1 = DOOR.o > .6 ? -1 : 4.4;
@@ -3188,7 +3193,7 @@ function updateBunkerWorld(dt){
   for(const f of FANS) f.rotation.y += dt*5;
   for(const b of BLINK) b.emissiveIntensity = Math.sin(time*3) > .55 ? 2.4 : .08;
   for(const g of PGLOW) g.s.material.opacity = g.base*(.75 + .25*Math.sin(time*1.7 + g.ph));
-  if(DUST) DUST.visible = camera.position.x > BX - 75;
+  if(DUST) DUST.visible = inBD(camera.position.x + 20, camera.position.z + 20);
   if(DUST && DUST.visible){
     const a = DUST.geometry.attributes.position.array, c = [camera.position.x, camera.position.y, camera.position.z], half = [30, 8, 30];
     for(let i = 0; i < a.length; i += 3) for(let k = 0; k < 3; k++){
@@ -5884,7 +5889,7 @@ function digTick(dt){
 // ---------- the game: 5 minutes to build, then waves of robots ----------
 const START_RES = 1500, START_PARTS = 30, BUILD_FIRST = 300, BUILD_NEXT = 90;
 const G = {phase:'build', timer:BUILD_FIRST, wave:0, res:START_RES, parts:START_PARTS, hq:3000, hqMax:3000, kills:0, best:0, queue:[], spawnT:0};
-const HQ = {x0:-10, x1:10, z0:-58, z1:-46}, BHQ = {x0:BX - 10, x1:BX + 10, z0:-58, z1:-46};
+const HQ = {x0:-10, x1:10, z0:-58, z1:-46}, BHQ = {x0:BX - 10, x1:BX + 10, z0:BZ - 58, z1:BZ - 46};
 function saveGame(){ if(NET.on) return; store.set(KEY + '.game', {wave:G.wave, res:Math.floor(G.res), parts:Math.floor(G.parts), hq:Math.round(G.hq), best:G.best, kills:G.kills}); }
 function loadGame(){
   const s = store.get(KEY + '.game');
@@ -6410,7 +6415,7 @@ function spawnEnemy(type){
   const k = T.boss ? 1 + hard*.06 : (1 + hard*HP_UP)*(elite ? 1.6 : 1)*ez;
   e.dk = T.boss ? 1 + hard*.04 : (1 + hard*DMG_UP)*(elite ? 1.3 : 1)*ez; e.rk = 1 + Math.min(.6, hard*.06); e.sk = 1 + Math.min(.35, hard*.04); e.ab = Math.min(.25, hard*.03); e.elite = elite;
   e.hq = BUNKER_ON && rnd() < .5 ? BHQ : HQ;     // half the wave storms the base, half goes up the radioactive street to the bunker
-  if(e.hq === HQ) e.p.set(rr(-55, 55), 0, rr(150, 195)); else e.p.set(BX + rr(-6, 6), 0, rr(215, 245)); e.v.set(0, 0, 0);
+  if(e.hq === HQ) e.p.set(BUNKER_ON ? rr(-60, 3) : rr(-55, 55), 0, rr(150, 195)); else e.p.set(BX + rr(-6, 6), 0, BZ + rr(215, 245)); e.v.set(0, 0, 0);
   Object.assign(e, {rockets:T.rk ? T.rk[0] : 0, rT:rr(2, 5), state:'enemy', hp:T.hp*k, max:T.hp*k, face:Math.PI, walk:0, cd:rr(.5, 1.5), dead:false, chkT:1.2, cx:e.p.x, cz:e.p.z, sideT:0, side:1, punch:0, fall:0});
   setGlow(e, 'enemy'); tintRig(e.R, 1); e.R.root.rotation.set(0, 0, 0); e.R.root.position.y = 0;
   if(elite) for(const m of e.R.glow){ m.color.setHex(0xffb020); m.emissive.setHex(0xffb020); }
@@ -6451,7 +6456,7 @@ const distToBox = (x, z, b) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.
 const distToBox3 = (p, c) => Math.hypot(Math.max(c.x0 - p.x, 0, p.x - c.x1), Math.max(c.y0 - p.y, 0, p.y - c.y1), Math.max(c.z0 - p.z, 0, p.z - c.z1));
 // the only way in or out of the base is the south gate; robots outside on other sides walk round the corners first
 function navPoint(p, tx, tz){
-  if(p.x > 78 && tx > 78) return {x:tx, z:tz, direct:true};   // the bunker district is open
+  if(inBD(p.x, p.z) && inBD(tx, tz)) return {x:tx, z:tz, direct:true};   // the bunker district is open
   const ein = inBase(p.x, p.z), tin = inBase(tx, tz);
   if(ein === tin) return {x:tx, z:tz, direct:true};
   if(!ein && p.z < 74) return Math.abs(p.x) < 78 ? {x:Math.sign(p.x || 1)*84, z:-84} : {x:Math.sign(p.x)*84, z:84};
@@ -7458,7 +7463,7 @@ function pickMap(m){
 $('bNet').onclick = () => { sfx('ui'); if(!$('nickDlg').hidden) return; if(NET.on || NET.joining){ renderNetPanel(); showPanel('pNet'); lobbyOpen(); } else enterHub(); };
 $('bNetOff').onclick = () => { sfx('ui'); if(NET.hub) netLeave(); else enterHub(); };
 $('mapList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; if(b.dataset.map === MAP){ sfx('ui'); showPanel('pMain'); return; } pickMap(b.dataset.map); };
-if(BUNKER_ON) $('lede').textContent = 'У вас 5 минут, чтобы укрепить базу и бункер стенами и колючей проволокой. Потом роботы пойдут с юга на базу и по радиоактивной улице к бункеру: ворота на восток ведут к нему. Не наступайте в зелёные лужи — там радиация.';
+if(BUNKER_ON) $('lede').textContent = 'У вас 5 минут, чтобы укрепить базу и бункер стенами и колючей проволокой. Потом роботы пойдут с юга на базу и по радиоактивной улице к бункеру: он стоит у главной дороги, сразу за южными воротами. Не наступайте в зелёные лужи — там радиация.';
 function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pQuests', 'pKiosk', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood', 'pArena']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
 function openMenu(){
   document.documentElement.classList.remove('playing');
@@ -9748,7 +9753,7 @@ function decorBuild(w){
   const D = {g, spots:[], tops:[], t:0, next:RR(6, 12)};
   // a free spot outside the base: not on the road, not in the bunker street
   const spot = (r0, r1) => { for(let k = 0; k < 60; k++){ const a = R()*Math.PI*2, r = RR(r0, r1), x = Math.cos(a)*r, z = Math.sin(a)*r;
-    if(Math.abs(x) < 82 && Math.abs(z) < 86) continue; if(Math.abs(x) < 12 && z > 60) continue; if(BUNKER_ON && x > 76) continue; return [x, z]; } return [0, -300]; };
+    if(Math.abs(x) < 82 && Math.abs(z) < 86) continue; if(Math.abs(x) < 12 && z > 60) continue; if(BUNKER_ON && inBD(x + 6, z + 6)) continue; return [x, z]; } return [0, -300]; };
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
   const inst = (geo, mat, n, fn) => { const im = new THREE.InstancedMesh(geo, mat, n); for(let k = 0; k < n; k++){ fn(k); im.setMatrixAt(k, m4.compose(v, q, sc)); } im.frustumCulled = false; g.add(im); return im; };
   const basic = (c, o = {}) => new THREE.MeshBasicMaterial({color:c, fog:false, ...o});
