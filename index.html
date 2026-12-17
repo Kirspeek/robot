@@ -338,6 +338,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .uprow .dots{color:#ffd23a;letter-spacing:1px;margin-left:auto}
 .uprow .mini:disabled{opacity:.4;cursor:default}
 .sw{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:7px;flex:none;border:1px solid rgba(255,255,255,.25)}
+.sw.big{width:34px;height:22px;border-radius:5px;vertical-align:middle}
 .prof{display:grid;gap:5px;margin:4px 0 12px}
 .prow{display:flex;justify-content:space-between;gap:12px;font:400 13px var(--f-body);color:var(--muted)}
 .prow b{color:var(--fg);font-weight:600;text-align:right;display:flex;align-items:center;justify-content:flex-end}
@@ -1271,7 +1272,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-17e';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-17f';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -4231,9 +4232,104 @@ const WSKINS = [
   {id:'violet', name:'Аметист', price:250, col:0xc070ff},
   {id:'white', name:'Белая вспышка', price:300, col:0xffffff},
   {id:'gold', name:'Золото', price:400, col:0xffd23a},
-  {id:'rainbow', name:'Радуга', price:900, rainbow:true}
+  {id:'rainbow', name:'Радуга', price:900, rainbow:true},
+  {id:'camo', name:'Лесной камуфляж', price:150, col:0xc8e07a},
+  {id:'desert', name:'Пустыня', price:150, col:0xffd890},
+  {id:'winter', name:'Зимний камуфляж', price:200, col:0xe8f4ff},
+  {id:'digital', name:'Цифровой камуфляж', price:260, col:0x9cc8ff},
+  {id:'carbon', name:'Карбон', price:350, col:0xd0e4ff},
+  {id:'tiger', name:'Тигр', price:450, col:0xffa030},
+  {id:'neon', name:'Неон', price:650, col:0x3ff6ff},
+  {id:'lava', name:'Лава', price:700, col:0xff5a1a},
+  {id:'dragon', name:'Дракон', price:1100, col:0x9cff3a},
+  {id:'galaxy', name:'Галактика', price:1500, col:0xb48cff},
+  {id:'diamond', name:'Алмаз', price:2000, col:0xbff4ff}
 ];
 const WSKIN = Object.fromEntries(WSKINS.map(s => [s.id, s]));
+// what a weapon skin does to the gun itself: its paint (a colour or a pattern drawn on canvas), how shiny, what glows.
+// main: the body of the gun, acc: the small parts. anim: hue (the colours run), pulse (the glow breathes), scroll (the pattern drifts)
+const WSK_LOOK = {
+  ice:    {c:0xa8ecff, m:.25, r:.15, e:0x3aa8d8, ei:.35, acc:0x5a8ea8},
+  toxic:  {tex:'toxic', c:0xffffff, m:.1, r:.5, e:0x5dff3a, ei:.7, em:true, acc:0x1e2a1a, anim:'pulse'},
+  blood:  {tex:'blood', c:0xffffff, m:.3, r:.35, acc:0x2a0806},
+  violet: {c:0x8a4ad8, m:.8, r:.25, e:0x5a1aa0, ei:.25, acc:0x2a1a3a},
+  white:  {c:0xf6f7f8, m:.1, r:.15, acc:0xb8bec4},
+  gold:   {c:0xffc832, m:1, r:.22, acc:0x8a6418},
+  rainbow:{c:0xff4040, m:.4, r:.25, e:0xff4040, ei:.35, acc:0x202226, anim:'hue'},
+  camo:   {tex:'camo', c:0xffffff, m:.05, r:.85, acc:0x2a3020},
+  desert: {tex:'desert', c:0xffffff, m:.05, r:.85, acc:0x6e5a38},
+  winter: {tex:'winter', c:0xffffff, m:.05, r:.8, acc:0x8a949a},
+  digital:{tex:'digital', c:0xffffff, m:.15, r:.7, acc:0x26303a},
+  carbon: {tex:'carbon', c:0xffffff, m:.5, r:.3, acc:0x9aa3ad},
+  tiger:  {tex:'tiger', c:0xffffff, m:.1, r:.55, acc:0x121212},
+  neon:   {tex:'neon', c:0xffffff, m:.3, r:.3, e:0xffffff, ei:1.2, em:true, acc:0x0b0d12, anim:'pulse'},
+  lava:   {tex:'lava', c:0xffffff, m:.1, r:.8, e:0xffffff, ei:1.4, em:true, acc:0x1a1210, anim:'pulse'},
+  dragon: {tex:'dragon', c:0xffffff, m:.6, r:.35, e:0x3a7a10, ei:.3, acc:0xb8901c},
+  galaxy: {tex:'galaxy', c:0xffffff, m:.2, r:.3, e:0xffffff, ei:.9, em:true, acc:0x140a24, anim:'scroll'},
+  diamond:{c:0xdaf8ff, m:1, r:.04, e:0x6ad8ff, ei:.3, acc:0x9adfff, anim:'pulse'}
+};
+// the patterns, 128×128, drawn once when first needed
+function wskDraw(id, g, w, h){
+  const R = (a, b) => a + Math.random()*(b - a), blobs = (cols, n, r0, r1) => { for(let i = 0; i < n; i++){ g.fillStyle = cols[i % cols.length]; g.beginPath();
+    const x = R(0, w), y = R(0, h), r = R(r0, r1); for(let k = 0; k < 9; k++){ const a = k/9*6.283, rr_ = r*R(.6, 1.2); g.lineTo(x + Math.cos(a)*rr_*1.4, y + Math.sin(a)*rr_); } g.fill(); } };
+  const fill = c => { g.fillStyle = c; g.fillRect(0, 0, w, h); };
+  if(id === 'camo'){ fill('#4b5a2c'); blobs(['#2f3a1d', '#6f7a3e', '#8b7a4c', '#1f2616'], 40, 6, 16); }
+  else if(id === 'desert'){ fill('#c8b07a'); blobs(['#a88a55', '#e0cc98', '#8a6e44'], 36, 6, 16); }
+  else if(id === 'winter'){ fill('#e8edf0'); blobs(['#b9c2c8', '#8b959c', '#ffffff', '#6e7880'], 36, 5, 14); }
+  else if(id === 'digital'){ const c = ['#5a6878', '#3a4552', '#8a98a8', '#26303a']; for(let y = 0; y < h; y += 8) for(let x = 0; x < w; x += 8){ g.fillStyle = c[Math.random()*4 | 0]; g.fillRect(x, y, 8, 8); } }
+  else if(id === 'carbon'){ for(let y = 0; y < h; y += 8) for(let x = 0; x < w; x += 8){ const d = ((x + y)/8) % 2, gr = d ? g.createLinearGradient(x, y, x + 8, y) : g.createLinearGradient(x, y, x, y + 8);
+    gr.addColorStop(0, '#1a1c1f'); gr.addColorStop(.5, '#4a4f56'); gr.addColorStop(1, '#1a1c1f'); g.fillStyle = gr; g.fillRect(x, y, 8, 8); } }
+  else if(id === 'tiger'){ fill('#ff8a1a'); g.fillStyle = '#111'; for(let i = 0; i < 11; i++){ const x = i*12 + R(-3, 3); g.beginPath(); g.moveTo(x, 0);
+    for(let y = 0; y <= h; y += 16) g.lineTo(x + Math.sin(y*.08 + i)*6 + R(-2, 2), y); for(let y = h; y >= 0; y -= 16) g.lineTo(x + Math.sin(y*.08 + i)*6 + R(3, 6), y); g.fill(); } }
+  else if(id === 'toxic'){ fill('#1c2a18'); g.fillStyle = '#5dff3a'; for(let i = 0; i < 14; i++){ const x = R(0, w); g.fillRect(x, 0, R(3, 7), R(20, 90)); g.beginPath(); g.arc(x + 2, R(30, 100), R(3, 6), 0, 7); g.fill(); } }
+  else if(id === 'blood'){ fill('#8a0d0a'); g.fillStyle = '#4a0504'; for(let i = 0; i < 18; i++){ g.beginPath(); g.arc(R(0, w), R(0, h), R(2, 9), 0, 7); g.fill(); } g.fillStyle = '#c4201a'; for(let i = 0; i < 10; i++) g.fillRect(R(0, w), 0, 2, R(10, 50)); }
+  else if(id === 'neon'){ fill('#05060a'); g.lineWidth = 2; for(const [c, n] of [['#3ff6ff', 6], ['#ff3ad8', 4]]){ g.strokeStyle = c; for(let i = 0; i < n; i++){ g.beginPath(); let x = R(0, w), y = 0; g.moveTo(x, y);
+    while(y < h){ y += R(10, 24); x += Math.random() < .5 ? 0 : R(-20, 20); g.lineTo(x, y); } g.stroke(); } } }
+  else if(id === 'lava'){ fill('#1c0e08'); g.strokeStyle = '#ff7a18'; g.shadowColor = '#ffc040'; g.shadowBlur = 8; for(let i = 0; i < 26; i++){ g.lineWidth = R(2, 4.5); g.beginPath(); let x = R(0, w), y = R(0, h); g.moveTo(x, y);
+    for(let k = 0; k < 6; k++){ x += R(-22, 22); y += R(-22, 22); g.lineTo(x, y); } g.stroke(); } g.shadowBlur = 0; }
+  else if(id === 'dragon'){ fill('#16300c'); for(let y = 0; y < h + 12; y += 12) for(let x = (y/12 % 2)*8; x < w + 16; x += 16){ const gr = g.createRadialGradient(x, y - 4, 1, x, y, 10);
+    gr.addColorStop(0, '#7ad83a'); gr.addColorStop(.7, '#2f6a16'); gr.addColorStop(1, '#d8b030'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 9, 0, Math.PI); g.fill(); } }
+  else if(id === 'galaxy'){ const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#1a0a3a'); gr.addColorStop(.5, '#3a1060'); gr.addColorStop(1, '#0a1a4a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    for(const c of ['rgba(255,80,200,.35)', 'rgba(80,160,255,.35)', 'rgba(160,80,255,.3)']){ const r = g.createRadialGradient(R(0, w), R(0, h), 0, R(30, 90), R(30, 90), 50); r.addColorStop(0, c); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }
+    for(let i = 0; i < 90; i++){ g.fillStyle = `rgba(255,255,255,${R(.4, 1)})`; const z = Math.random() < .1 ? 2 : 1; g.fillRect(R(0, w), R(0, h), z, z); } }
+}
+const WSK_TEX = {}, WSK_MAT = {};
+function wskTex(id){ return WSK_TEX[id] || (WSK_TEX[id] = canvasTex(128, 128, (g, w, h) => wskDraw(id, g, w, h))); }
+function wskMats(id){
+  if(WSK_MAT[id]) return WSK_MAT[id];
+  const L = WSK_LOOK[id], t = L.tex ? wskTex(L.tex) : null;
+  const a = new THREE.MeshStandardMaterial({color:L.c, metalness:L.m, roughness:L.r, map:t, emissive:L.e || 0, emissiveIntensity:L.ei || 0, emissiveMap:L.em ? t : null});
+  const b = new THREE.MeshStandardMaterial({color:L.acc, metalness:Math.max(.4, L.m), roughness:.4});
+  for(const m of [a, b]) m.defines = {...(m.defines || {}), NOSNOW:''};
+  a.userData.ei0 = L.ei || 0;
+  return WSK_MAT[id] = [a, b];
+}
+// the gun in the player's hands: the soldier's rifle, or the arm a robot shoots from
+function wskApply(R, id){
+  R.__wsk = id; const mz = R.muzzle, t = R.rifle || (mz && (mz.children.some(c => c.isMesh) ? mz : mz.parent));
+  if(!t || t === R.root) return;     // never the whole body
+  const ms = id && WSK_LOOK[id] ? wskMats(id) : null, parts = [];
+  t.traverse(o => {
+    if(!o.isMesh || Array.isArray(o.material)) return;
+    if(o.userData.wsOrig === undefined) o.userData.wsOrig = o.material;
+    const m0 = o.userData.wsOrig;
+    if(!ms || !(m0.isMeshStandardMaterial || m0.isLiteStd) || (R.glow || []).includes(m0) || ((m0.emissiveIntensity || 0) > .4 && m0.emissive && m0.emissive.getHex())){ o.material = m0; return; }
+    parts.push(o);
+  });
+  // the biggest part (the parts of one material are often merged into one mesh) gets the paint, the rest the trim colour
+  let big = null, bn = -1; for(const o of parts){ const n = o.geometry.attributes.position ? o.geometry.attributes.position.count : 0; if(n > bn){ bn = n; big = o.userData.wsOrig; } }
+  for(const o of parts) o.material = o.userData.wsOrig === big ? ms[0] : ms[1];
+}
+function wskTick(dt){
+  if(typeof rig === 'undefined' || !rig) return;
+  const id = PILOT || NET.hub ? '' : (curW().sk || '');
+  if(rig.__wsk !== id) wskApply(rig, id);
+  const L = WSK_LOOK[id]; if(!L || !L.anim) return;
+  const a = wskMats(id)[0];
+  if(L.anim === 'hue'){ a.color.setHSL((time*.15) % 1, .85, .55); a.emissive.copy(a.color); }
+  else if(L.anim === 'pulse') a.emissiveIntensity = a.userData.ei0*(.65 + .35*Math.sin(time*3.2));
+  else if(L.anim === 'scroll' && a.map){ a.map.offset.x = (time*.04) % 1; a.map.offset.y = (time*.015) % 1; }
+}
 const ECO = (() => {
   const s = store.get('forpost.eco'), e = s && typeof s === 'object' ? s : {}, o = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}, a = x => Array.isArray(x) ? x : [];
   return {mc:Number.isFinite(e.mc) ? e.mc : 300, kills:e.kills | 0, skins:a(e.skins), skin:typeof e.skin === 'string' ? e.skin : '', own:o(e.own), gun:typeof e.gun === 'string' ? e.gun : '',
@@ -4590,15 +4686,15 @@ const RAR = [{n:'звичайне', c:'#9aa3ad'}, {n:'рідкісне', c:'#4a9
 const CASES = [
   {id:'cheap', name:'Дешевий кейс', c:'#5d6b32', look:{a:'#7d8c45', b:'#3c4622', rim:'#2b3119', metal:'#a9b0b6', mk:'#d9d2a0', stars:1}, price:150, loot:[
     {w:34, r:0, k:'mc', a:50, b:120}, {w:22, r:0, k:'food', ids:['hrumky', 'gazyava', 'zhyvchyk'], n:2}, {w:14, r:1, k:'mc', a:150, b:280},
-    {w:9, r:1, k:'wsk', ids:['ice']}, {w:6, r:1, k:'wsk', ids:['toxic', 'blood']}, {w:6, r:1, k:'hat', ids:['party', 'santa', 'snow']},
+    {w:9, r:1, k:'wsk', ids:['ice', 'camo', 'desert']}, {w:6, r:1, k:'wsk', ids:['toxic', 'blood', 'winter']}, {w:6, r:1, k:'hat', ids:['party', 'santa', 'snow']},
     {w:4, r:1, k:'gun', ids:['osa']}, {w:3, r:2, k:'hat', ids:['elf', 'goblin']}, {w:2, r:3, k:'mc', a:600, b:900}]},
   {id:'mid', name:'Середній кейс', c:'#2a5fa8', look:{a:'#4f8fdc', b:'#173a6e', rim:'#0f2547', metal:'#dfe6ee', mk:'#bfe2ff', stars:2, glow:'#4aa3ff'}, price:500, loot:[
     {w:30, r:0, k:'mc', a:200, b:400}, {w:15, r:0, k:'food', ids:['zhyvchyk', 'borshch', 'kotleta'], n:3}, {w:12, r:1, k:'mc', a:450, b:750},
     {w:10, r:1, k:'wsk', ids:['violet', 'white']}, {w:8, r:1, k:'hat', ids:['elf', 'goblin', 'cowboy']}, {w:7, r:2, k:'gun', ids:['bear', 'vihr']},
-    {w:6, r:2, k:'wsk', ids:['gold']}, {w:5, r:2, k:'skin'}, {w:4, r:2, k:'gun', ids:['igla']}, {w:3, r:3, k:'mc', a:1500, b:2500}]},
+    {w:6, r:2, k:'wsk', ids:['gold', 'carbon', 'tiger', 'digital']}, {w:3, r:3, k:'wsk', ids:['neon', 'lava']}, {w:5, r:2, k:'skin'}, {w:4, r:2, k:'gun', ids:['igla']}, {w:3, r:3, k:'mc', a:1500, b:2500}]},
   {id:'rich', name:'Дорогий кейс', c:'#b08a1c', look:{a:'#ffe08a', b:'#a8721a', rim:'#5a3c0a', metal:'#2a2a2e', mk:'#fff4c8', stars:3, glow:'#ffc23a'}, price:1500, loot:[
     {w:28, r:0, k:'mc', a:700, b:1300}, {w:14, r:1, k:'mc', a:1400, b:2200}, {w:12, r:1, k:'hat', ids:['viking', 'crown']},
-    {w:10, r:1, k:'wsk', ids:['gold', 'rainbow']}, {w:9, r:2, k:'skin'}, {w:9, r:2, k:'gun', ids:['shkval', 'grom']}, {w:7, r:2, k:'gun', ids:['avrora']},
+    {w:10, r:1, k:'wsk', ids:['gold', 'rainbow', 'neon', 'lava']}, {w:5, r:3, k:'wsk', ids:['dragon', 'galaxy', 'diamond']}, {w:9, r:2, k:'skin'}, {w:9, r:2, k:'gun', ids:['shkval', 'grom']}, {w:7, r:2, k:'gun', ids:['avrora']},
     {w:5, r:3, k:'gun', ids:['molot']}, {w:4, r:3, k:'mc', a:4000, b:6000}, {w:2, r:3, k:'gun', ids:['mega']}]}
 ];
 const pickOf = a => a[Math.floor(Math.random()*a.length)];
@@ -4783,11 +4879,14 @@ function renderShop(){
     }
     box.append(mk('p', 'note', 'Питомцы ходят и летают за вами и не мешают в бою. Их видят другие игроки на сервере.'));
   } else if(SHOP_TAB === 'wsk'){
-    box.append(mk('p', 'note', `Цвет выстрелов для оружия в руках: ${gunName(key)}. Купленный цвет можно поставить на любое ваше оружие.`));
+    box.append(mk('p', 'note', `Скин для оружия в руках: ${gunName(key)}. Меняет раскраску самого оружия и цвет выстрелов. Купленный скин можно поставить на любое ваше оружие.`));
     for(const s of WSKINS){
       const has = !s.id || ECO.wsk.includes(s.id), on = (ECO.wsel[key] || '') === s.id;
-      const c = card('', s.id ? 'трассеры и вспышки' : 'родной цвет оружия', on), sw = mk('i', 'sw');
+      const c = card('', s.id ? 'раскраска оружия, трассеры и вспышки' : 'родной вид оружия', on), sw = mk('i', 'sw');
       sw.style.background = s.rainbow ? 'linear-gradient(90deg,#f33,#fd3,#3f6,#3cf,#c4f)' : s.col !== undefined ? '#' + s.col.toString(16).padStart(6, '0') : '#ffe08a';
+      const LK = WSK_LOOK[s.id];
+      if(LK){ sw.className = 'sw big'; if(LK.tex) sw.style.background = `url(${wskTex(LK.tex).image.toDataURL()}) center/cover`;
+        else if(!s.rainbow){ const hx = '#' + LK.c.toString(16).padStart(6, '0'); sw.style.background = `linear-gradient(135deg, #fff8 0%, ${hx} 35%, ${hx} 65%, #0006 100%)`; } }
       c.firstChild.append(sw, document.createTextNode(s.name));
       if(!has) c.append(shopBtn(`Купить за ${fmtMc(s.price)}`, () => { if(buy(s.price, 'скин оружия «' + s.name + '»')){ ECO.wsk.push(s.id); ECO.wsel[key] = s.id; ecoSave(); weaponReset(); renderShop(); } }, 'primary', ECO.mc < s.price));
       else c.append(shopBtn(on ? 'Стоит ✓' : 'Поставить на ' + (GUN[key] ? GUN[key].name : 'своё оружие'), () => { if(s.id) ECO.wsel[key] = s.id; else delete ECO.wsel[key]; ecoSave(); weaponReset(); renderShop(); }, on ? '' : 'primary', on));
@@ -10711,7 +10810,7 @@ function frame(now){
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
-  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt); worldTick(dt); dnTick(dt);
+  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt); worldTick(dt); dnTick(dt); wskTick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
   updateGhost();
