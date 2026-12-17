@@ -753,7 +753,7 @@ nav{gap:12px}
   <div class="hurt" id="hurt"></div>
   <div class="rad" id="rad"></div>
   <style>#netHud.slow{color:#ffb35a}</style>
-  <div class="mode" id="mode"><i class="dot"></i><b id="modeName">БОЙ</b><span id="res" class="res">◆ 1500</span><span id="wallCount">стен: 0</span><span id="allyCount" class="ally"></span><span id="netHud" class="ally"></span></div>
+  <div class="mode" id="mode"><i class="dot"></i><b id="modeName">БОЙ</b><span id="res" class="res">◆ 1500</span><span id="wallCount">стен: 0</span><span id="dnClock"></span><span id="allyCount" class="ally"></span><span id="netHud" class="ally"></span></div>
   <div class="phase" id="phase">
     <b id="phaseTitle">ПОДГОТОВКА</b><span id="phaseTime">5:00</span><small id="phaseSub"></small>
     <div class="hqbar" hidden><span>Штаб</span><i><em id="hqFill"></em></i></div>
@@ -1080,6 +1080,7 @@ nav{gap:12px}
         <option value="none">Без шапки</option></select></label>
       <label class="chk">Шапки Деда Мороза на роботах <input type="checkbox" id="sRhat"></label>
       <label class="chk">Снегопад <input type="checkbox" id="sSnow"></label>
+      <label class="chk">Смена дня и ночи <input type="checkbox" id="sDayNight"></label>
       <div class="set adm"><span class="top">Код администратора</span>
         <div class="crnew"><input class="txt" id="admCode" type="password" inputmode="numeric" maxlength="16" autocomplete="off" aria-label="Код администратора" placeholder="Код"><button class="btn" id="bAdm" type="button">Ввести</button></div>
         <div class="crnew" id="admWave" hidden><input class="txt" id="admN" type="number" inputmode="numeric" min="1" max="500" value="10" aria-label="Номер волны"><button class="btn" id="bAdmGo" type="button">Начать волну</button></div>
@@ -1270,7 +1271,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-07g';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-17d';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1282,7 +1283,7 @@ const rr = (a, b) => a + rnd()*(b - a);
 const HALF_PI = Math.PI/2;
 
 // ---------- settings (saved in the browser) ----------
-const DEF = {sens:1, fov:70, shadows:true, hq:true, sound:true, sharp:TOUCH ? 1.25 : 1.25, fp:false, hat:'none', pet:'none', rhat:true, snow:true, music:true, mvol:.5};
+const DEF = {sens:1, fov:70, shadows:true, hq:true, sound:true, sharp:TOUCH ? 1.25 : 1.25, fp:false, hat:'none', pet:'none', rhat:true, snow:true, daynight:true, music:true, mvol:.5};
 const S = {...DEF};
 // graphics presets, picked by pictures on the first start (see openQuality at the end)
 const QUALS = [
@@ -1387,7 +1388,9 @@ THREE.ShaderChunk.emissivemap_fragment = `
 ` + THREE.ShaderChunk.emissivemap_fragment;
 // things that move (vehicles, items) get their own copies of their materials with an amount of snow the code can turn down:
 // when the snow flies off them, the white on top goes too, and it settles back slowly
-THREE.ShaderChunk.emissivemap_pars_fragment = 'uniform sampler2D uRoof; uniform vec4 uRoofB; uniform vec3 uWorld;\n' + THREE.ShaderChunk.emissivemap_pars_fragment;
+THREE.ShaderChunk.emissivemap_pars_fragment = 'uniform sampler2D uRoof; uniform vec4 uRoofB; uniform vec3 uWorld; uniform float uEnvN;\n' + THREE.ShaderChunk.emissivemap_pars_fragment;
+// at night the light reflected from the (daytime) sky picture goes dark too
+THREE.ShaderChunk.lights_fragment_maps += '\n#if defined( USE_ENVMAP ) && defined( STANDARD )\n\tiblIrradiance *= 1.0 - uEnvN; radiance *= 1.0 - uEnvN;\n#endif\n';
 // ---------- the roof map: for every half metre of the world, the top of the highest roof, ceiling or raised floor over it ----------
 // Built from the solid things above head height (building roofs and floors, rooms, the floors/roofs the player builds) and redrawn
 // whenever something is built or broken. Snow does not settle under a roof and snowflakes do not fall below one
@@ -1395,7 +1398,8 @@ const ROOF = {data:null, w:0, h:0, x0:0, z0:0, C:.5, sig:-1, t:0, tex:null};
 const ROOF_U = {tex:{value:null}, b:{value:new THREE.Vector4(0, 0, 0, 0)}};
 // the world the base is in: x 1 in the radioactive world, y 1 in the lava world, z the clock (for the glow)
 const WORLD_U = {value:new THREE.Vector3(0, 0, 0)};
-THREE.Material.prototype.onBeforeCompile = function(sh){ sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.uniforms.uWorld = WORLD_U; };
+const DN_ENV = {value:0};     // how much of the sky's reflected light night takes away (see dnTick)
+THREE.Material.prototype.onBeforeCompile = function(sh){ sh.uniforms.uEnvN = DN_ENV; sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.uniforms.uWorld = WORLD_U; };
 function roofAt(x, z){
   const R = ROOF; if(!R.data) return 0;
   const i = Math.floor((x - R.x0)/R.C), j = Math.floor((z - R.z0)/R.C);
@@ -1494,7 +1498,7 @@ function digLos(a, b){
   for(let s = 1; s < n; s++){ const f = s/n; if(digIn(a.x + (b.x - a.x)*f, a.y + (b.y - a.y)*f, a.z + (b.z - a.z)*f)) return true; }
   return false;
 }
-const SNOW_OBC = function(sh){ sh.uniforms.uSnowAmt = this.userData.snowU; sh.uniforms.uWorld = WORLD_U; sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.uniforms.uDig = DIG_U.tex; sh.uniforms.uDigB = DIG_U.b; sh.fragmentShader = 'uniform float uSnowAmt;\n' + sh.fragmentShader; };
+const SNOW_OBC = function(sh){ sh.uniforms.uEnvN = DN_ENV; sh.uniforms.uSnowAmt = this.userData.snowU; sh.uniforms.uWorld = WORLD_U; sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.uniforms.uDig = DIG_U.tex; sh.uniforms.uDigB = DIG_U.b; sh.fragmentShader = 'uniform float uSnowAmt;\n' + sh.fragmentShader; };
 function snowLayer(root){
   const u = {value:1}, copies = new Map();
   root.traverse(o => {
@@ -1522,11 +1526,11 @@ function resize(){
 addEventListener('resize', resize); resize();
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.ShaderMaterial({
-  side:THREE.BackSide, depthWrite:false, fog:false, uniforms:{uWar:{value:0}, uFlash:{value:0}, uWorld:WORLD_U},
+  side:THREE.BackSide, depthWrite:false, fog:false, uniforms:{uWar:{value:0}, uFlash:{value:0}, uWorld:WORLD_U, uSun:{value:new THREE.Vector3(-.45, .8, .35).normalize()}, uMoon:{value:new THREE.Vector3(.45, -.8, -.35).normalize()}, uNight:{value:0}, uDusk:{value:0}},
   vertexShader:'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader:'uniform float uWar, uFlash; uniform vec3 uWorld; varying vec3 vP; void main(){ float h = vP.y; ' + 'vec3 top = vec3(.42,.55,.70), hor = vec3(.80,.83,.85), gnd = vec3(.78,.80,.82);'
+  fragmentShader:'uniform float uWar, uFlash, uNight, uDusk; uniform vec3 uWorld, uSun, uMoon; varying vec3 vP; void main(){ float h = vP.y; ' + 'vec3 top = vec3(.42,.55,.70), hor = vec3(.80,.83,.85), gnd = vec3(.78,.80,.82);'
     + ' vec3 c = h > 0. ? mix(hor, top, pow(h, .55)) : mix(hor, gnd, min(1., -h*5.));'
-    + ' float sun = max(0., dot(vP, normalize(vec3(-.45,.8,.35)))); c += vec3(1.,.9,.7)*pow(sun, 300.)*1.2 + vec3(.25,.2,.1)*pow(sun, 8.)*.4;'
+    + ' float sun = max(0., dot(normalize(vP), uSun)); float sdisc = smoothstep(.99935, .99955, sun); c = mix(c, vec3(1.,.97,.86), sdisc) + vec3(1.,.85,.55)*pow(sun, 900.)*.6*(1. - sdisc) + vec3(1.,.88,.6)*pow(sun, 60.)*.35 + vec3(.25,.2,.1)*pow(sun, 8.)*.4;'
     + ' vec3 wT = vec3(.12,.09,.11), wH = vec3(.95,.40,.16), wG = vec3(.33,.20,.16);'
     + ' vec3 w = h > 0. ? mix(wH, wT, pow(h, .38)) : mix(wH, wG, min(1., -h*5.));'
     + ' float sm = .5 + .5*sin(vP.x*11. + vP.z*6. + sin(vP.z*8. + vP.x*3.)*2.3)*sin(vP.y*17. + vP.x*4. - vP.z*5.);'
@@ -1534,7 +1538,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.Shad
     + ' vec3 tx = h > 0. ? mix(vec3(.66,.68,.53), vec3(.40,.46,.36), pow(h, .5)) : mix(vec3(.66,.68,.53), vec3(.36,.35,.28), min(1., -h*5.)); tx += vec3(.95,.93,.7)*pow(sun, 300.)*.6 + vec3(.25,.25,.12)*pow(sun, 8.)*.3;'
     + ' vec3 lv = h > 0. ? mix(vec3(.95,.32,.08), vec3(.10,.03,.03), pow(h, .35)) : mix(vec3(.95,.32,.08), vec3(.2,.05,.02), min(1., -h*5.)); lv += vec3(1.,.4,.1)*pow(sun, 10.)*.5;'
     + ' c = mix(c, tx, uWorld.x); c = mix(c, lv, uWorld.y);'
-    + ' c = mix(c, w, uWar*(1. - .6*max(uWorld.x, uWorld.y))); c += vec3(.6,.62,.75)*uFlash*(.3 + max(0., h));'
+    + ' c = mix(c, w, uWar*(1. - .6*max(uWorld.x, uWorld.y)));'
+    + ' float sa = max(0., dot(normalize(vec3(vP.x, 0., vP.z) + 1e-4), normalize(vec3(uSun.x, 0., uSun.z) + 1e-4)));'
+    + ' c += vec3(1.,.42,.16)*uDusk*(1. - smoothstep(0., .45, abs(h)))*(.18 + .6*pow(sa, 3.));'
+    + ' vec3 nc = h > 0. ? mix(vec3(.06,.075,.12), vec3(.012,.018,.045), pow(h, .5)) : vec3(.045,.05,.075);'
+    + ' float st = step(.9978, fract(sin(dot(floor(vP*260.), vec3(12.9898,78.233,37.719)))*43758.5453));'
+    + ' nc += vec3(.88,.9,1.)*st*smoothstep(.02, .3, h)*(.65 + .35*sin(uWorld.z*2.7 + vP.x*517. + vP.z*331.));'
+    + ' float mo = max(0., dot(normalize(vP), uMoon)); nc += vec3(.86,.89,.96)*smoothstep(.99955, .9998, mo) + vec3(.10,.12,.18)*pow(mo, 24.)*.7;'
+    + ' c = mix(c, nc, uNight*(1. - .5*max(uWorld.x, uWorld.y))); c += vec3(.6,.62,.75)*uFlash*(.3 + max(0., h));'
     + ' gl_FragColor = vec4(c, 1.); }'
 }));
 sky.renderOrder = -1; scene.add(sky);
@@ -1569,6 +1580,46 @@ Object.assign(sun.shadow.camera, {left:-50, right:50, top:50, bottom:-50, near:1
 sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.04;
 scene.add(sun, sun.target);
 const SUN_DIR = new THREE.Vector3(-0.45, 0.8, 0.35).normalize();
+// ---------- day and night ----------
+// a day lasts DN_LEN seconds of the wall clock, so everyone in a game sees the same hour without sending it. The sun goes
+// across the sky, the evening glows orange, the night is dark blue with stars and the moon, the light turns cold and dim and the
+// lamps of the base stand out; then the dawn. Other code (the radioactive street, a wave, rooms) keeps setting the lights as
+// before: dnTick takes whatever they set as the daytime value and darkens it, so the two never fight
+const DN_LEN = 480, DN = {n:-1, last:{}, base:{}, night:null, clk:''};
+const DN_E = new THREE.Vector3(.35, 0, .45).normalize(), DN_S = new THREE.Vector3(-.45, 0, .35).normalize();
+const DN_MOON_C = new THREE.Color(0x8ea6d6), DN_DUSK_C = new THREE.Color(0xff9a5a), DN_FOG_N = new THREE.Color(0x121823);
+const DN_SKY_N = new THREE.Color(0x34456a), DN_GND_N = new THREE.Color(0x1e2229), _dnS = new THREE.Vector3(), _dnM = new THREE.Vector3();
+// 0 midnight, .25 morning, .5 noon, .75 evening; the arena always has its clear winter day
+function dnHour(){ return S.daynight === false || AR.on ? .5 : (Date.now()/1000/DN_LEN) % 1; }
+function dnNum(k, v){ if(DN.last[k] !== v) DN.base[k] = v; return DN.base[k]; }
+function dnCol(k, c, to, t){ const L = DN.last[k]; if(!L || !L.equals(c)) DN.base[k] = (DN.base[k] || new THREE.Color()).copy(c);
+  c.copy(DN.base[k]).lerp(to, t); DN.last[k] = (L || new THREE.Color()).copy(c); }
+function dnTick(dt){
+  const a = (dnHour() - .25)*Math.PI*2, ca = Math.cos(a), sa = Math.sin(a);
+  const sd = _dnS.copy(DN_E).multiplyScalar(-ca).addScaledVector(DN_S, .5); sd.y = sa*.9 + .3; sd.normalize();
+  const md = _dnM.copy(DN_E).multiplyScalar(ca).addScaledVector(DN_S, -.5); md.y = -sa*.9 + .3; md.normalize();
+  const sm = (e0, e1, x) => { const t = clamp((x - e0)/(e1 - e0), 0, 1); return t*t*(3 - 2*t); };
+  const day = sm(-.22, .3, sd.y), n = 1 - day, dusk = Math.max(0, 1 - Math.abs(sd.y - .02)/.28)*(1 - .6*WAR.k);
+  const ne = n*(1 - .45*ROOM_LIGHT.k);
+  // the shadows follow the sun by day and the moon by night; the swap happens when the light is at its weakest
+  const L = day >= .5 ? sd : md, lk = day >= .5 ? sm(.5, 1, day) : .34*sm(.5, .05, day);
+  SUN_DIR.set(L.x, Math.max(L.y, .45), L.z).normalize();
+  if(!AR.on){ const u = sky.material.uniforms; u.uSun.value.copy(sd); u.uMoon.value.copy(md); u.uNight.value = n*.94; u.uDusk.value = dusk; }
+  hemi.intensity = dnNum('hi', hemi.intensity)*(1 - .7*ne); DN.last.hi = hemi.intensity;
+  dnCol('hc', hemi.color, DN_SKY_N, ne*.8); dnCol('hg', hemi.groundColor, DN_GND_N, ne*.8);
+  sun.intensity = dnNum('si', sun.intensity)*lk; DN.last.si = sun.intensity;
+  dnCol('sc', sun.color, day >= .5 ? DN_DUSK_C : DN_MOON_C, day >= .5 ? dusk*.65 : 1);
+  fillLight.intensity = dnNum('fi', fillLight.intensity)*(1 - .6*ne); DN.last.fi = fillLight.intensity;
+  dnCol('fog', scene.fog.color, DN_FOG_N, ne*.86);
+  DN_ENV.value = .8*ne;
+  // a word when night falls and when it is morning again
+  const night = n > .6;
+  if(DN.night !== null && night !== DN.night && state === 'play') toast(night ? '🌙 Наступила ночь' : '☀ Рассвет');
+  DN.night = night; DN.n = n;
+  // the clock in the top bar: the hour of the game's day, a moon at night
+  const h = dnHour()*24, txt = S.daynight === false || AR.on ? '' : `${n > .5 ? '🌙' : '☀'} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor(h % 1*6)*10).padStart(2, '0')}`;
+  if(txt !== DN.clk){ DN.clk = txt; const el = $('dnClock'); if(el){ el.textContent = txt; el.hidden = !txt; } }
+}
 
 // ---------- textures (drawn on canvas, nothing to download) ----------
 function canvasTex(w, h, draw){
@@ -2133,6 +2184,17 @@ function vehHit(v, x, z, yaw, y0, y1){
   }
   return null;
 }
+// already inside something (came down on it from a jump, hit it at speed, something was built or pushed onto the car)?
+// Push the car out the shortest way, so it never stays stuck in it
+function vehUnstick(v, y0, y1){
+  const free = (x, z) => { const h = vehHit(v, x, z, v.yaw, y0, y1); return !h || (h.wire && h.wall); };
+  if(free(v.p.x, v.p.z)) return;
+  // the nearest free spot: rings of growing size round the car, 16 directions on each
+  for(let d = .2; d <= 9; d += .2) for(let k = 0; k < 16; k++){
+    const a = k*Math.PI/8, x = v.p.x + Math.sin(a)*d, z = v.p.z + Math.cos(a)*d;
+    if(free(x, z)){ v.p.x = clamp(x, -315, 315); v.p.z = clamp(z, -315, 315); v.spd *= .3; v.lat = 0; return; }
+  }
+}
 // the height of a ramp's surface at a point (-1: no ramp here)
 function rampAt(x, z){
   let h = -1;
@@ -2205,6 +2267,7 @@ function vehDrive(v, dt){
       v.vel.x += (_a.x*D.max - v.vel.x)*Math.min(1, D.acc*dt); v.vel.z += (_a.z*D.max - v.vel.z)*Math.min(1, D.acc*dt);
       v.vel.y += ((v.rs > .85 ? up*7 : -5) - v.vel.y)*Math.min(1, 2*dt);
     } else { v.vel.set(0, Math.max(0, v.vel.y), 0); if(up > 0 && v.rs < .85 && Math.random() < dt*2) toast('Винт раскручивается…'); }
+    vehUnstick(v, v.p.y + .3, v.p.y + 2.8);
     const nx = v.p.x + v.vel.x*dt, nz = v.p.z + v.vel.z*dt;
     if(vehHit(v, nx, nz, v.yaw, v.p.y + .3, v.p.y + 2.8)){ v.vel.x *= -.3; v.vel.z *= -.3; } else { v.p.x = clamp(nx, -315, 315); v.p.z = clamp(nz, -315, 315); }
     v.p.y = Math.min(70, v.p.y + v.vel.y*dt); const g2 = vehGround(v); if(v.p.y < g2){ if(v.vel.y < -5) { sfxAt('stomp', v.p); shakeAt(v.p, .3); } v.p.y = g2; v.vel.y = 0; }
@@ -2239,12 +2302,17 @@ function vehDrive(v, dt){
       v.spd = F*cs + L*sn; v.lat = L*cs - F*sn;
       const grip = hb ? 1.6 : v.drift ? 3 : 14, keep = Math.exp(-grip*dt), lost = Math.abs(v.lat)*(1 - keep);
       v.lat *= keep; if(v.drift && th > 0) v.spd += Math.sign(v.spd || 1)*lost*.35; }
-    const dfx = Math.sin(ny), dfz = Math.cos(ny);
-    const nx = v.p.x + (dfx*v.spd + dfz*v.lat)*dt, nz = v.p.z + (dfz*v.spd - dfx*v.lat)*dt;
-    const c = vehHit(v, nx, nz, ny, v.p.y + .45, v.p.y + D.h);
-    if(c && c.wire && c.wall){ hitWall(c.wall, 400*dt, null); v.spd *= .97; v.p.x = nx; v.p.z = nz; v.yaw = ny; }        // barbed wire gets crushed
-    else if(c){ if(Math.hypot(v.spd, v.lat) > 6){ sfxAt('crash', v.p); shakeAt(v.p, .5); emit(SPARK, v.p.x + Math.sin(v.yaw)*D.len/2, 1, v.p.z + Math.cos(v.yaw)*D.len/2, 16, 0xffd080, 5, .4); } v.spd *= -.25; v.lat = 0; v.drift = false; }
-    else { v.p.x = clamp(nx, -315, 315); v.p.z = clamp(nz, -315, 315); v.yaw = ny; }
+    // move in short steps (at most 0.3 m each), so at full speed the car stops at the thing it hits instead of ending up inside it
+    const y0 = v.p.y + .45, y1 = v.p.y + D.h; vehUnstick(v, y0, y1);
+    const dfx = Math.sin(ny), dfz = Math.cos(ny), mx = (dfx*v.spd + dfz*v.lat)*dt, mz = (dfz*v.spd - dfx*v.lat)*dt;
+    const steps = Math.max(1, Math.ceil(Math.hypot(mx, mz)/.3)); let c = null, wire = false;
+    for(let k = 0; k < steps; k++){
+      const nx = v.p.x + mx/steps, nz = v.p.z + mz/steps, yw = v.yaw + dy/steps, h = vehHit(v, nx, nz, yw, y0, y1);
+      if(h && !(h.wire && h.wall)){ c = h; break; }
+      if(h && !wire){ wire = true; hitWall(h.wall, 400*dt, null); v.spd *= .97; }        // barbed wire gets crushed
+      v.p.x = clamp(nx, -315, 315); v.p.z = clamp(nz, -315, 315); v.yaw = yw;
+    }
+    if(c){ if(Math.hypot(v.spd, v.lat) > 6){ sfxAt('crash', v.p); shakeAt(v.p, .5); emit(SPARK, v.p.x + Math.sin(v.yaw)*D.len/2, 1, v.p.z + Math.cos(v.yaw)*D.len/2, 16, 0xffd080, 5, .4); } v.spd *= -.25; v.lat = 0; v.drift = false; }
     // up and down: the car follows the ground up a ramp, keeps its climbing speed when the ground drops away (a jump),
     // and falls back with gravity
     { const g = vehGround(v); if(v.vy === undefined){ v.vy = 0; v.air = false; }
@@ -7999,7 +8067,7 @@ function syncSettings(){
   $('sSens').value = S.sens; $('oSens').textContent = (+S.sens).toFixed(1); $('sFov').value = S.fov; $('oFov').textContent = S.fov + '°';
   $('sMusic').checked = !!S.music; $('sMvol').value = S.mvol; $('oMvol').textContent = Math.round(S.mvol*100) + '%'; $('sMvol').disabled = !S.music;
   { const sel = $('sHat'); sel.textContent = ''; for(const h of [{id:'none', name:'Без шапки'}, ...HAT_SHOP.filter(h => hatOwned(h.id))]) sel.append(Object.assign(document.createElement('option'), {value:h.id, textContent:h.name})); }
-  $('sHat').value = hatOwned(S.hat) && HAT_STYLES[S.hat] ? S.hat : 'none'; $('sRhat').checked = !!S.rhat; $('sSnow').checked = !!S.snow;
+  $('sHat').value = hatOwned(S.hat) && HAT_STYLES[S.hat] ? S.hat : 'none'; $('sRhat').checked = !!S.rhat; $('sSnow').checked = !!S.snow; $('sDayNight').checked = S.daynight !== false;
   $('sFp').checked = !!S.fp; $('sShadows').checked = S.shadows; $('sHq').checked = S.hq; $('sSound').checked = S.sound;
   $('qNow').textContent = (QUALS.find(q => q.id === S.q) || {name:'своё'}).name;
   for(const b of $('qSeg').querySelectorAll('button')){ b.classList.toggle('on', b.dataset.q === S.q); b.setAttribute('aria-checked', b.dataset.q === S.q); b.setAttribute('role', 'radio'); }
@@ -8023,6 +8091,7 @@ $('sMvol').oninput = e => { S.mvol = +e.target.value; applySettings(); MUSIC.syn
 $('sHat').onchange = e => { S.hat = e.target.value; applySettings(); applyHats(); sfx('ui'); };
 $('sRhat').onchange = e => { S.rhat = e.target.checked; applySettings(); applyHats(); };
 $('sSnow').onchange = e => { S.snow = e.target.checked; S.q = 'custom'; S.lowres = false; applySettings(); };
+$('sDayNight').onchange = e => { S.daynight = e.target.checked; applySettings(); };
 $('bDefaults').onclick = () => { const l = S.lang; Object.assign(S, DEF); S.lang = l; applySettings(); applyHats(); MUSIC.sync(); sfx('ui'); };
 // interface language: switched right away, without reloading
 LANGS.forEach(([c, n]) => { const o = document.createElement('option'); o.value = c; o.textContent = n; $('sLang').appendChild(o); });
@@ -10642,7 +10711,7 @@ function frame(now){
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
-  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt); worldTick(dt);
+  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt); worldTick(dt); dnTick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
   updateGhost();
