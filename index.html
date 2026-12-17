@@ -1271,7 +1271,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-17d';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-17e';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1530,7 +1530,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 32, 16), new THREE.Shad
   vertexShader:'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader:'uniform float uWar, uFlash, uNight, uDusk; uniform vec3 uWorld, uSun, uMoon; varying vec3 vP; void main(){ float h = vP.y; ' + 'vec3 top = vec3(.42,.55,.70), hor = vec3(.80,.83,.85), gnd = vec3(.78,.80,.82);'
     + ' vec3 c = h > 0. ? mix(hor, top, pow(h, .55)) : mix(hor, gnd, min(1., -h*5.));'
-    + ' float sun = max(0., dot(normalize(vP), uSun)); float sdisc = smoothstep(.99935, .99955, sun); c = mix(c, vec3(1.,.97,.86), sdisc) + vec3(1.,.85,.55)*pow(sun, 900.)*.6*(1. - sdisc) + vec3(1.,.88,.6)*pow(sun, 60.)*.35 + vec3(.25,.2,.1)*pow(sun, 8.)*.4;'
+    + ' float sun = max(0., dot(normalize(vP), uSun)); float sdisc = smoothstep(.9958, .9963, sun); vec3 scol = mix(vec3(1.,.88,.38), vec3(1.,.5,.18), uDusk); c = mix(c, scol*1.15, sdisc) + scol*(pow(sun, 120.)*.55 + pow(sun, 18.)*.22)*(1. - sdisc) + vec3(.25,.2,.1)*pow(sun, 6.)*.35;'
     + ' vec3 wT = vec3(.12,.09,.11), wH = vec3(.95,.40,.16), wG = vec3(.33,.20,.16);'
     + ' vec3 w = h > 0. ? mix(wH, wT, pow(h, .38)) : mix(wH, wG, min(1., -h*5.));'
     + ' float sm = .5 + .5*sin(vP.x*11. + vP.z*6. + sin(vP.z*8. + vP.x*3.)*2.3)*sin(vP.y*17. + vP.x*4. - vP.z*5.);'
