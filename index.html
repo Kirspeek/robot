@@ -338,6 +338,17 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .uprow .dots{color:#ffd23a;letter-spacing:1px;margin-left:auto}
 .uprow .mini:disabled{opacity:.4;cursor:default}
 .sw{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:7px;flex:none;border:1px solid rgba(255,255,255,.25)}
+#a4Dlg{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(5,6,8,.78);backdrop-filter:blur(4px)}
+#a4Dlg[hidden]{display:none}
+#a4Dlg .a4box{width:min(760px,calc(100vw - 24px));text-align:center;color:#eee;display:grid;gap:14px;justify-items:center}
+#a4Dlg h2{margin:0;font-size:28px;letter-spacing:.04em}
+#a4Dlg p{margin:0;color:#bbb;max-width:560px}
+#a4Dlg .a4row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%}
+#a4Dlg .a4card{display:grid;gap:6px;justify-items:center;padding:22px 8px;border-radius:14px;border:1px solid rgba(255,255,255,.18);color:#fff;cursor:pointer;font:inherit}
+#a4Dlg .a4card:hover{border-color:#fff;transform:translateY(-3px)}
+#a4Dlg .a4card i{font-style:normal;font-size:54px}
+#a4Dlg .a4card b{font-size:19px}
+#a4Dlg .a4card small{color:#bbb}
 .sw.big{width:34px;height:22px;border-radius:5px;vertical-align:middle}
 .prof{display:grid;gap:5px;margin:4px 0 12px}
 .prow{display:flex;justify-content:space-between;gap:12px;font:400 13px var(--f-body);color:var(--muted)}
@@ -1272,7 +1283,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-17f';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-17g';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -3507,7 +3518,7 @@ function liftPaint(m){
 }
 // extra armour on the walking robots: shoulder plates, knee and elbow caps, hydraulic rams, exhausts with a glow, an antenna
 function decorate(R){
-  if(!R.legs || !R.legs.length || !R.legs[0].knee || !R.arms || !R.arms.length || R.update || R.gunPose || R.jets) return;
+  if(!R.legs || !R.legs.length || !R.legs[0].knee || !R.arms || !R.arms.length || R.update || R.gunPose || R.jets || R.noDeco) return;
   const r = R.r, h = R.h;
   let paint = 0x6d7068; R.root.traverse(o => { if(paint === 0x6d7068 && o.isMesh && o.material && o.material.color && !(o.material.emissive && o.material.emissive.getHex())) paint = o.material.color.getHex(); });
   const plate = pm(shade(paint, .92), {roughness:.38}), joint = std(0x34383b, .45, .7), chrome = std(0xc9ced2, .18, .9), glow = R.glow[0] || glowM(0x7fe9ff, 1.4);
@@ -4168,6 +4179,14 @@ for(const [skin, name, price, pal] of [
   ['cosmo', 'Космонавт', 1500, {cloth:0xeeeeea, clothD:0xd5d5d0, vest:0xcfcfca, olive:0x2a5ad8, rubber:0xbdbdb8, boot:0x9a9a96, face:1, hat:'space'}],
   ['cossack', 'Козак', 700, {cloth:0xf2ede2, clothD:0xe6dfcf, pants:0x2a4ea8, vest:0xb3262a, olive:0xd9b13a, rubber:0x4a2414, boot:0xa3261b, face:1, hat:'oseledets', skin:0xe2b289, cossack:1}]
 ]) CHARS.push({name, desc:'автомат', make:() => mkSoldier(pal), hp:CHARS[0].hp, w:CHARS[0].w, human:true, skin, price});
+// the A4 skins: not sold, given for beating all three A4 maps (see a4Done)
+for(const [skin, name, pal] of [
+  ['a4vlad', 'Влад Бумага', {cloth:0xf2f2f2, clothD:0xdcdcdc, pants:0x26262a, vest:0xf2f2f2, olive:0x2a6ad8, rubber:0x1a1a1a, boot:0xf0f0f0, face:1, hat:'cap', hatC:0x1a1a1a, skin:0xe8bc94}],
+  ['a4glent', 'Глент', {cloth:0x2a2a2e, clothD:0x222226, pants:0x3a4a6a, vest:0x2a2a2e, olive:0xff8a1a, rubber:0x1a1a1a, boot:0x2a2a2e, face:1, hat:'cap', hatC:0xff8a1a, skin:0xe6b890}],
+  ['a4kob', 'Кобяков', {cloth:0xc8242a, clothD:0xa81e22, pants:0x1a1a1a, vest:0xc8242a, olive:0xf2f2f2, rubber:0x1a1a1a, boot:0xf2f2f2, face:1, hat:'cap', hatC:0x1a1a1a, skin:0xe2b48c}]
+]) CHARS.push({name, desc:'автомат', make:() => mkSoldier(pal), hp:CHARS[0].hp, w:CHARS[0].w, human:true, skin, price:1, a4:true});
+// an A4 skin is listed only once the A4 code is entered (or it is already won)
+const a4Hidden = i => CHARS[i].a4 && !store.get('forpost.a4') && !ownsChar(i);
 const HUMANS = CHARS.map((c, i) => c.human ? i : -1).filter(i => i >= 0);
 const ECO_OWN = () => ECO.skins;   // ECO is declared just below; this is only called later
 const ownsChar = i => !!CHARS[i] && CHARS[i].human && (!CHARS[i].price || ECO_OWN().includes(CHARS[i].skin));
@@ -4852,9 +4871,11 @@ function renderShop(){
     box.append(mk('p', 'note', 'Каждое улучшение: урон +12%, скорострельность +8%, магазин +15%, перезарядка −8%. До 5 уровней каждого. Купленное оружие можно прокачать, когда оно у вас есть.'));
   } else if(SHOP_TAB === 'skins'){
     for(const ci of HUMANS){
-      const c = CHARS[ci], has = ownsChar(ci), on = cur === ci, it = card(c.name, has ? (on ? 'надет' : 'куплен') : 'человек в своей форме', on);
+      if(a4Hidden(ci)) continue;
+      const c = CHARS[ci], has = ownsChar(ci), on = cur === ci, it = card(c.name, has ? (on ? 'надет' : 'куплен') : c.a4 ? 'скин из серии А4' : 'человек в своей форме', on);
       const view = mk('canvas', 'skinpic'); view.width = 160; view.height = 200; it.insertBefore(view, it.firstChild); skinPic(ci, view);
-      if(!has) it.append(shopBtn(`Купить за ${fmtMc(c.price)}`, () => { if(buy(c.price, 'скин «' + c.name + '»')){ ECO.skins.push(c.skin); ecoSave(); pilotOut(false); setCharacter(ci); renderShop(); } }, 'primary', ECO.mc < c.price));
+      if(!has && c.a4) it.append(mk('p', 'note', '🔒 Награда: пройдите все три карты А4 (Cartoon Cat, Cartoon Dog, Сиреноголовый)'));
+      else if(!has) it.append(shopBtn(`Купить за ${fmtMc(c.price)}`, () => { if(buy(c.price, 'скин «' + c.name + '»')){ ECO.skins.push(c.skin); ecoSave(); pilotOut(false); setCharacter(ci); renderShop(); } }, 'primary', ECO.mc < c.price));
       else it.append(shopBtn(on ? 'Надет ✓' : 'Надеть', () => { pilotOut(false); setCharacter(ci); renderShop(); }, on ? '' : 'primary', on));
     }
     box.append(mk('p', 'note', 'Скины только украшают: здоровье и оружие у всех одинаковые. Другие игроки видят ваш скин.'));
@@ -6158,7 +6179,11 @@ const ETYPES = {
   // the boss of the radioactive world (wave 20): bigger, green, poisons everything near him and sends out radiation blasts
   boss2:  {c:-1, name:'Радиоактивный Колосс', make:() => mkBossX(1.65, 0x5aff2a, 'toxic'), rk:[4, 130, 5], hp:6500, speed:2.3, dmg:190, rate:.55, range:4, melee:true, reward:3000, parts:400, splash:5, boss:true, power:'toxic', glow:0x5aff2a},
   // the boss of the lava world (wave 30 and every 10th after): the biggest, leaves burning lava behind and calls meteors down on the players
-  boss3:  {c:-1, name:'Лавовый Колосс', make:() => mkBossX(1.85, 0xff5a10, 'lava'), rk:[6, 160, 5.5], hp:9500, speed:2.4, dmg:240, rate:.6, range:4.4, melee:true, reward:5000, parts:700, splash:5.5, boss:true, power:'lava', glow:0xff5a10}
+  boss3:  {c:-1, name:'Лавовый Колосс', make:() => mkBossX(1.85, 0xff5a10, 'lava'), rk:[6, 160, 5.5], hp:9500, speed:2.4, dmg:240, rate:.6, range:4.4, melee:true, reward:5000, parts:700, splash:5.5, boss:true, power:'lava', glow:0xff5a10},
+  // the A4 maps: one of these comes instead of the Colossus on the 10th wave
+  a4cat:  {c:-1, name:'Cartoon Cat', make:() => mkToon('cat'), hp:4800, speed:3.1, dmg:150, rate:.6, range:4.6, melee:true, reward:1500, parts:200, splash:4, boss:true, glow:0xffffff, a4:'cat'},
+  a4dog:  {c:-1, name:'Cartoon Dog', make:() => mkToon('dog'), hp:5200, speed:3.4, dmg:140, rate:.65, range:4.6, melee:true, reward:1500, parts:200, splash:4, boss:true, glow:0xffffff, a4:'dog'},
+  a4siren:{c:-1, name:'Сиреноголовый', make:mkSiren, hp:6000, speed:2.7, dmg:170, rate:.5, range:5.6, melee:true, reward:1800, parts:250, splash:5, boss:true, glow:0xffffff, a4:'siren'},
 };
 function mkBossX(k, col, kind){
   const R = CHARS[6].make(), h0 = R.h, r0 = R.r;
@@ -6175,6 +6200,48 @@ function mkBossX(k, col, kind){
       const t = new THREE.Mesh(new THREE.ConeGeometry(.07*sc, .26*sc, 5), em); t.position.set(0, .22*sc, 0); sp.add(t); }
   }
   return R;
+}
+// ---------- the A4 maps' bosses: tall, thin, black cartoon creatures with a huge white grin, and a gaunt giant with two sirens for a head ----------
+function mkToon(kind){
+  const dog = kind === 'dog';
+  const R = biped({hipX:.34, hipY:3.4, thighL:1.6, shinL:1.6, shX:.64, shY:5.5, armL:1.95, headY:6.05});
+  const {B, C, S} = R.k;
+  const blk = std(0x0c0c0e, .9, 0), wht = std(0xf4f4f0, .5, 0, {emissive:0xffffff, emissiveIntensity:.95}), pup = std(0x050505, .6, 0);
+  for(const m of [blk, pup]) m.userData.lifted = 1;
+  for(const L of R.legs){ C(.14, .1, 1.6, blk, 0, -.8, 0, L.hip); S(.13, blk, 0, 0, 0, L.knee); C(.1, .08, 1.6, blk, 0, -.8, 0, L.knee); S(.24, wht, 0, -1.62, .14, L.knee, 1, .6, 1.7); }
+  S(.38, blk, 0, 3.55, 0, undefined, 1, .8, .8); S(.5, blk, 0, 4.75, 0, undefined, .85, 1.7, .62); C(.1, .1, .7, blk, 0, 5.75, 0);
+  for(const A of R.arms){ S(.15, blk, 0, 0, 0, A.sh); C(.1, .08, 1.95, blk, 0, -.97, 0, A.sh); S(.11, blk, 0, 0, 0, A.el); C(.08, .07, 1.95, blk, 0, -.97, 0, A.el);
+    S(.3, wht, 0, -2.05, 0, A.el, 1, 1.15, .75); for(const f of [-.14, 0, .14]) C(.06, .05, .35, wht, f, -2.35, 0, A.el); }
+  const h = R.head;
+  if(dog){
+    S(.62, blk, 0, .4, 0, h, 1.05, .95, 1); S(.42, blk, 0, .18, .72, h, .95, .8, 1.5); S(.14, blk, 0, .32, 1.34, h);
+    for(const s_ of [-1, 1]){ B(.24, .95, .1, blk, s_*.62, .05, -.05, h, 0, 0, s_*.25); S(.22, wht, s_*.24, .68, .5, h, 1, 1.35, .5); S(.085, pup, s_*.24, .66, .6, h); }
+    B(.86, .2, .08, wht, 0, .02, 1.12, h, 0, 0, 0); for(const s_ of [-1, 1]) B(.4, .18, .08, wht, s_*.52, .14, .95, h, 0, s_*.6, s_*.35);
+    for(let x = -.4; x <= .41; x += .1) B(.02, .2, .1, pup, x, .02, 1.14, h);
+  } else {
+    S(.72, blk, 0, .4, 0, h, 1.25, 1, .95);
+    for(const s_ of [-1, 1]){ C(0, .3, .7, blk, s_*.55, 1.1, 0, h, 0, 0, -s_*.35, 4); S(.27, wht, s_*.32, .58, .58, h, 1, 1.35, .5); S(.1, pup, s_*.32, .55, .7, h); }
+    B(1.0, .28, .1, wht, 0, .05, .7, h); for(const s_ of [-1, 1]) B(.42, .24, .1, wht, s_*.62, .2, .58, h, 0, s_*.55, s_*.4);
+    for(let x = -.45; x <= .46; x += .1) B(.02, .28, .11, pup, x, .05, .72, h);
+    C(.07, .04, 2.2, blk, 0, 3.9, -.9, undefined, -.9);
+  }
+  R.noDeco = true;
+  return finish(R, {h:7, r:1.1, armSwing:.55, legSwing:.6, kneeBend:.7, elBase:-.35, reach:1.4});
+}
+function mkSiren(){
+  const R = biped({hipX:.3, hipY:4.4, thighL:2.1, shinL:2.1, shX:.6, shY:7.3, armL:2.4, headY:7.85});
+  const {B, C, S} = R.k;
+  const skin = std(0x6e5040, .95, 0), rib = std(0x4a3226, .95, 0), pole = std(0x6a6e72, .4, .8), horn = std(0x8a8e92, .35, .7), mouth = std(0x080808, .9, 0);
+  for(const m of [skin, rib, mouth]) m.userData.lifted = 1;
+  for(const L of R.legs){ C(.15, .11, 2.1, skin, 0, -1.05, 0, L.hip); S(.15, rib, 0, 0, 0, L.knee); C(.11, .08, 2.1, skin, 0, -1.05, 0, L.knee); B(.24, .12, .6, skin, 0, -2.12, .18, L.knee); }
+  S(.34, skin, 0, 4.5, 0, undefined, 1, .8, .7); C(.16, .14, 1.6, skin, 0, 5.4, 0); S(.48, skin, 0, 6.6, 0, undefined, .9, 1.5, .55);
+  for(let y = 6.1; y < 7.2; y += .22) B(.82, .05, .5, rib, 0, y, .03);
+  for(const A of R.arms){ S(.14, skin, 0, 0, 0, A.sh); C(.1, .08, 2.4, skin, 0, -1.2, 0, A.sh); S(.11, rib, 0, 0, 0, A.el); C(.08, .06, 2.4, skin, 0, -1.2, 0, A.el);
+    for(const f of [-.1, -.03, .04, .11]) C(.025, .015, .6, skin, f, -2.65, 0, A.el); }
+  const h = R.head; C(.08, .08, 1.7, pole, 0, .6, 0, h); B(1.4, .12, .12, pole, 0, 1.35, 0, h);
+  for(const s_ of [-1, 1]){ C(.14, .36, .75, horn, s_*.55, 1.55, .25, h, HALF_PI); C(.3, .3, .04, mouth, s_*.55, 1.55, .63, h, HALF_PI); C(.1, .1, .4, pole, s_*.55, 1.45, -.15, h, HALF_PI); }
+  R.noDeco = true;
+  return finish(R, {h:9.6, r:1.2, armSwing:.4, legSwing:.5, kneeBend:.55, elBase:-.25, reach:1.6});
 }
 function mkBoss(){
   const R = CHARS[6].make(), k = 1.4;
@@ -6207,6 +6274,7 @@ function waveList(n){
   // lighter rounds: about a third fewer robots in every wave
   L.length = Math.max(3, Math.round(L.length*WAVE_N));
   // every 10th wave: practically only the mini-boss, with two light scouts at his side
+  if(n === 10 && A4.map && !NET.guest) return ['a4' + A4.map, 'scout', 'scout'];
   if(n % 10 === 0) return n >= 30 ? ['boss3', 'red', 'red', 'guard', 'guard'] : n === 20 ? ['boss2', 'guard', 'guard', 'scout', 'scout'] : ['boss', 'scout', 'scout'];
   return L;
 }
@@ -6973,7 +7041,7 @@ function explode(pt, rad, dmg, src, safe){
 }
 // the mini-boss goes up in a big blast (only for show: it hurts no one) and leaves nothing behind
 function bossDown(e){
-  qAdd('boss');
+  qAdd('boss'); if(e.T.a4) setTimeout(() => a4Done(e.T.a4), 2500);
   const pt = new THREE.Vector3(e.p.x, e.R.h*.4, e.p.z);
   burst(pt.x, pt.y, pt.z, 90, e.T.glow || 0xb44bff, 12, 1.6); burst(pt.x, pt.y, pt.z, 60, 0xff9a3a, 9, 1.2); emit(PUFF, pt.x, pt.y, pt.z, 30, 0x45424c, 4, 3, -0.6, 1);
   boomLight.position.copy(pt); boomLight.intensity = 5; sfxAt('boom', pt); shakeAt(pt, 1); if(NET.host) netFx(1, pt);
@@ -7692,8 +7760,8 @@ function sfx(kind, vol = 1){
 // ---------- menu ----------
 function updateCharUI(){
   $('charName').textContent = CHARS[cur].name;
-  $('charList').innerHTML = HUMANS.map(i => { const c = CHARS[i], own = ownsChar(i);
-    return `<button class="chr${i === cur ? ' on' : ''}${own ? '' : ' lock'}" data-i="${i}"><b>${c.name}</b><small>${own ? (i === cur ? 'надет' : 'надеть') : '🔒 ' + c.price + ' ₴ — купить в магазине'}</small></button>`; }).join('');
+  $('charList').innerHTML = HUMANS.filter(i => !a4Hidden(i)).map(i => { const c = CHARS[i], own = ownsChar(i);
+    return `<button class="chr${i === cur ? ' on' : ''}${own ? '' : ' lock'}" data-i="${i}"><b>${c.name}</b><small>${own ? (i === cur ? 'надет' : 'надеть') : c.a4 ? '🔒 награда за карты А4' : '🔒 ' + c.price + ' ₴ — купить в магазине'}</small></button>`; }).join('');
 }
 $('charList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; const i = +b.dataset.i; if(!ownsChar(i)){ sfx('ui'); openShop('skins'); return; } pilotOut(false); setCharacter(i); sfx('ui'); };
 $('bChar').onclick = () => { sfx('ui'); showPanel('pChar'); };
@@ -7738,6 +7806,7 @@ function startPlay(){
   if(!$('pushAsk').hidden || !$('phoneAsk').hidden) return;
   document.documentElement.classList.add('playing');     // «turn the phone» only while playing; the menu and the video feed work upright
   if(!$('nickDlg').hidden){ $('nickIn').focus(); return; }
+  if(!started && store.get('forpost.a4') && !A4.chosen && !NET.guest && !AR.on){ a4Choose(); return; }
   if(document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();     // keys go to the game, not to a field left in the menu
   if(G.phase === 'over'){ if(NET.guest) netSend({t:'again'}); else { newGame(); return; } }
   const first = !started;
@@ -10810,7 +10879,7 @@ function frame(now){
   if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
-  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt); worldTick(dt); dnTick(dt); wskTick(dt);
+  updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt); worldTick(dt); dnTick(dt); wskTick(dt); a4Tick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
   updateGhost();
@@ -11664,9 +11733,47 @@ function renderChat(){
   log.scrollTop = log.scrollHeight;
 }
 
+// ---------- A4: after the code, «Играть» offers three maps; each brings its own creature instead of the 10th wave's Colossus.
+// Beat all three and the A4 skins are yours ----------
+const A4 = {map:'', chosen:false, wail:4};
+const A4_MAPS = [{id:'cat', name:'Cartoon Cat', ic:'🐱', c:'#2a2a2e'}, {id:'dog', name:'Cartoon Dog', ic:'🐶', c:'#3a2a1e'}, {id:'siren', name:'Сиреноголовый', ic:'📢', c:'#4a3226'}];
+const a4DoneList = () => { const d = store.get('forpost.a4done'); return Array.isArray(d) ? d : []; };
+function a4Choose(){
+  let el = $('a4Dlg');
+  if(!el){ el = document.createElement('div'); el.id = 'a4Dlg'; document.body.appendChild(el);
+    el.onclick = e => { const b = e.target.closest('[data-a4]'); if(!b) return; sfx('ui'); A4.map = b.dataset.a4 === 'none' ? '' : b.dataset.a4; A4.chosen = true; el.hidden = true; startPlay(); }; }
+  const done = a4DoneList();
+  el.innerHTML = '<div class="a4box"><h2>Выберите карту А4</h2><p>На 10-й волне вместо Колосса придёт персонаж карты. Пройдите все три — получите скины Влада Бумаги, Глента и Кобякова.</p><div class="a4row">'
+    + A4_MAPS.map(m => `<button class="a4card" data-a4="${m.id}" style="background:linear-gradient(160deg,${m.c},#0b0b0d)"><i>${m.ic}</i><b>${m.name}</b><small>${done.includes(m.id) ? '✓ пройдена' : 'босс 10-й волны'}</small></button>`).join('')
+    + '</div><button class="mini" data-a4="none">Обычная игра</button></div>';
+  el.hidden = false;
+}
+function a4Done(id){
+  const d = a4DoneList(); if(!d.includes(id)){ d.push(id); store.set('forpost.a4done', d); }
+  const m = A4_MAPS.find(x => x.id === id);
+  if(A4_MAPS.every(x => d.includes(x.id))){
+    const add = ['a4vlad', 'a4glent', 'a4kob'].filter(k => !ECO.skins.includes(k));
+    if(add.length){ ECO.skins.push(...add); ecoSave(); updateCharUI(); sfx('ui');
+      banner('Все карты А4 пройдены!', 'Новые скины: Влад Бумага, Глент и Кобяков (Персонаж или Магазин → Скины)'); return; }
+  }
+  banner(`Карта «${m ? m.name : id}» пройдена!`, `Пройдено карт А4: ${d.length} из 3`);
+}
+// Сиреноголовый wails now and then: a rising and falling siren, louder the closer he is
+function a4Tick(dt){
+  const e = enemies.find(u => u.T.a4 === 'siren' && !u.dead); if(!e || !S.sound) return;
+  A4.wail -= dt; if(A4.wail > 0) return; A4.wail = rr(7, 12);
+  const d = Math.hypot(e.p.x - P.pos.x, e.p.z - P.pos.z), vol = clamp(1 - d/180, .08, 1)*.16;
+  try { const ac = audioCtx(), t = ac.currentTime, g = ac.createGain(), o = ac.createOscillator(), o2 = ac.createOscillator();
+    o.type = 'sawtooth'; o2.type = 'square'; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .4); g.gain.setValueAtTime(vol, t + 3.2); g.gain.exponentialRampToValueAtTime(.0001, t + 4);
+    for(const [x, k] of [[o, 1], [o2, 1.01]]){ x.frequency.setValueAtTime(380*k, t); x.frequency.linearRampToValueAtTime(820*k, t + 1.3); x.frequency.linearRampToValueAtTime(420*k, t + 2.6); x.frequency.linearRampToValueAtTime(780*k, t + 3.8);
+      x.connect(g); x.start(t); x.stop(t + 4.1); }
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200; g.connect(lp); lp.connect(ac.destination);
+  } catch(err){}
+}
+
 // ---------- codes ----------
 // The game keeps only a SHA-256 fingerprint of each code, so the code itself is nowhere in the page or on GitHub.
-const CODES = {'d44ab7456ac52b903c438a0d49d3f8b27b6e9d0a0da7a69c1624c3dcdc483960':'admin', 'ec5ae6d529e3846d92561137d74abc3098650d9915d30d0ce3df2d415a6d0760':'suit'};
+const CODES = {'d44ab7456ac52b903c438a0d49d3f8b27b6e9d0a0da7a69c1624c3dcdc483960':'admin', 'ec5ae6d529e3846d92561137d74abc3098650d9915d30d0ce3df2d415a6d0760':'suit', '810422384df285807347ebacfae7010629324e7edbebe2b147d2a63f73d26a16':'a4', 'c973269bc877f09f41078831e9a93b42867108205286a9777a83a795c5119f66':'a4', '7244d142ab42a76128a64bbd436ec85c9eeb99726f8f91b8c5d4cb26f8b5f204':'a4', 'de10021989fbf6220fde8c940a687223a3e4f89414a7e66486947f6377f52f8b':'a4'};
 async function codeTry(){
   const inp = $('codeIn'), v = inp.value.trim(); inp.value = '';
   if(!v) return;
@@ -11674,6 +11781,11 @@ async function codeTry(){
   try { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('robot-vs-people:' + v))); h = Array.from(d, b => b.toString(16).padStart(2, '0')).join(''); } catch(e){}
   const what = CODES[h];
   if(what === 'admin'){ store.set('forpost.admin', 1); const ok = await modUnlock(v); toast(ok ? 'Режим модератора включён: можно одобрять загруженные видео и удалять любые' : 'Режим модератора включён'); sfx('ui'); vidMeta(); return; }
+  if(what === 'a4'){
+    store.set('forpost.a4', 1); A4.chosen = false; updateCharUI(); sfx('ui');
+    banner('Код А4', 'Нажмите «Играть» и выберите карту: Cartoon Cat, Cartoon Dog или Сиреноголовый');
+    toast('Код принят: открыты карты А4. Пройдите все три — получите скины Влада Бумаги, Глента и Кобякова'); return;
+  }
   if(what === 'suit'){
     store.set('forpost.suit', 1); updateCharUI();
     const i = CHARS.findIndex(c => c.secret); if(i >= 0) setCharacter(i);
