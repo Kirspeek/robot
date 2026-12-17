@@ -1093,8 +1093,8 @@ nav{gap:12px}
       <label class="chk">Шапки Деда Мороза на роботах <input type="checkbox" id="sRhat"></label>
       <label class="chk">Снегопад <input type="checkbox" id="sSnow"></label>
       <label class="chk">Смена дня и ночи <input type="checkbox" id="sDayNight"></label>
-      <div class="set adm"><span class="top">Код администратора</span>
-        <div class="crnew"><input class="txt" id="admCode" type="password" inputmode="numeric" maxlength="16" autocomplete="off" aria-label="Код администратора" placeholder="Код"><button class="btn" id="bAdm" type="button">Ввести</button></div>
+      <div class="set adm"><span class="top">Код</span>
+        <div class="crnew"><input class="txt" id="admCode" type="text" inputmode="text" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Код" placeholder="Введите код, например А4"><button class="btn" id="bAdm" type="button">Ввести</button></div>
         <div class="crnew" id="admWave" hidden><input class="txt" id="admN" type="number" inputmode="numeric" min="1" max="500" value="10" aria-label="Номер волны"><button class="btn" id="bAdmGo" type="button">Начать волну</button></div>
       </div>
       <div class="row"><button class="btn" id="bDefaults">По умолчанию</button><button class="btn back">Назад</button></div>
@@ -1283,7 +1283,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-17g';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-17h';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -8174,12 +8174,15 @@ async function admOk(code){
 }
 function admUI(){ $('admWave').hidden = !store.get('forpost.admin'); }
 admUI();
+// one field for every code: the administrator's code, and the game's codes (А4 and the others, see codeTry)
 $('bAdm').onclick = async () => {
-  const ok = await admOk($('admCode').value); $('admCode').value = '';
-  if(!ok){ sfx('err'); toast('Неверный код', true); return; }
+  const v = $('admCode').value; const ok = await admOk(v); $('admCode').value = '';
+  if(!ok){ codeTry(v); return; }
   store.set('forpost.admin', 1); admUI(); sfx('tick'); toast('Код принят: можно начать любую волну');
 };
 $('admCode').onkeydown = e => { e.stopPropagation(); if(e.key === 'Enter') $('bAdm').click(); };
+// on a phone the keyboard must not cover the field: bring it to the middle of the screen once the keyboard is up
+$('admCode').onfocus = () => setTimeout(() => { try { $('admCode').scrollIntoView({block:'center', behavior:'smooth'}); } catch(e){} }, 350);
 $('admN').onkeydown = e => { e.stopPropagation(); if(e.key === 'Enter') $('bAdmGo').click(); };
 $('bAdmGo').onclick = () => {
   if(!store.get('forpost.admin')) return;
@@ -11774,12 +11777,13 @@ function a4Tick(dt){
 // ---------- codes ----------
 // The game keeps only a SHA-256 fingerprint of each code, so the code itself is nowhere in the page or on GitHub.
 const CODES = {'d44ab7456ac52b903c438a0d49d3f8b27b6e9d0a0da7a69c1624c3dcdc483960':'admin', 'ec5ae6d529e3846d92561137d74abc3098650d9915d30d0ce3df2d415a6d0760':'suit', '810422384df285807347ebacfae7010629324e7edbebe2b147d2a63f73d26a16':'a4', 'c973269bc877f09f41078831e9a93b42867108205286a9777a83a795c5119f66':'a4', '7244d142ab42a76128a64bbd436ec85c9eeb99726f8f91b8c5d4cb26f8b5f204':'a4', 'de10021989fbf6220fde8c940a687223a3e4f89414a7e66486947f6377f52f8b':'a4'};
-async function codeTry(){
-  const inp = $('codeIn'), v = inp.value.trim(); inp.value = '';
-  if(!v) return;
-  let h = '';
-  try { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('robot-vs-people:' + v))); h = Array.from(d, b => b.toString(16).padStart(2, '0')).join(''); } catch(e){}
-  const what = CODES[h];
+async function codeTry(raw){
+  const v = String(raw ?? '').trim(); if(!v) return;
+  // the same code in Latin or Cyrillic letters, big or small, with or without spaces
+  const LAT = {'А':'A', 'В':'B', 'Е':'E', 'К':'K', 'М':'M', 'Н':'H', 'О':'O', 'Р':'P', 'С':'C', 'Т':'T', 'Х':'X', 'У':'Y'};
+  const norm = v.replace(/\s+/g, '').toUpperCase().replace(/[АВЕКМНОРСТХУ]/g, c => LAT[c]);
+  const hash = async x => { try { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('robot-vs-people:' + x))); return Array.from(d, b => b.toString(16).padStart(2, '0')).join(''); } catch(e){ return ''; } };
+  const what = CODES[await hash(v)] || CODES[await hash(norm)];
   if(what === 'admin'){ store.set('forpost.admin', 1); const ok = await modUnlock(v); toast(ok ? 'Режим модератора включён: можно одобрять загруженные видео и удалять любые' : 'Режим модератора включён'); sfx('ui'); vidMeta(); return; }
   if(what === 'a4'){
     store.set('forpost.a4', 1); A4.chosen = false; updateCharUI(); sfx('ui');
