@@ -340,11 +340,13 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .sw{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:7px;flex:none;border:1px solid rgba(255,255,255,.25)}
 #a4Dlg{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(5,6,8,.78);backdrop-filter:blur(4px)}
 #a4Dlg[hidden]{display:none}
-#a4Dlg .a4box{width:min(760px,calc(100vw - 24px));text-align:center;color:#eee;display:grid;gap:14px;justify-items:center}
+#a4Dlg .a4box{width:min(860px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;text-align:center;color:#eee;display:grid;gap:14px;justify-items:center}
 #a4Dlg h2{margin:0;font-size:28px;letter-spacing:.04em}
 #a4Dlg p{margin:0;color:#bbb;max-width:560px}
-#a4Dlg .a4row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%}
-#a4Dlg .a4card{display:grid;gap:6px;justify-items:center;padding:22px 8px;border-radius:14px;border:1px solid rgba(255,255,255,.18);color:#fff;cursor:pointer;font:inherit}
+#a4Dlg .a4row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:100%}
+@media (max-width:640px){#a4Dlg .a4row{grid-template-columns:repeat(2,1fr)}}
+#a4Dlg .a4card canvas{width:100%;max-width:150px;aspect-ratio:200/240;border-radius:10px;display:block}
+#a4Dlg .a4card{display:grid;gap:6px;justify-items:center;padding:10px 8px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.18);color:#fff;cursor:pointer;font:inherit}
 #a4Dlg .a4card:hover{border-color:#fff;transform:translateY(-3px)}
 #a4Dlg .a4card i{font-style:normal;font-size:54px}
 #a4Dlg .a4card b{font-size:19px}
@@ -1283,7 +1285,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-17h';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-17i';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -11739,17 +11741,49 @@ function renderChat(){
 // ---------- A4: after the code, «Играть» offers three maps; each brings its own creature instead of the 10th wave's Colossus.
 // Beat all three and the A4 skins are yours ----------
 const A4 = {map:'', chosen:false, wail:4};
-const A4_MAPS = [{id:'cat', name:'Cartoon Cat', ic:'🐱', c:'#2a2a2e'}, {id:'dog', name:'Cartoon Dog', ic:'🐶', c:'#3a2a1e'}, {id:'siren', name:'Сиреноголовый', ic:'📢', c:'#4a3226'}];
+const A4_MAPS = [{id:'cat', name:'Cartoon Cat', c:'#2a2a2e', bg:0x161a26, gnd:0x23262a}, {id:'dog', name:'Cartoon Dog', c:'#3a2a1e', bg:0x231912, gnd:0x2a221c},
+  {id:'siren', name:'Сиреноголовый', c:'#4a3226', bg:0x2a2118, gnd:0x3a3022}];
+const A4_NONE = {id:'none', name:'Обычный мир', c:'#2f4a2a', bg:0x7fa3c4, gnd:0xe8edf0};
+// a picture of each map: its 10th-wave boss drawn from his model, at night for the A4 maps, on a snowy day for the usual world
+const A4PIC = new Map();
+function a4Pic(m, cv){
+  let img = A4PIC.get(m.id);
+  if(!img){
+    try {
+      const R = m.id === 'cat' ? mkToon('cat') : m.id === 'dog' ? mkToon('dog') : m.id === 'siren' ? mkSiren() : mkBoss();
+      if(R.hat) R.hat.visible = false;
+      if(m.id === 'none') for(const g of R.glow){ g.color.setHex(0xb44bff); g.emissive.setHex(0xb44bff); }
+      const W = 200, H = 240, day = m.id === 'none', h = R.h, sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W/H, .1, 200);
+      sc.add(new THREE.HemisphereLight(day ? 0xffffff : 0xa8b8e0, day ? 0x8a9098 : 0x302a26, day ? 1.1 : .85));
+      const l = new THREE.DirectionalLight(day ? 0xfff1dc : 0xc8d4ff, day ? 1.2 : .7); l.position.set(3, 5, 4); sc.add(l);
+      const gnd = new THREE.Mesh(new THREE.CircleGeometry(h*3, 40), new THREE.MeshStandardMaterial({color:m.gnd, roughness:1, defines:{NOSNOW:''}})); gnd.rotation.x = -HALF_PI; sc.add(gnd);
+      sc.add(R.root); R.root.position.set(0, 0, 0); R.root.rotation.set(0, .4, 0); R.root.traverse(o => o.layers.set(0)); animateRig(R, 0, 0, 0, 0, false, 0);
+      cam.position.set(0, h*.62, h*2.05); cam.lookAt(0, h*.5, 0);
+      const sz = renderer.getSize(new THREE.Vector2()), pr = renderer.getPixelRatio(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+      const fog = sc.fog; renderer.setPixelRatio(1); renderer.setSize(W, H, false); renderer.setClearColor(m.bg, 1); renderer.render(sc, cam);
+      img = document.createElement('canvas'); img.width = W; img.height = H; const g = img.getContext('2d'); g.drawImage(renderer.domElement, 0, 0, W, H, 0, 0, W, H);
+      renderer.setClearColor(cc, ca); renderer.setPixelRatio(pr); renderer.setSize(sz.x, sz.y, false); resize();
+      // the moon over the A4 maps, the sun over the usual one, and a soft dark edge
+      g.save(); g.globalCompositeOperation = 'screen'; const gx = W*.17, gy = H*.12, rg = g.createRadialGradient(gx, gy, 0, gx, gy, 34);
+      rg.addColorStop(0, day ? 'rgba(255,236,170,1)' : 'rgba(230,236,255,1)'); rg.addColorStop(.32, day ? 'rgba(255,220,120,.9)' : 'rgba(200,210,240,.85)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = rg; g.fillRect(0, 0, W, H); g.restore();
+      const vg = g.createRadialGradient(W/2, H/2, H*.3, W/2, H/2, H*.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.55)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+      A4PIC.set(m.id, img);
+    } catch(e){ return; }
+  }
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+}
 const a4DoneList = () => { const d = store.get('forpost.a4done'); return Array.isArray(d) ? d : []; };
 function a4Choose(){
   let el = $('a4Dlg');
   if(!el){ el = document.createElement('div'); el.id = 'a4Dlg'; document.body.appendChild(el);
     el.onclick = e => { const b = e.target.closest('[data-a4]'); if(!b) return; sfx('ui'); A4.map = b.dataset.a4 === 'none' ? '' : b.dataset.a4; A4.chosen = true; el.hidden = true; startPlay(); }; }
   const done = a4DoneList();
-  el.innerHTML = '<div class="a4box"><h2>Выберите карту А4</h2><p>На 10-й волне вместо Колосса придёт персонаж карты. Пройдите все три — получите скины Влада Бумаги, Глента и Кобякова.</p><div class="a4row">'
-    + A4_MAPS.map(m => `<button class="a4card" data-a4="${m.id}" style="background:linear-gradient(160deg,${m.c},#0b0b0d)"><i>${m.ic}</i><b>${m.name}</b><small>${done.includes(m.id) ? '✓ пройдена' : 'босс 10-й волны'}</small></button>`).join('')
-    + '</div><button class="mini" data-a4="none">Обычная игра</button></div>';
+  el.innerHTML = '<div class="a4box"><h2>Выберите карту</h2><p>На 10-й волне вместо Колосса придёт персонаж карты, в обычном мире — Колосс. Пройдите все три — получите скины Влада Бумаги, Глента и Кобякова.</p><div class="a4row">'
+    + [...A4_MAPS, A4_NONE].map(m => `<button class="a4card" data-a4="${m.id}" style="background:linear-gradient(160deg,${m.c},#0b0b0d)"><canvas width="200" height="240" data-pic="${m.id}"></canvas><b>${m.name}</b><small>${m.id === 'none' ? 'Колосс, как всегда' : done.includes(m.id) ? '✓ пройдена' : 'босс 10-й волны'}</small></button>`).join('')
+    + '</div></div>';
   el.hidden = false;
+  for(const m of [...A4_MAPS, A4_NONE]){ const cv = el.querySelector(`[data-pic="${m.id}"]`); if(cv) a4Pic(m, cv); }
 }
 function a4Done(id){
   const d = a4DoneList(); if(!d.includes(id)){ d.push(id); store.set('forpost.a4done', d); }
