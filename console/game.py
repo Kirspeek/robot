@@ -1833,8 +1833,10 @@ def build(path=os.path.join(HERE, 'robot.nes')):
         prg[a - 0xC000] = v
         if a < 0xFFFA:
             top = max(top, a)
-    header = b'NES\x1a' + bytes([1, 1, 0x01, 0x00]) + bytes(8)   # 1×16 KB code, 1×8 KB graphics, mapper 0, vertical mirroring
-    rom = header + bytes(prg) + chr_bank()
+    # 32 KB of code: the same 16 KB bank in both halves ($8000 and $C000). A stock emulator that loads only one half still
+    # finds the code and the reset vectors where it looks, so the game boots everywhere instead of jumping into empty memory
+    header = b'NES\x1a' + bytes([2, 1, 0x01, 0x00]) + bytes(8)   # 2×16 KB code, 1×8 KB graphics, mapper 0, vertical mirroring
+    rom = header + bytes(prg) + bytes(prg) + chr_bank()
     with open(path, 'wb') as f:
         f.write(rom)
     return path, syms, top
