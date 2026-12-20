@@ -22,7 +22,7 @@ function rtcPeer(onRemote){
   return pc;
 }
 async function makeOffer(pc){ await pc.setLocalDescription(await pc.createOffer()); await iceDone(pc); return pc.localDescription.sdp; }
-async function makeAnswer(pc, sdp){ await pc.setRemoteDescription({type:'offer', sdp}); await pc.setLocalDescription(await pc.createAnswer()); await iceDone(pc); return pc.localDescription.sdp; }
+async function makeAnswer(pc, sdp, prep){ await pc.setRemoteDescription({type:'offer', sdp}); if(prep) await prep(); await pc.setLocalDescription(await pc.createAnswer()); await iceDone(pc); return pc.localDescription.sdp; }
 // sound from a stranger or a stream: plays after a tap; if the browser blocks it, a button shows
 function playInto(room, remote){
   const a = remote.getAudioTracks()[0], v = remote.getVideoTracks()[0], au = $('.r-audio', room), vi = $('.r-video', room);
@@ -109,7 +109,8 @@ const RL = {
       if(s.prop && Date.now() - s.prop.t > 4000) s.prop = null;
       RL.render();
     } else {
-      RL.out({t:'alive'});
+      RL.out({t:'alive', cam:!!s.cam});
+      if((s.cam || s.peerCam) && !s.pc) RL.needPc();
       if(Date.now() - s.lastPeer > 12000){ roomMsg($('#room'), 'Собеседник пропал 😶 Ищем нового…', 'sys'); RL.search(); }
     }
   },
@@ -152,15 +153,18 @@ const RL = {
     const s = RL.s, room = $('#room'); s.lastPeer = Date.now();
     if(o.t === 'msg'){ roomMsg(room, esc(String(o.text || '').slice(0, 300)), 'them'); $('.r-typing', room).textContent = ''; tick(); }
     else if(o.t === 'typing'){ $('.r-typing', room).textContent = 'печатает…'; clearTimeout(RL.tt); RL.tt = setTimeout(() => $('.r-typing', room).textContent = '', 3000); }
+    else if(o.t === 'alive'){ if(!!o.cam !== !!s.peerCam){ s.peerCam = !!o.cam; RL.render(); } if(o.cam && !s.pc) RL.needPc(); }
     else if(o.t === 'bye'){ roomMsg(room, 'Собеседник ушёл 👋 Ищем нового…', 'sys'); RL.end(false); RL.search(); }
     else if(o.t === 'cam'){ s.peerCam = !!o.on; if(o.on) RL.needPc(); RL.render(); }
     else if(o.t === 'offer' && s.pid > s.peer){
       if(s.pc && s.answer){ RL.out({t:'answer', sdp:s.answer}); return; }
       if(s.pc) return;
-      const pc = RL.mkPc(); s.answer = await makeAnswer(pc, o.sdp);
-      const tr = pc.getTransceivers(); s.atx = tr.find(t => t.receiver.track.kind === 'audio'); s.vtx = tr.find(t => t.receiver.track.kind === 'video');
-      for(const t of [s.atx, s.vtx]) if(t) t.direction = 'sendrecv';
-      await RL.attachLocal();
+      const pc = RL.mkPc();
+      s.answer = await makeAnswer(pc, o.sdp, async () => {
+        const tr = pc.getTransceivers(); s.atx = tr.find(t => t.receiver.track.kind === 'audio'); s.vtx = tr.find(t => t.receiver.track.kind === 'video');
+        for(const t of [s.atx, s.vtx]) if(t) t.direction = 'sendrecv';
+        await RL.attachLocal();
+      });
       if(RL.s === s && s.pc === pc) RL.out({t:'answer', sdp:s.answer});
     }
     else if(o.t === 'answer' && s.pc && !s.pc.remoteDescription) await s.pc.setRemoteDescription({type:'answer', sdp:o.sdp}).catch(() => {});
