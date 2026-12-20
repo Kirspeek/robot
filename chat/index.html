@@ -870,6 +870,37 @@ body.tod-night .toast{background:#2b3160;color:#e4e7f8}
 .chat .empty,.chat .hello{color:var(--mut)}
 .chat h2,.chat h1{color:var(--tx);text-shadow:none}
 body.tod-night .gname{filter:brightness(1.6) saturate(.8)}
+/* menu: search on top, tabs at the bottom */
+.searchrow{display:flex;gap:8px;margin:0 14px 10px}
+.search{flex:1;display:flex;align-items:center;gap:8px;padding:0 12px;height:44px;border-radius:15px;background:var(--fieldbg);border:1px solid var(--ln);cursor:text;transition:border-color .3s,box-shadow .3s;min-width:0}
+.search span{font-size:15px;opacity:.7}
+.search input{flex:1;border:0;background:none;outline:none;font:inherit;font-size:15px;color:var(--tx);min-width:0;font-weight:500;-webkit-appearance:none;appearance:none}
+.search input::placeholder{color:var(--mut)}
+.search input::-webkit-search-cancel-button{display:none}
+.search:focus-within{border-color:var(--acc);box-shadow:0 0 0 4px var(--ring)}
+.search button{border:0;background:var(--surf);color:var(--mut);font-size:12px;width:22px;height:22px;border-radius:50%;cursor:pointer;flex:none}
+.newbtn{width:44px;height:44px;font-size:22px;flex:none;display:grid;place-items:center}
+.tabbar{display:flex;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--ln)}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;border:0;background:none;border-radius:16px;color:var(--mut);font:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:background .3s,color .3s}
+.tab:hover{background:var(--surf);color:var(--tx)}
+.tab:active{transform:scale(.96)}
+.tab i{font-style:normal;font-size:21px;line-height:28px;height:28px}
+.tab .ava{width:28px;height:28px;font-size:16px;border-radius:9px;box-shadow:none}
+.tab .ava img{border-radius:9px}
+.net{padding:4px 18px 6px;font-size:12px}
+.lhead{font-size:12px;font-weight:700;color:var(--mut);padding:12px 8px 2px;letter-spacing:.4px}
+.item.chan .ava,.item.grp .ava{border-radius:50%}
+.subbtn{background:var(--acc);color:var(--accTx);border-radius:10px;padding:5px 11px;font-size:12px;font-weight:700}
+.empty.small{padding:10px;font-size:13px;font-weight:500}
+.chanro{padding:16px;text-align:center;color:var(--mut);font-weight:600;border-top:1px solid var(--ln)}
+.newmenu{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.newmenu button{display:grid;grid-template-columns:46px 1fr;align-items:center;text-align:left;gap:0 12px;padding:12px 14px;border-radius:18px;border:1px solid var(--line);background:#fbfaf8;font:inherit;cursor:pointer;color:var(--ink);transition:background .3s}
+.newmenu span{grid-row:span 2;font-size:30px;text-align:center}
+.newmenu b{font-size:16px}.newmenu small{color:var(--muted);font-weight:500}
+.newmenu button:hover{background:#fff}
+.row.post,.row.post.mine{align-self:flex-start;max-width:min(560px,92%)}
+.row.post .bub,.mine.post .bub{background:var(--surf2);color:var(--tx);border-radius:20px;border-bottom-left-radius:7px;padding:12px 16px 9px;font-size:15.5px}
+.sysmsg{border:0!important;background:var(--surf);color:var(--mut);box-shadow:none;font-weight:600}
 /* calm: calls, rooms, robot banner */
 .call{background:linear-gradient(160deg,#2e2a4a,#3b3561 55%,#2f3b58)}
 .call .placeholder{background:linear-gradient(160deg,#b9acf7,#a3c4f3 60%,#bfe3d6);background-image:linear-gradient(160deg,#b9acf7,#a3c4f3 60%,#bfe3d6)}
@@ -924,13 +955,13 @@ body.tod-dusk .worldbar{background:rgba(240,235,215,.55)}
       <div class="logo">Братский<br>чат<small>банда на связи</small></div>
       <button class="coins" id="coinsBtn" title="Магазин">🪙 <span id="coins">0</span></button>
     </div>
-    <div class="profile" id="profileBtn"></div>
+    <div class="searchrow"><label class="search"><span>🔎</span><input id="search" type="search" placeholder="Друзья, группы, каналы" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="searchX" class="hidden" type="button">✕</button></label><button class="iconbtn newbtn" id="newBtn" title="Добавить друга, группу или канал">＋</button></div>
+    <div class="hidden"><button id="addBtn"></button><button id="grpBtn"></button></div>
     <div class="linkbar hidden" id="linkBar"></div>
-    <div class="sbtns"><button class="addbtn" id="addBtn">＋ Друг</button><button class="addbtn" id="grpBtn">👥 Группа</button></div>
-    <div class="sbtns"><button class="funbtn rl" id="rlBtn"><span>🎲</span>Рулетка</button><button class="funbtn st" id="stBtn"><span>🔴</span>Стримы</button></div>
     <div class="list" id="list"></div>
     <button class="installbtn hidden" id="installBtn">📲 Установить приложение</button>
     <div class="net"><i id="netDot"></i><span id="netTxt">подключаюсь…</span></div>
+    <nav class="tabbar"><button class="tab" id="profileBtn"></button><button class="tab" id="rlBtn"><i>🎲</i><span>Рулетка</span></button><button class="tab" id="stBtn"><i>🔴</i><span>Стримы</span></button></nav>
   </aside>
 
   <main class="panel chat" id="chat">
@@ -953,6 +984,7 @@ body.tod-dusk .worldbar{background:rgba(240,235,215,.55)}
       <div class="msgs" id="msgs"></div>
       <div class="typing" id="typing"></div>
       <div class="picker hidden" id="picker"></div>
+      <div class="chanro hidden" id="chanRo">📢 Это канал — пишет только автор. Ты читаешь 👀</div>
       <div class="composer" id="composer">
         <button class="iconbtn" id="emojiBtn" title="Эмодзи, стикеры, гифки">😊</button>
         <textarea id="input" rows="1" placeholder="Сообщение…"></textarea>
@@ -1118,7 +1150,7 @@ function connect(){
       setNet();
       c.subscribe([ROOT + 'in/' + ME.id + '/+'], {qos:0});
       for(const fid in FR) await subscribeFriend(fid, c);
-      await grpSubscribe(c); liveResub(c);
+      await grpSubscribe(c); liveResub(c); chanResub(c);
       c.publish(ROOT + 'u/' + ME.id + '/on', '1', {qos:0, retain:true});
       for(const fid in FR) publishHi(fid, c);
       if(!BK.sent) backupNow();
@@ -1316,6 +1348,7 @@ async function onRaw(topic, text, c){
       return;
     }
     if(p[0] === 'g') return grpRaw(p, text);
+    if(p[0] === 'chdir') return chDir(p, text);
     if(p[0] === 'rl' || p[0] === 'ls' || p[0] === 'live') return liveRaw(p, text);
     if(p[0] === 'p'){
       const fid = fidByTopic(p[1]); if(!fid || !text) return;
@@ -1575,23 +1608,24 @@ const myCode = () => '@' + ME.id;
 const myLink = () => location.origin + location.pathname + '?add=' + ME.id + '&n=' + encodeURIComponent(ME.name);
 
 // ============================================================ UI: list, chat
-function renderProfile(){ $('#profileBtn').innerHTML = `${avaHTML(ME)}<div style="flex:1;min-width:0"><b>${esc(ME.name)}</b><small>${myCode()}</small></div><span style="font-size:20px">⚙️</span>`; }
+function renderProfile(){ $('#profileBtn').innerHTML = `${avaHTML(ME)}<span>Профиль</span>`; $('#profileBtn').title = ME.name + ' · ' + myCode(); }
 function renderList(){
-  const ids = [...Object.keys(FR), ...Object.keys(GR).map(g => 'g:' + g)].sort((a, b) => isWorld(b) - isWorld(a) || lastTs(b) - lastTs(a));
-  if(!ids.length){ $('#list').innerHTML = `<div class="empty">Пока нет друзей.<br>Нажми «Друг» и скажи другу свой ID.</div>`; return; }
-  $('#list').innerHTML = ids.map(id => {
+  const ids = [...Object.keys(FR), ...Object.keys(GR).map(g => 'g:' + g)].filter(searchMatch).sort((a, b) => (SEARCH.q ? 0 : isWorld(b) - isWorld(a)) || lastTs(b) - lastTs(a));
+  const extra = searchExtra();
+  if(!ids.length && !extra){ $('#list').innerHTML = SEARCH.q ? `<div class="empty">Ничего не нашлось 🤷</div>` : `<div class="empty">Пока нет друзей.<br>Нажми ＋ наверху и скажи другу свой ID.</div>`; return; }
+  $('#list').innerHTML = (SEARCH.open && ids.length && extra ? '<div class="lhead">💬 Чаты</div>' : '') + ids.map(id => {
     const last = (MSGS[id] || []).filter(m => m.kind !== 'sys').slice(-1)[0];
     if(isGrp(id)){
       const g = gOf(id), who = last ? (last.from === ME.id ? 'Ты: ' : memberName(g, last.from) + ': ') : '';
       return `<div class="item grp ${id === CUR ? 'sel' : ''}" data-id="${id}">${avaHTML(g)}
-        <div class="meta"><b>${isWorld(id) ? '🌍 Общий чат' : '👥 ' + esc(g.name)}</b><small>${last ? esc(who + preview(last)) : isWorld(id) ? 'Тут все! Скажи привет 👋' : Object.keys(g.members).length + 1 + ' в группе'}</small></div>
+        <div class="meta"><b>${isWorld(id) ? '🌍 Общий чат' : (g.chan ? '📢 ' : '👥 ') + esc(g.name)}</b><small>${last ? esc((g.chan ? '' : who) + preview(last)) : isWorld(id) ? 'Тут все! Скажи привет 👋' : g.chan ? 'канал' : Object.keys(g.members).length + 1 + ' в группе'}</small></div>
         <div class="right">${g.unread ? `<span class="badge">${g.unread}</span>` : ''}</div></div>`;
     }
     const f = FR[id], s = stats(id), pet = petOf(id), lv = LIVE_FR[id] && Date.now() - LIVE_FR[id].ts < 70000;
     return `<div class="item ${id === CUR ? 'sel' : ''}" data-id="${id}">${avaHTML(f, isOnline(id))}
       <div class="meta"><b>${esc(f.name)}${lv ? ' <span class="livetag">● ЭФИР</span>' : ''}</b><small>${last ? (last.from === ME.id ? 'Ты: ' : '') + esc(preview(last)) : 'Напиши первым 👋'}</small></div>
       <div class="right"><span class="streak ${s.todayBoth ? '' : 'cold'}">🔥 ${s.streak}</span>${f.unread ? `<span class="badge">${f.unread}</span>` : `<span class="minipet">${petSVG(pet.sp, s.stage, s.sad, pet.wear)}</span>`}</div></div>`;
-  }).join('');
+  }).join('') + extra;
 }
 const lastTs = id => { const a = MSGS[id]; return a && a.length ? a[a.length - 1].ts : ((isGrp(id) ? gOf(id) : FR[id]) || {}).added || 0; };
 $('#list').addEventListener('click', e => { const it = e.target.closest('.item'); if(it) openChat(it.dataset.id); });
@@ -1613,11 +1647,15 @@ function renderHead(){
   if(grp){
     const g = gOf(CUR); if(!g) return;
     $('#cAva').outerHTML = avaHTML(g).replace('<div class="ava"', '<div class="ava" id="cAva"');
-    $('#cName').textContent = isWorld(CUR) ? '🌍 Общий чат' : '👥 ' + g.name;
+    $('#cName').textContent = isWorld(CUR) ? '🌍 Общий чат' : (g.chan ? '📢 ' : '👥 ') + g.name;
+    const ro = g.chan && !chanMine(g);
+    $('#composer').classList.toggle('hidden', ro); $('#chanRo').classList.toggle('hidden', !ro);
+    if(g.chan){ $('#cStatus').textContent = chanMine(g) ? 'твой канал · пишешь только ты · нажми для настроек' : 'канал · ' + (g.about || 'нажми, чтобы узнать больше'); worldBar(); PW.sync(); return; }
     const names = [ME.name, ...Object.keys(g.members).map(id => memberName(g, id))];
     $('#cStatus').textContent = isWorld(CUR) ? 'Здесь все, у кого есть Братский чат · нажми, чтобы узнать больше' : names.length + ' ' + plural(names.length, 'участник', 'участника', 'участников') + ': ' + names.join(', ');
     worldBar(); PW.sync(); return;
   }
+  $('#composer').classList.remove('hidden'); $('#chanRo').classList.add('hidden');
   const f = FR[CUR], s = stats(CUR), pet = petOf(CUR), on = isOnline(CUR);
   $('#cAva').outerHTML = avaHTML(f, on).replace('<div class="ava"', '<div class="ava" id="cAva"');
   $('#cName').textContent = f.name;
@@ -1661,7 +1699,8 @@ function appendMsg(m, bulk){
   row.dataset.k = m.k;
   if(m.kind === 'sys'){ row.className = 'sysmsg'; row.textContent = m.text; box.appendChild(row); return; }
   row.className = 'row ' + (m.from === ME.id ? 'mine' : 'theirs');
-  if(isGrp(m.fid) && m.from !== ME.id){ const g = gOf(m.fid), u = g ? memberOf(g, m.from) : {name:m.from};
+  if(isChan(m.fid)){ row.classList.add('post'); row.innerHTML = msgInner(m); }
+  else if(isGrp(m.fid) && m.from !== ME.id){ const g = gOf(m.fid), u = g ? memberOf(g, m.from) : {name:m.from};
     row.classList.add('gm'); row.innerHTML = `${avaHTML(u)}<div class="gcol"><small class="gname" style="color:${shade(u.col || '#7c5cff')}">${esc(u.name)}</small>${msgInner(m)}</div>`; }
   else row.innerHTML = msgInner(m);
   box.appendChild(row);
@@ -2317,6 +2356,7 @@ if('serviceWorker' in navigator && location.protocol === 'https:') navigator.ser
 <script src="pet.js"></script>
 <script src="groups.js"></script>
 <script src="world.js"></script>
+<script src="chan.js"></script>
 <script src="live.js"></script>
 <script src="games.js"></script>
 <script src="vendor/qrcode.js"></script>

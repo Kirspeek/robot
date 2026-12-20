@@ -33,7 +33,7 @@ async function grpBoot(){
     await grpInfo(fid);
   }
 }
-const grpBackup = () => { const o = {}; for(const id in GR){ const g = GR[id]; o[id] = {id, name:g.name, ava:g.ava, col:g.col, img:g.img || '', key:g.key, owner:g.owner, members:g.members, added:g.added}; } return o; };
+const grpBackup = () => { const o = {}; for(const id in GR){ const g = GR[id]; o[id] = {id, name:g.name, ava:g.ava, col:g.col, img:g.img || '', key:g.key, owner:g.owner, members:g.members, added:g.added}; if(g.chan) Object.assign(o[id], {chan:true, pub:g.pub, priv:g.priv, about:g.about || ''}); } return o; };
 function grpMerge(list){ for(const id in list || {}){ if(!GR[id]) GR[id] = Object.assign({unread:0, acked:[]}, list[id]); } LS.set('groups', GR); }
 
 // ---- receiving
@@ -49,6 +49,7 @@ async function grpRaw(p, text){
 async function grpHandle(fid, o, sender){
   const g = gOf(fid); if(!g || !o) return;
   if(o.t === 'need') return resendParts(o);
+  if(g.chan && o.t !== 'm') return;                       // in a channel only the author's posts count
   if(o.from !== sender) return;
   if(isWorld(fid) && o.t !== 'm') return;                  // nobody can rename or change the common chat
   if(o.t === 'm') return grpGot(fid, o);
@@ -73,12 +74,13 @@ async function grpGot(fid, o, fromMailbox){
   const g = gOf(fid);
   if(!g || !ID_RE.test(o.from || '') || !o.mid) return;
   if(isWorld(fid) && o.from !== ME.id && !worldAccept(o)) return;
+  if(g.chan){ if(!await chanOk(g, o)) return; if(o.from !== ME.id && o.text !== undefined) o.text = wClean(String(o.text).slice(0, 4000)); }
   const key = fid + '|' + o.from + '|' + o.mid;
   if(HAVE.has(key)) return;
   const m = {k:key, fid, from:o.from, mid:String(o.mid).slice(0, 20), ts:Math.min(+o.ts || Date.now(), Date.now() + 60000), kind:o.kind || 'text'};
-  for(const k of ['text','st','data','dur','sc']) if(o[k] !== undefined) m[k] = o[k];
+  for(const k of ['text','st','data','dur','sc','sig']) if(o[k] !== undefined) m[k] = o[k];
   if(m.kind === 'text') m.text = String(m.text || '').slice(0, 4000);
-  if(o.from !== ME.id && !g.members[o.from] && o.nm) g.members[o.from] = cleanMember({name:o.nm, ava:o.av, col:o.cl});   // a new member we did not know yet
+  if(!g.chan && o.from !== ME.id && !g.members[o.from] && o.nm) g.members[o.from] = cleanMember({name:o.nm, ava:o.av, col:o.cl});   // a new member we did not know yet
   HAVE.add(key);
   await DB.put(m);
   const arr = MSGS[fid] = MSGS[fid] || [];
@@ -96,11 +98,12 @@ async function grpSend(fid, fields){
   if(isWorld(fid) && !worldCanSend(fields)) return;
   const m = Object.assign({k:'', fid, from:ME.id, mid:rid(10), ts:Date.now(), kind:'text'}, fields);
   m.k = fid + '|' + ME.id + '|' + m.mid;
+  if(g.chan && !(await chanSignPost(fid, m))) return;
   HAVE.add(m.k); await DB.put(m);
   (MSGS[fid] = MSGS[fid] || []).push(m);
   if(fid === CUR) appendMsg(m);
   renderList();
-  const o = {t:'m', nm:ME.name, av:ME.ava, cl:ME.col}; for(const k of ['from','mid','ts','kind','text','st','data','dur','sc']) if(m[k] !== undefined) o[k] = m[k];
+  const o = {t:'m', nm:ME.name, av:ME.ava, cl:ME.col}; for(const k of ['from','mid','ts','kind','text','st','data','dur','sc','sig']) if(m[k] !== undefined) o[k] = m[k];
   await wire(fid, o);
   grpMailbox(fid);
   if(!netUp()) toast('Нет связи: сообщение уйдёт, когда появится интернет');
@@ -108,7 +111,7 @@ async function grpSend(fid, fields){
 async function grpMailbox(fid){
   const g = gOf(fid); if(!g) return;
   const {pt, key} = await grpInfo(fid);
-  const list = (MSGS[fid] || []).filter(m => m.from === ME.id && !m.data && m.kind !== 'sys' && (!isWorld(fid) || Date.now() - m.ts < W_DAYS)).slice(isWorld(fid) ? -5 : -30).map(m => { const o = {t:'m', nm:ME.name, av:ME.ava, cl:ME.col}; for(const k of ['from','mid','ts','kind','text','st','sc']) if(m[k] !== undefined) o[k] = m[k]; return o; });
+  const list = (MSGS[fid] || []).filter(m => m.from === ME.id && !m.data && m.kind !== 'sys' && (!isWorld(fid) || Date.now() - m.ts < W_DAYS)).slice(isWorld(fid) ? -5 : g.chan ? -50 : -30).map(m => { const o = {t:'m', nm:ME.name, av:ME.ava, cl:ME.col}; for(const k of ['from','mid','ts','kind','text','st','sc','sig']) if(m[k] !== undefined) o[k] = m[k]; return o; });
   pub('g/' + pt + '/mb/' + ME.id, await aesEnc(key, JSON.stringify({list})), true);
 }
 function grpMeta(fid, extra){
@@ -188,6 +191,7 @@ function newGroup(){
 }
 function groupInfo(fid){
   if(isWorld(fid)) return worldInfo();
+  if(isChan(fid)) return chanInfo(fid);
   const g = gOf(fid); if(!g) return;
   const others = Object.keys(FR).filter(id => !g.members[id]);
   const m = modal(`<div style="text-align:center">${avaHTML(g).replace('class="ava"', 'class="ava big"')}<h2 style="margin-top:10px">${esc(g.name)}</h2>
