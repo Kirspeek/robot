@@ -12292,5 +12292,38 @@ shadowRes();
 if(!S.q) setTimeout(openQuality, 1500);
 requestAnimationFrame(frame);
 </script>
+<style>
+.chatad{position:fixed;top:14px;right:14px;z-index:9000;display:flex;gap:12px;align-items:center;width:min(340px,calc(100vw - 28px));padding:12px 14px;border-radius:14px;
+  background:linear-gradient(135deg,#8b5cff,#ff5fa2);color:#fff;border:3px solid #16112e;box-shadow:5px 5px 0 #16112e;font-family:var(--f-body);animation:chatadIn .35s ease-out;cursor:default}
+.chatad img{width:58px;height:58px;border-radius:12px;border:3px solid #16112e;flex:none}
+.chatad div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.chatad b{font-family:var(--f-head);font-size:18px;letter-spacing:.5px}
+.chatad span{font-size:13px;font-weight:600;line-height:1.3}
+.chatad button.go{align-self:flex-start;margin-top:2px;padding:6px 12px;border-radius:10px;border:2px solid #16112e;background:#ffd23f;color:#16112e;font-weight:700;cursor:pointer;font-family:var(--f-body)}
+.chatad .tag{position:absolute;top:-10px;left:14px;background:#ffd23f;color:#16112e;border:2px solid #16112e;border-radius:6px;padding:0 6px;font-size:11px;font-weight:700}
+.chatad .x{position:absolute;top:4px;right:6px;background:none;border:0;color:#fff;font-size:16px;cursor:pointer}
+@keyframes chatadIn{from{transform:translateY(-30px);opacity:0}}
+</style>
+<script>
+// Sometimes, not often: an advert of «Братский чат», the chat that lives next to the game (./chat/)
+(() => {
+  const KEY = 'robot.adT', GAP = 20 * 60000;
+  function show(){
+    if(Date.now() - (+localStorage.getItem(KEY) || 0) < GAP || document.hidden || document.querySelector('.chatad')) return;
+    if(Math.random() > .35) return;
+    localStorage.setItem(KEY, Date.now());
+    const ad = document.createElement('div'); ad.className = 'chatad';
+    ad.innerHTML = '<small class="tag">реклама</small><button class="x" title="Закрыть">✕</button><img src="chat/icon-192.png" alt="">' +
+      '<div><b>Братский чат</b><span>Общайся с друзьями: звонки, видео, питомцы и мини-игры!</span><button class="go">Открыть чат</button></div>';
+    for(const t of ['pointerdown', 'mousedown', 'touchstart', 'click']) ad.addEventListener(t, e => e.stopPropagation());
+    ad.querySelector('.go').onclick = () => { window.open('chat/', '_blank'); ad.remove(); };
+    ad.querySelector('.x').onclick = () => ad.remove();
+    document.body.appendChild(ad);
+    setTimeout(() => ad.remove(), 15000);
+  }
+  setTimeout(function loop(){ try { show(); } catch(e){} setTimeout(loop, (3 + Math.random() * 4) * 60000); }, (3 + Math.random() * 3) * 60000);
+  window.__chatAd = () => { localStorage.removeItem(KEY); const r = Math.random; Math.random = () => 0; show(); Math.random = r; };
+})();
+</script>
 </body>
 </html>

@@ -627,6 +627,21 @@ details summary{cursor:pointer;font-weight:900;margin:8px 0}
 .oddg{display:grid;gap:4px;margin-top:10px}
 .oddg button{aspect-ratio:1;border:0;background:none;padding:0;line-height:1;font-size:inherit;border-radius:10px}
 .oddg button:hover{background:#0000000d}
+.worldbar{display:flex;align-items:center;gap:10px;margin:8px 14px 0;padding:8px 10px;border-radius:18px;background:linear-gradient(90deg,#2b3320,#4b5a2a);border:var(--bd);box-shadow:var(--sh);color:#ece6d2;position:relative;z-index:2;cursor:pointer}
+.worldbar img{width:52px;height:52px;border-radius:14px;border:3px solid var(--ink);flex:none;transition:transform .15s}
+.worldbar img:hover{transform:rotate(-6deg) scale(1.08)}
+.worldbar span{display:flex;flex-direction:column;flex:1;min-width:0}.worldbar small{color:#d9b93e;font-weight:800}
+.worldbar .btn{flex:none;padding:8px 14px}
+.wgame{display:flex;align-items:center;gap:10px;padding:10px;border-radius:18px;background:linear-gradient(90deg,#2b3320,#4b5a2a);color:#ece6d2;border:var(--bd);box-shadow:var(--sh);cursor:pointer;margin:10px 0}
+.wgame img{width:56px;height:56px;border-radius:14px;border:3px solid var(--ink)}
+.wgame span{display:flex;flex-direction:column;flex:1}.wgame small{color:#d9b93e;font-weight:800}
+.mrow .wbl{margin-left:auto;flex:none;padding:6px 10px;font-size:13px}
+.gamead{position:fixed;left:16px;bottom:16px;z-index:90;display:flex;gap:12px;align-items:flex-start;width:min(360px,calc(100vw - 32px));padding:14px;border-radius:22px;background:linear-gradient(135deg,#2b3320,#4b5a2a);color:#ece6d2;border:4px solid var(--ink);box-shadow:var(--sh2);animation:pop .3s}
+.gamead img{width:70px;height:70px;border-radius:16px;border:3px solid var(--ink);flex:none}
+.gamead div{display:flex;flex-direction:column;gap:6px}.gamead b{font-size:18px;color:#d9b93e}.gamead span{font-size:13px;font-weight:700}
+.gamead .btn{align-self:flex-start;padding:8px 14px}
+.gamead .adtag{position:absolute;top:-11px;left:16px;background:var(--sun);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:0 6px;font-weight:900;font-size:11px}
+.gamead .adx{position:absolute;top:6px;right:8px;background:none;border:0;color:#ece6d2;font-size:16px;font-weight:900}
 
 @media (max-width:760px){
   .app{grid-template-columns:1fr;padding:0;gap:0}
@@ -1313,14 +1328,14 @@ const myLink = () => location.origin + location.pathname + '?add=' + ME.id + '&n
 // ============================================================ UI: list, chat
 function renderProfile(){ $('#profileBtn').innerHTML = `${avaHTML(ME)}<div style="flex:1;min-width:0"><b>${esc(ME.name)}</b><small>${myCode()}</small></div><span style="font-size:20px">⚙️</span>`; }
 function renderList(){
-  const ids = [...Object.keys(FR), ...Object.keys(GR).map(g => 'g:' + g)].sort((a, b) => lastTs(b) - lastTs(a));
+  const ids = [...Object.keys(FR), ...Object.keys(GR).map(g => 'g:' + g)].sort((a, b) => isWorld(b) - isWorld(a) || lastTs(b) - lastTs(a));
   if(!ids.length){ $('#list').innerHTML = `<div class="empty">Пока нет друзей.<br>Нажми «Друг» и скажи другу свой ID.</div>`; return; }
   $('#list').innerHTML = ids.map(id => {
     const last = (MSGS[id] || []).filter(m => m.kind !== 'sys').slice(-1)[0];
     if(isGrp(id)){
       const g = gOf(id), who = last ? (last.from === ME.id ? 'Ты: ' : memberName(g, last.from) + ': ') : '';
       return `<div class="item grp ${id === CUR ? 'sel' : ''}" data-id="${id}">${avaHTML(g)}
-        <div class="meta"><b>👥 ${esc(g.name)}</b><small>${last ? esc(who + preview(last)) : Object.keys(g.members).length + 1 + ' в группе'}</small></div>
+        <div class="meta"><b>${isWorld(id) ? '🌍 Общий чат' : '👥 ' + esc(g.name)}</b><small>${last ? esc(who + preview(last)) : isWorld(id) ? 'Тут все! Скажи привет 👋' : Object.keys(g.members).length + 1 + ' в группе'}</small></div>
         <div class="right">${g.unread ? `<span class="badge">${g.unread}</span>` : ''}</div></div>`;
     }
     const f = FR[id], s = stats(id), pet = petOf(id), lv = LIVE_FR[id] && Date.now() - LIVE_FR[id].ts < 70000;
@@ -1345,13 +1360,14 @@ function openChat(fid){
 function renderHead(){
   const grp = isGrp(CUR);
   for(const b of ['#petBtn', '#audioCall', '#videoCall', '#gameBtn']) $(b).classList.toggle('hidden', grp);
+  worldBar();
   if(grp){
     const g = gOf(CUR); if(!g) return;
     $('#cAva').outerHTML = avaHTML(g).replace('<div class="ava"', '<div class="ava" id="cAva"');
-    $('#cName').textContent = '👥 ' + g.name;
+    $('#cName').textContent = isWorld(CUR) ? '🌍 Общий чат' : '👥 ' + g.name;
     const names = [ME.name, ...Object.keys(g.members).map(id => memberName(g, id))];
-    $('#cStatus').textContent = names.length + ' ' + plural(names.length, 'участник', 'участника', 'участников') + ': ' + names.join(', ');
-    PW.sync(); return;
+    $('#cStatus').textContent = isWorld(CUR) ? 'Здесь все, у кого есть Братский чат · нажми, чтобы узнать больше' : names.length + ' ' + plural(names.length, 'участник', 'участника', 'участников') + ': ' + names.join(', ');
+    worldBar(); PW.sync(); return;
   }
   const f = FR[CUR], s = stats(CUR), pet = petOf(CUR), on = isOnline(CUR);
   $('#cAva').outerHTML = avaHTML(f, on).replace('<div class="ava"', '<div class="ava" id="cAva"');
@@ -1640,8 +1656,13 @@ addEventListener('pointercancel', () => clearInterval(kbHold));
 // ============================================================ sounds
 let AC = null;
 const ac = () => AC || (AC = new (window.AudioContext || window.webkitAudioContext)());
+// during a call the sound engine stays asleep: on phones a running one can silence the friend's voice
+const inCall = () => typeof CALL !== 'undefined' && CALL.s && CALL.s.state !== 'incoming' && CALL.s.state !== 'calling';
+function acSleep(){ try { if(AC && AC.state === 'running') AC.suspend(); } catch(e){} }
 function beep(freq, t0, dur, vol = .08, type = 'sine'){
-  try { const a = ac(), o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = freq;
+  if(inCall()) return;
+  try { const a = ac(); if(a.state === 'suspended') a.resume();
+    const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = freq;
     g.gain.setValueAtTime(0, a.currentTime + t0); g.gain.linearRampToValueAtTime(vol, a.currentTime + t0 + .01); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + t0 + dur);
     o.connect(g).connect(a.destination); o.start(a.currentTime + t0); o.stop(a.currentTime + t0 + dur + .05); } catch(e){}
 }
@@ -1697,7 +1718,7 @@ const CALL = {
   async accept(){
     const s = this.s; if(!s || s.role !== 'in') return;
     this.unlock();
-    ringStop(); s.state = 'connecting'; this.render();
+    ringStop(); acSleep(); s.state = 'connecting'; this.render();
     try { await this.getMedia(s.video); } catch(e){ toast('Нет доступа к камере или микрофону — вы будете без них'); s.local = new MediaStream(); s.cam = null; }
     if(this.s !== s) return;
     wire(s.fid, {t:'accept', cid:s.id});
@@ -1706,7 +1727,7 @@ const CALL = {
   },
   async afterAccept(){             // caller: make the offer
     const s = this.s; clearTimeout(s.ringT); clearInterval(s.retry);
-    s.state = 'connecting'; this.render();
+    acSleep(); s.state = 'connecting'; this.render();
     const pc = this.makePc();
     pc.addTransceiver(s.local.getAudioTracks()[0] || 'audio', {direction:'sendrecv', streams:[s.local]});
     s.vtx = pc.addTransceiver(s.cam || 'video', {direction:'sendrecv', streams:[s.local]});
@@ -1734,7 +1755,7 @@ const CALL = {
     wire(s.fid, s.answer);
     this.sendState();
   },
-  sendState(){ const s = this.s; if(s) wire(s.fid, {t:'cam', cid:s.id, on:!!(s.screen || s.cam), screen:!!s.screen, mic:s.mic}); },
+  sendState(){ const s = this.s; if(s) wire(s.fid, {t:'cam', cid:s.id, on:!!(s.screen || s.cam), screen:!!s.screen, mic:s.mic, hear:s.hear}); },
   async toggleCam(){
     const s = this.s; if(!s) return;
     if(s.screen) await this.stopScreen();
@@ -1796,8 +1817,16 @@ const CALL = {
   attach(){
     const s = this.s; if(!s || !this.ui() || !s.remote) return;
     const a = s.remote.getAudioTracks()[0], v = s.remote.getVideoTracks()[0], ra = $('#ra'), rv = $('#rv');
-    if(a && (!ra.srcObject || ra.srcObject.getAudioTracks()[0] !== a)){ ra.srcObject = new MediaStream([a]); this.playAudio(); }
+    if(a && (!ra.srcObject || ra.srcObject.getAudioTracks()[0] !== a)){ ra.srcObject = new MediaStream([a]); a.addEventListener('unmute', () => this.playAudio()); this.playAudio(); }
     if(v && (!rv.srcObject || rv.srcObject.getVideoTracks()[0] !== v)){ rv.muted = true; rv.srcObject = new MediaStream([v]); rv.play().catch(() => {}); }
+  },
+  fixSound(){
+    const s = this.s, ra = $('#ra'); if(!s || !ra) return;
+    acSleep(); ra.pause(); ra.srcObject = null;
+    const a = s.remote && s.remote.getAudioTracks()[0];
+    if(a){ a.enabled = true; ra.srcObject = new MediaStream([a]); ra.volume = 1; }
+    this.playAudio(); this.sendState();
+    toast(a ? '🔊 Звук перезапущен' : 'Звук от друга ещё не пришёл. Подожди пару секунд');
   },
   playAudio(){
     const s = this.s, ra = $('#ra'); if(!s || !ra || !ra.srcObject) return;
@@ -1820,7 +1849,12 @@ const CALL = {
     $('#cstage').addEventListener('click', e => { if(this.ui().classList.contains('mini') && !e.target.closest('[data-c]')) this.fold(false); });
     let n = 0;
     this.tm = setInterval(() => { const s = this.s; if(s && s.t0) { const el = $('#ctm'); el.classList.remove('hidden'); el.textContent = fmtDur((Date.now() - s.t0) / 1000); }
-      if(s && s.pc && ++n % 6 === 0) this.sendState(); }, 500);   // repeat camera/screen/mic state: a single relay message can get lost
+      if(s && s.pc && ++n % 6 === 0) this.sendState();
+      // the friend's voice must be playing: start it again if the phone stopped it
+      if(s && s.state === 'live' && s.pc && n % 4 === 0) s.pc.getStats().then(r => { let b = 0; r.forEach(x => { if(x.type === 'inbound-rtp' && x.kind === 'audio') b = x.bytesReceived || 0; });
+        const h = b > (s.lastIn || 0); s.lastIn = b; if(h !== s.hear){ s.hear = h; this.sendState(); } }).catch(() => {});
+      if(s && s.state === 'live' && n % 4 === 0){ const ra = $('#ra'); if(ra && ra.srcObject && (ra.paused || ra.muted) && !s.blocked) this.playAudio(); }
+    }, 500);   // repeat camera/screen/mic state: a single relay message can get lost
   },
   render(){
     const s = this.s, ui = this.ui(); if(!s || !ui) return;
@@ -1831,7 +1865,7 @@ const CALL = {
     if(myVid){ const ms = new MediaStream([myVid]); if(!lv.srcObject || lv.srcObject.getVideoTracks()[0] !== myVid){ lv.srcObject = ms; lv.play().catch(() => {}); } lv.classList.remove('hidden'); lv.classList.toggle('screen', !!s.screen); }
     else { lv.srcObject = null; lv.classList.add('hidden'); }
     const peerVideo = s.state === 'live' || s.state === 'reconnect' ? (s.peer ? s.peer.on : s.remote && s.remote.getVideoTracks().length > 0 && s.video) : false;
-    const label = {calling:'Звоним…', incoming:s.video ? 'Входящий видеозвонок' : 'Входящий звонок', connecting:'Соединяем…', reconnect:'Связь пропала, восстанавливаем…', live:s.peer && s.peer.mic === false ? '🔇 Микрофон выключен' : 'На связи'}[s.state];
+    const label = {calling:'Звоним…', incoming:s.video ? 'Входящий видеозвонок' : 'Входящий звонок', connecting:'Соединяем…', reconnect:'Связь пропала, восстанавливаем…', live:s.peer && s.peer.mic === false ? '🔇 Микрофон выключен' : s.peer && s.peer.hear === false && s.mic ? '⚠️ Друг тебя не слышит — проверь микрофон' : 'На связи'}[s.state];
     $('#cph').classList.toggle('hidden', !!peerVideo);
     $('#cph').innerHTML = `${avaHTML(f)}<b>${esc(f.name)}</b><small>${label}</small>`;
     $('#cctl').innerHTML = s.state === 'incoming'
@@ -1839,6 +1873,7 @@ const CALL = {
       : `<button class="cbtn ${s.mic ? '' : 'off'}" data-c="mic" title="Микрофон">${s.mic ? '🎙️' : '🔇'}</button>
          <button class="cbtn big-only ${s.cam ? 'on' : ''}" data-c="cam" title="Камера">📷</button>
          <button class="cbtn big-only ${s.screen ? 'on' : ''}" data-c="screen" title="Показать экран">🖥️</button>
+         <button class="cbtn big-only" data-c="fixsound" title="Не слышно друга? Перезапустить звук">🔊</button>
          <button class="cbtn big-only" data-c="mini" title="Свернуть и писать в чат">💬</button>
          <button class="cbtn mini-only" data-c="big" title="Развернуть">⤢</button>
          <button class="cbtn red" data-c="hang" title="Завершить">📞</button>`;
@@ -1854,6 +1889,7 @@ document.addEventListener('click', e => {
   else if(c === 'cam') CALL.toggleCam();
   else if(c === 'screen') CALL.toggleScreen();
   else if(c === 'unmute') CALL.playAudio();
+  else if(c === 'fixsound') CALL.fixSound();
   else if(c === 'mini') CALL.fold(true);
   else if(c === 'big') CALL.fold(false);
 });
@@ -2031,6 +2067,7 @@ if('serviceWorker' in navigator && location.protocol === 'https:') navigator.ser
 </script>
 <script src="pet.js"></script>
 <script src="groups.js"></script>
+<script src="world.js"></script>
 <script src="live.js"></script>
 <script src="games.js"></script>
 <script src="vendor/qrcode.js"></script>

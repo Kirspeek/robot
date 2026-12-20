@@ -24,6 +24,7 @@ async function grpUnsubscribe(gid){ const t = await grpTopics(gid); for(const cl
 function grpByTopic(pt){ for(const fid in NET.topics) if(isGrp(fid) && NET.topics[fid].pt === pt) return fid; return null; }
 
 async function grpBoot(){
+  await worldEnsure();
   for(const gid in GR){
     delete GR[gid].members[ME.id];
     const fid = 'g:' + gid, list = await DB.all(fid);
@@ -49,6 +50,7 @@ async function grpHandle(fid, o, sender){
   const g = gOf(fid); if(!g || !o) return;
   if(o.t === 'need') return resendParts(o);
   if(o.from !== sender) return;
+  if(isWorld(fid) && o.t !== 'm') return;                  // nobody can rename or change the common chat
   if(o.t === 'm') return grpGot(fid, o);
   if(o.t === 'typing'){ if(fid === CUR){ $('#typing').textContent = `${memberName(g, o.from)} печатает…`; clearTimeout(grpHandle.tt); grpHandle.tt = setTimeout(() => $('#typing').textContent = '', 3000); } return; }
   if(o.t === 'gmeta'){
@@ -70,6 +72,7 @@ const memberOf = (g, id) => id === ME.id ? ME : FR[id] || g.members[id] || {name
 async function grpGot(fid, o, fromMailbox){
   const g = gOf(fid);
   if(!g || !ID_RE.test(o.from || '') || !o.mid) return;
+  if(isWorld(fid) && o.from !== ME.id && !worldAccept(o)) return;
   const key = fid + '|' + o.from + '|' + o.mid;
   if(HAVE.has(key)) return;
   const m = {k:key, fid, from:o.from, mid:String(o.mid).slice(0, 20), ts:Math.min(+o.ts || Date.now(), Date.now() + 60000), kind:o.kind || 'text'};
@@ -80,7 +83,8 @@ async function grpGot(fid, o, fromMailbox){
   await DB.put(m);
   const arr = MSGS[fid] = MSGS[fid] || [];
   arr.push(m); arr.sort((a, b) => a.ts - b.ts);
-  if(o.from !== ME.id && (fid !== CUR || document.hidden)){ g.unread = (g.unread || 0) + 1; if(!fromMailbox) notify({id:fid, name:g.name}, m); }
+  if(o.from !== ME.id && (fid !== CUR || document.hidden)){ g.unread = Math.min(99, (g.unread || 0) + 1); if(!fromMailbox && !isWorld(fid)) notify({id:fid, name:g.name}, m); }
+  if(isWorld(fid) && arr.length > 300) arr.splice(0, arr.length - 300);
   saveGR();
   if(fid === CUR){ appendMsg(m); $('#typing').textContent = ''; }
   renderList();
@@ -89,6 +93,7 @@ async function grpGot(fid, o, fromMailbox){
 // ---- sending
 async function grpSend(fid, fields){
   const g = gOf(fid); if(!g) return;
+  if(isWorld(fid) && !worldCanSend(fields)) return;
   const m = Object.assign({k:'', fid, from:ME.id, mid:rid(10), ts:Date.now(), kind:'text'}, fields);
   m.k = fid + '|' + ME.id + '|' + m.mid;
   HAVE.add(m.k); await DB.put(m);
@@ -103,7 +108,7 @@ async function grpSend(fid, fields){
 async function grpMailbox(fid){
   const g = gOf(fid); if(!g) return;
   const {pt, key} = await grpInfo(fid);
-  const list = (MSGS[fid] || []).filter(m => m.from === ME.id && !m.data && m.kind !== 'sys').slice(-30).map(m => { const o = {t:'m', nm:ME.name, av:ME.ava, cl:ME.col}; for(const k of ['from','mid','ts','kind','text','st','sc']) if(m[k] !== undefined) o[k] = m[k]; return o; });
+  const list = (MSGS[fid] || []).filter(m => m.from === ME.id && !m.data && m.kind !== 'sys' && (!isWorld(fid) || Date.now() - m.ts < W_DAYS)).slice(isWorld(fid) ? -5 : -30).map(m => { const o = {t:'m', nm:ME.name, av:ME.ava, cl:ME.col}; for(const k of ['from','mid','ts','kind','text','st','sc']) if(m[k] !== undefined) o[k] = m[k]; return o; });
   pub('g/' + pt + '/mb/' + ME.id, await aesEnc(key, JSON.stringify({list})), true);
 }
 function grpMeta(fid, extra){
@@ -120,7 +125,7 @@ function invitePayload(g){ const members = {}; for(const id in g.members) member
   return {t:'ginv', g:{id:g.id, name:g.name, ava:g.ava, col:g.col, img:g.img || '', key:g.key, owner:g.owner, mts:g.mts || 0, members}}; }
 const INV_T = {};
 function sendInvites(force){
-  for(const gid in GR){ const g = GR[gid];
+  for(const gid in GR){ const g = GR[gid]; if(g.world) continue;
     for(const id in g.members){
       if(id === ME.id || g.acked.includes(id) || !FR[id] || !isOnline(id)) continue;
       const k = gid + id; if(!force && Date.now() - (INV_T[k] || 0) < 20000) continue;
@@ -182,6 +187,7 @@ function newGroup(){
   };
 }
 function groupInfo(fid){
+  if(isWorld(fid)) return worldInfo();
   const g = gOf(fid); if(!g) return;
   const others = Object.keys(FR).filter(id => !g.members[id]);
   const m = modal(`<div style="text-align:center">${avaHTML(g).replace('class="ava"', 'class="ava big"')}<h2 style="margin-top:10px">${esc(g.name)}</h2>
