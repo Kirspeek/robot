@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#0d0b1f">
+<meta name="theme-color" content="#8b5cff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Братский чат">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Братский чат</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -326,16 +330,142 @@ canvas.draw{width:100%;aspect-ratio:12/5;border-radius:14px;background:#fff;touc
 .confetti{position:fixed;top:-20px;z-index:90;pointer-events:none;width:10px;height:16px;border-radius:3px;border:2px solid var(--ink);animation:conf 2.6s ease-in forwards}
 @keyframes conf{to{transform:translateY(110vh) rotate(720deg)}}
 
-/* pet svg animation */
-.pet .body{animation:breathe 2.6s ease-in-out infinite;transform-origin:100px 170px}
-@keyframes breathe{50%{transform:scale(1.03,.97)}}
-.pet .eyes{animation:blink 4.5s infinite;transform-origin:100px 108px}
-@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
-.pet .egg{animation:wobble 3s ease-in-out infinite;transform-origin:100px 180px}
+/* pets */
+.pet{overflow:visible}
+.pet .body{animation:breathe 2.8s ease-in-out infinite;transform-origin:100px 184px}
+@keyframes breathe{50%{transform:scale(1.025,.975)}}
+.pet .head{animation:tilt 5s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 90%}
+@keyframes tilt{0%,60%,100%{transform:rotate(0)}70%{transform:rotate(-4deg)}82%{transform:rotate(3deg)}}
+.pet .eyes{animation:blink 4.6s infinite;transform-box:fill-box;transform-origin:center}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+.pet .egg{animation:wobble 3s ease-in-out infinite;transform-origin:100px 182px}
 @keyframes wobble{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(-7deg)}84%{transform:rotate(7deg)}92%{transform:rotate(-3deg)}}
-.pet .aura{animation:pulse 2.4s ease-in-out infinite;transform-origin:100px 115px}
-.pet.sad{filter:saturate(.55) brightness(.9)}
+.pet .aura{animation:pulse 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.pet .sparks path{animation:twinkle 1.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.pet .sparks path:nth-child(2){animation-delay:.6s}.pet .sparks path:nth-child(3){animation-delay:1.1s}
+@keyframes twinkle{50%{transform:scale(.4) rotate(45deg);opacity:.5}}
+.pet .wing{animation:flap 1.2s ease-in-out infinite;transform-box:fill-box}
+.pet .wl{transform-origin:100% 60%}.pet .wr{transform-origin:0 60%}
+@keyframes flap{50%{transform:rotate(var(--fl,8deg))}}
+.pet .wl{--fl:8deg}.pet .wr{--fl:-8deg}
+.pet .flame{animation:flick .25s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:50% 0}
+@keyframes flick{to{transform:scaleY(.6)}}
+.pet .halo{animation:float 2s ease-in-out infinite}
+.pet.sad{filter:saturate(.6) brightness(.95)}
+.pet.hop{animation:hop .5s ease-out}
+@keyframes hop{30%{transform:translateY(-22px) scale(.95,1.05)}60%{transform:translateY(0) scale(1.08,.92)}}
+.minipet .pet{width:100%;height:100%}
+.minipet .pet *,.petbtn .pet *{animation:none!important}
+/* the pet walking around the chat */
+.walker{position:absolute;left:0;z-index:6;width:96px;height:96px;cursor:pointer;transition:bottom .2s}
+.walker .flip{width:100%;height:100%;transition:transform .15s}
+.walker .pet{width:100%;height:100%;filter:drop-shadow(2px 3px 0 #16112e33)}
+.walker.moving .pet .body{animation:waddle .36s ease-in-out infinite alternate}
+@keyframes waddle{from{transform:rotate(-4deg) translateY(0)}to{transform:rotate(4deg) translateY(-5px)}}
+.walker.moving .ft.l{animation:stepl .36s ease-in-out infinite alternate}
+.walker.moving .ft.r{animation:stepl .36s ease-in-out infinite alternate-reverse}
+@keyframes stepl{to{transform:translateY(-5px)}}
+.walker .say{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);white-space:nowrap;background:#fff;border:var(--bd);border-radius:14px;padding:4px 10px;font-weight:900;font-size:13px;box-shadow:var(--sh);animation:pop .2s}
+.walker .heart{left:30px}
+/* wardrobe */
+.petpick{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px}
+.petpick button{flex:none;display:flex;flex-direction:column;align-items:center;width:78px;padding:4px;border-radius:14px;border:2px solid var(--ink);background:#fff;font-size:12px;font-weight:900}
+.petpick button svg{width:56px;height:56px}
+.petpick button.on{background:var(--sun);box-shadow:2px 2px 0 var(--ink)}
+.petpick span{max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tryon{height:210px;display:grid;place-items:center;position:relative;border:var(--bd);border-radius:20px;background:var(--sky);background-image:radial-gradient(#ffffff55 2px,transparent 2.5px);background-size:18px 18px;margin:4px 0 10px}
+.tryon svg{width:200px;height:200px}
+.tryon small{position:absolute;top:8px;font-weight:900;background:#fff;border:2px solid var(--ink);border-radius:10px;padding:1px 8px}
+.tryact{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-bottom:12px;min-height:48px}
+.tryact b{font-size:18px}
+.slots button{font-size:13px;padding:8px 4px}
+.wgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.wgrid button{display:flex;flex-direction:column;align-items:center;padding:6px 4px;border-radius:16px;border:var(--bd);background:#fff;box-shadow:var(--sh);transition:transform .1s}
+.wgrid button:hover{transform:rotate(-1.5deg) scale(1.03)}
+.wgrid button svg{width:84px;height:84px}
+.wgrid button span{font-size:12px;font-weight:900;text-align:center;line-height:1.15;min-height:28px;display:grid;place-items:center}
+.wgrid button i{font-style:normal;font-size:12px;font-weight:900;background:var(--sun);border:2px solid var(--ink);border-radius:999px;padding:0 8px;margin-top:2px}
+.wgrid button.sel{background:var(--sun)}
+.wgrid button.worn i{background:var(--lime)}
+.wgrid .pet *{animation:none!important}
 
+/* sidebar buttons */
+.sbtns{display:flex;gap:10px;margin:0 14px 12px}
+.sbtns .addbtn{flex:1;margin:0}
+.sbtns #grpBtn{background:var(--sky)}
+.funbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;border-radius:16px;border:var(--bd);box-shadow:var(--sh);font-weight:900;font-size:16px;color:#fff;text-shadow:1px 1px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.funbtn span{font-size:22px;text-shadow:none}
+.funbtn.rl{background:linear-gradient(135deg,#ff8a3d,#ff4f9a)}
+.funbtn.st{background:linear-gradient(135deg,#ff4d5e,#b0306a)}
+.funbtn:active,.installbtn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.installbtn{margin:0 14px 10px;padding:9px;border-radius:14px;background:#fff;border:var(--bd);box-shadow:var(--sh);font-weight:900;font-size:14px}
+.livetag{display:inline-block;font-size:11px;font-weight:900;color:#fff;background:var(--red);border:2px solid var(--ink);border-radius:8px;padding:0 6px;vertical-align:middle;animation:pulse 1.2s infinite}
+.item.grp .ava{border-radius:50%}
+/* group chat */
+.sysmsg{align-self:center;font-size:13px;font-weight:900;color:var(--muted);background:#fff;border:2px dashed var(--ink);border-radius:12px;padding:4px 12px;max-width:90%;text-align:center}
+.row.gm{gap:8px;align-items:flex-end}
+.row.gm>.ava{width:34px;height:34px;font-size:18px;border-radius:12px;border-width:2px;margin-bottom:12px}
+.gcol{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.gname{font-size:12px;font-weight:900;margin:0 0 2px 8px;text-shadow:1px 1px 0 #fff}
+.pickfr{display:grid;gap:6px;margin:8px 0 6px;max-height:240px;overflow:auto}
+.pickfr label{display:flex;align-items:center;gap:10px;padding:6px 10px;border:2px solid var(--ink);border-radius:14px;background:#fff;cursor:pointer;font-weight:900}
+.pickfr label:has(input:checked){background:var(--lime)}
+.pickfr input{width:20px;height:20px;accent-color:#ff4f9a}
+.pickfr .ava,.mlist .ava{width:38px;height:38px;font-size:20px;border-radius:12px;border-width:2px}
+.pickfr span,.mlist span{display:flex;flex-direction:column;min-width:0}
+.pickfr small,.mlist small{color:var(--muted);font-size:12px}
+.mlist{display:grid;gap:6px;margin:6px 0 12px}
+.mrow{display:flex;align-items:center;gap:10px;padding:6px 10px;border:2px solid var(--ink);border-radius:14px;background:#fff}
+.ava.big{width:96px;height:96px;font-size:52px;border-radius:30px;margin:0 auto;box-shadow:var(--sh2)}
+/* password */
+.passrow{position:relative}
+.passrow .field{padding-right:52px}
+.passrow .eye{position:absolute;right:8px;top:12px;width:38px;height:38px;font-size:20px;border-radius:10px}
+.pmeter{height:10px;border:2px solid var(--ink);border-radius:999px;background:#fff;overflow:hidden;margin:-4px 0 4px}
+.pmeter i{display:block;height:100%;width:0;transition:width .25s,background .25s}
+.how{line-height:1.7;font-weight:800;padding-left:22px}
+.how li{margin-bottom:6px}
+.kbd{display:inline-block;border:2px solid var(--ink);border-radius:8px;padding:0 6px;background:#fff}
+/* roulette and streams */
+.room{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;background:var(--grape);background-image:radial-gradient(#ffffff22 2px,transparent 2.5px);background-size:22px 22px;padding:14px;gap:12px;padding-top:max(14px,env(safe-area-inset-top))}
+.room.roulette{background-color:#ff8a3d}
+.room.stream{background-color:#2a1d55}
+.r-head{display:flex;align-items:center;gap:12px}
+.r-title{flex:1;font-size:24px;font-weight:900;color:var(--sun);-webkit-text-stroke:1.2px var(--ink);text-shadow:3px 3px 0 var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r-count{font-weight:900;background:#fff;border:var(--bd);border-radius:12px;padding:4px 12px;box-shadow:var(--sh)}
+.r-count:empty{display:none}
+.r-body{flex:1;min-height:0;display:grid;grid-template-columns:1fr 340px;gap:12px}
+.r-stage{position:relative;border:4px solid var(--ink);border-radius:24px;overflow:hidden;background:#000;box-shadow:var(--sh2)}
+.r-video{width:100%;height:100%;object-fit:contain;display:block;background:#000}
+.room.blur .r-video{filter:blur(28px)}
+.room.roulette.blur.pcam .r-stage::after{content:"👀 Нажми, чтобы показать видео";position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--sun);border:var(--bd);border-radius:14px;padding:8px 14px;font-weight:900;box-shadow:var(--sh);white-space:nowrap;z-index:3}
+.r-ph{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:10px;background:var(--sky);background-image:radial-gradient(#ffffff55 2px,transparent 2.5px);background-size:20px 20px;z-index:2;text-align:center}
+.r-ph b{font-size:24px;font-weight:900}
+.r-ph small{font-weight:800}
+.r-ava{width:120px;height:120px;border-radius:36px;display:grid;place-items:center;font-size:70px;background:#fff;border:4px solid var(--ink);box-shadow:var(--sh2);margin:0 auto}
+.r-ava.spin{animation:spin 2s linear infinite}
+.r-self{position:absolute;right:12px;top:12px;width:min(26%,200px);aspect-ratio:4/3;object-fit:cover;border:3px solid var(--sun);border-radius:16px;transform:scaleX(-1);z-index:4;background:#111;box-shadow:4px 4px 0 #000}
+.room.host .r-video{transform:none}
+.r-hearts{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.r-hearts span{position:absolute;bottom:10px;font-size:34px;animation:rise 2.2s ease-out forwards}
+.r-side{display:flex;flex-direction:column;min-height:0;background:var(--card);border:4px solid var(--ink);border-radius:24px;box-shadow:var(--sh2);overflow:hidden;background-image:linear-gradient(#3fc8ff26 1px,transparent 1px),linear-gradient(90deg,#3fc8ff26 1px,transparent 1px);background-size:22px 22px}
+.r-msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+.r-m{padding:7px 12px;border-radius:14px;border:2px solid var(--ink);background:#fff;max-width:88%;font-weight:700;overflow-wrap:anywhere;align-self:flex-start}
+.r-m.me{align-self:flex-end;background:var(--pink);color:#fff}
+.r-m.sys{align-self:center;background:var(--sun);font-size:13px;font-weight:900;text-align:center}
+.r-typing{height:18px;padding:0 14px;font-size:12px;font-weight:800;color:var(--muted)}
+.r-input{display:flex;gap:8px;padding:10px;border-top:var(--bd);background:var(--lime)}
+.r-input.off{opacity:.5;pointer-events:none}
+.r-input input{flex:1;min-width:0;border:var(--bd);border-radius:14px;padding:10px 12px;font-weight:700;outline:none}
+.r-ctrls{display:flex;justify-content:center;align-items:center;gap:12px;padding-bottom:env(safe-area-inset-bottom)}
+.nextbtn{min-width:170px;font-size:18px}
+@media (max-width:760px){
+  .room{padding:8px;gap:8px}
+  .r-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}
+  .r-title{font-size:19px}
+  .nextbtn{min-width:120px;font-size:16px;padding:12px}
+  .r-ctrls .cbtn{width:52px;height:52px;font-size:22px}
+}
 
 @media (max-width:760px){
   .app{grid-template-columns:1fr;padding:0;gap:0}
@@ -370,8 +500,10 @@ canvas.draw{width:100%;aspect-ratio:12/5;border-radius:14px;background:#fff;touc
       <button class="coins" id="coinsBtn" title="Магазин">🪙 <span id="coins">0</span></button>
     </div>
     <div class="profile" id="profileBtn"></div>
-    <button class="addbtn" id="addBtn">＋ Добавить друга</button>
+    <div class="sbtns"><button class="addbtn" id="addBtn">＋ Друг</button><button class="addbtn" id="grpBtn">👥 Группа</button></div>
+    <div class="sbtns"><button class="funbtn rl" id="rlBtn"><span>🎲</span>Рулетка</button><button class="funbtn st" id="stBtn"><span>🔴</span>Стримы</button></div>
     <div class="list" id="list"></div>
+    <button class="installbtn hidden" id="installBtn">📲 Установить приложение</button>
     <div class="net"><i id="netDot"></i><span id="netTxt">подключаюсь…</span></div>
   </aside>
 
@@ -453,11 +585,11 @@ const DB = (() => {
 // an account: an ID the player picks (like @kirill) and a password
 const ID_RE = /^[a-z0-9_.]{3,20}$/;
 const normId = v => String(v || '').trim().toLowerCase().replace(/^@+/, '');
-const newWallet = () => ({coins:30, owned:['classic'], kb:'classic', awarded:{}, milestones:{}, draw:null, photo:null, kbOn:isTouch});
+const newWallet = () => ({coins:30, owned:['classic'], kb:'classic', awarded:{}, milestones:{}, draw:null, photo:null, kbOn:isTouch, wear:[], walk:false});
 let ME = null, FR = {}, W = newWallet(), ACCT = null;   // FR: friend id -> {id, name, ava, col, img, seq (my last), got (theirs received in a row), ack (mine they have), unread, pet, added}
 function useAccount(id){
   LSP = 'bc.' + id + '.'; DBNAME = 'bratchat_' + id;
-  ME = LS.get('me', null); FR = LS.get('friends', {}); W = Object.assign(newWallet(), LS.get('wallet', {})); ACCT = LS.get('acct', null);
+  ME = LS.get('me', null); FR = LS.get('friends', {}); GR = LS.get('groups', {}); W = Object.assign(newWallet(), LS.get('wallet', {})); ACCT = LS.get('acct', null);
 }
 const saveFR = () => { LS.set('friends', FR); backupSoon(); };
 const saveW = () => { LS.set('wallet', W); $('#coins').textContent = W.coins; backupSoon(); };
@@ -475,15 +607,6 @@ const avaHTML = (p, online) => `<div class="ava" style="background:${p.img ? '#f
 function shade(hex){ const n = parseInt(hex.slice(1), 16); const f = v => Math.max(0, Math.min(255, v)); return '#' + [f((n >> 16) - 70), f(((n >> 8) & 255) - 40), f((n & 255) + 30)].map(v => v.toString(16).padStart(2, '0')).join(''); }
 
 // ============================================================ pets
-const SPECIES = {
-  cat:    {n:'Котик',     b:'#ffb86b', b2:'#ff7f50', belly:'#ffe6c7'},
-  dragon: {n:'Дракончик', b:'#5ee6a8', b2:'#1fa874', belly:'#d8ffec'},
-  fox:    {n:'Лисёнок',   b:'#ff8a4c', b2:'#d9481c', belly:'#fff1e6'},
-  bunny:  {n:'Зайка',     b:'#f1e6ff', b2:'#b9a0ff', belly:'#ffffff'},
-  slime:  {n:'Слаймик',   b:'#7cc8ff', b2:'#4f6bff', belly:'#d3efff'},
-  panda:  {n:'Панда',     b:'#ffffff', b2:'#cfd3e6', belly:'#ffffff'},
-};
-const STAGES = [{d:0, n:'Яйцо'}, {d:1, n:'Малыш'}, {d:3, n:'Детёныш'}, {d:7, n:'Подросток'}, {d:14, n:'Взрослый'}, {d:30, n:'Легенда'}];
 const FX = [
   {s:2,  id:'spark',   ic:'✨', n:'Искры при отправке'},
   {s:3,  id:'glow',    ic:'💡', n:'Светящиеся сообщения'},
@@ -492,60 +615,6 @@ const FX = [
   {s:14, id:'rainbow', ic:'🌈', n:'Радужные сообщения'},
   {s:30, id:'aurora',  ic:'🌌', n:'Северное сияние и салют'},
 ];
-const stageOf = days => { let s = 0; STAGES.forEach((st, i) => { if(days >= st.d) s = i; }); return s; };
-let svgN = 0;
-function petSVG(sp, stage, sad){
-  const S = SPECIES[sp] || SPECIES.cat, id = 'p' + (++svgN);
-  const defs = `<defs><radialGradient id="${id}g" cx="40%" cy="30%" r="80%"><stop offset="0" stop-color="${S.b}"/><stop offset="1" stop-color="${S.b2}"/></radialGradient>
-    <radialGradient id="${id}a"><stop offset="0" stop-color="#ffe68a" stop-opacity=".9"/><stop offset=".55" stop-color="#ff5ca8" stop-opacity=".35"/><stop offset="1" stop-color="#7c5cff" stop-opacity="0"/></radialGradient></defs>`;
-  if(stage === 0){
-    return `<svg class="pet" viewBox="0 0 200 200">${defs}<ellipse cx="100" cy="186" rx="46" ry="8" fill="#0005"/><g class="egg">
-      <path d="M100 30 C140 30 160 100 156 132 C152 166 128 184 100 184 C72 184 48 166 44 132 C40 100 60 30 100 30Z" fill="url(#${id}g)"/>
-      <circle cx="78" cy="90" r="11" fill="${S.belly}" opacity=".85"/><circle cx="124" cy="120" r="15" fill="${S.belly}" opacity=".85"/><circle cx="88" cy="146" r="8" fill="${S.belly}" opacity=".85"/>
-      <ellipse cx="80" cy="62" rx="12" ry="20" fill="#fff" opacity=".35" transform="rotate(-20 80 62)"/></g></svg>`;
-  }
-  const sc = [0, .62, .72, .82, .92, 1][stage];
-  let back = '', front = '';
-  const ear = (x, flip) => `<g transform="translate(${x} 0) scale(${flip} 1)">`;
-  if(sp === 'cat' || sp === 'panda'){
-    const ec = sp === 'panda' ? '#2b2b3a' : 'url(#' + id + 'g)';
-    back += sp === 'cat' ? `<path d="M-40 -34 L-50 -84 L-8 -52Z M40 -34 L50 -84 L8 -52Z" fill="${ec}"/><path d="M-38 -44 L-44 -72 L-20 -52Z M38 -44 L44 -72 L20 -52Z" fill="#ffb0c8"/>`
-                         : `<circle cx="-40" cy="-48" r="17" fill="${ec}"/><circle cx="40" cy="-48" r="17" fill="${ec}"/>`;
-    if(sp === 'cat') back += `<path d="M52 30 C92 26 92 -24 70 -30" stroke="${S.b2}" stroke-width="13" fill="none" stroke-linecap="round"/>`;
-  }
-  if(sp === 'fox'){
-    back += `<path d="M-30 -40 L-56 -96 L-4 -56Z M30 -40 L56 -96 L4 -56Z" fill="url(#${id}g)"/><path d="M-30 -50 L-46 -82 L-14 -58Z M30 -50 L46 -82 L14 -58Z" fill="#fff4e8"/>`;
-    back += `<path d="M50 34 C110 40 108 -30 74 -26 C88 -4 80 20 50 20Z" fill="url(#${id}g)"/><path d="M96 -6 C104 -24 90 -30 76 -26 C86 -18 90 -10 96 -6Z" fill="#fff"/>`;
-  }
-  if(sp === 'bunny') back += `<ellipse cx="-24" cy="-78" rx="14" ry="40" fill="url(#${id}g)" transform="rotate(-10 -24 -78)"/><ellipse cx="24" cy="-78" rx="14" ry="40" fill="url(#${id}g)" transform="rotate(10 24 -78)"/><ellipse cx="-24" cy="-76" rx="6" ry="28" fill="#ffc2dc" transform="rotate(-10 -24 -76)"/><ellipse cx="24" cy="-76" rx="6" ry="28" fill="#ffc2dc" transform="rotate(10 24 -76)"/>`;
-  if(sp === 'dragon'){
-    if(stage >= 3) back += `<path d="M-50 -10 C-100 -50 -120 0 -96 30 C-86 14 -76 16 -70 28 C-64 14 -56 14 -48 22Z M50 -10 C100 -50 120 0 96 30 C86 14 76 16 70 28 C64 14 56 14 48 22Z" fill="${S.b2}" opacity=".95"/>`;
-    back += `<path d="M-26 -50 C-34 -74 -24 -84 -16 -88 C-20 -74 -14 -62 -12 -54Z M26 -50 C34 -74 24 -84 16 -88 C20 -74 14 -62 12 -54Z" fill="#ffe08a"/>`;
-    back += `<path d="M50 32 C86 40 96 10 84 -6 L96 -14 L80 -18" stroke="${S.b2}" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }
-  if(sp === 'slime') back += `<path d="M-6 -58 C-10 -76 6 -84 8 -70 C10 -62 2 -56 -6 -58Z" fill="url(#${id}g)"/>`;
-  if(stage >= 3 && sp !== 'dragon') back += `<g opacity=".9"><path d="M-54 -6 C-86 -34 -98 4 -70 16Z M54 -6 C86 -34 98 4 70 16Z" fill="#ffffffcc"/></g>`;
-  const body = sp === 'slime'
-    ? `<path d="M-62 40 C-70 -10 -44 -60 0 -60 C44 -60 70 -10 62 40 C56 56 40 50 30 56 C20 62 -20 62 -30 56 C-40 50 -56 56 -62 40Z" fill="url(#${id}g)"/>`
-    : `<ellipse cx="0" cy="0" rx="62" ry="58" fill="url(#${id}g)"/>`;
-  front += `<ellipse cx="0" cy="22" rx="36" ry="28" fill="${S.belly}" opacity=".9"/>`;
-  if(sp === 'panda') front += `<ellipse cx="-22" cy="-10" rx="17" ry="20" fill="#2b2b3a" transform="rotate(20 -22 -10)"/><ellipse cx="22" cy="-10" rx="17" ry="20" fill="#2b2b3a" transform="rotate(-20 22 -10)"/>`;
-  const lid = sad ? `<path d="M-36 -24 L-8 -14 L-8 -26 L-36 -26Z M36 -24 L8 -14 L8 -26 L36 -26Z" fill="${sp === 'panda' ? '#2b2b3a' : S.b}"/>` : '';
-  front += `<g class="eyes"><ellipse cx="-22" cy="-10" rx="12" ry="14" fill="#fff"/><ellipse cx="22" cy="-10" rx="12" ry="14" fill="#fff"/>
-    <circle cx="-20" cy="-8" r="8" fill="#1f1640"/><circle cx="24" cy="-8" r="8" fill="#1f1640"/><circle cx="-17" cy="-12" r="3.2" fill="#fff"/><circle cx="27" cy="-12" r="3.2" fill="#fff"/></g>${lid}`;
-  front += `<ellipse cx="-38" cy="10" rx="9" ry="6" fill="#ff7fae" opacity=".55"/><ellipse cx="38" cy="10" rx="9" ry="6" fill="#ff7fae" opacity=".55"/>`;
-  front += sad ? `<path d="M-9 16 Q0 9 9 16" stroke="#1f1640" stroke-width="3.5" fill="none" stroke-linecap="round"/>`
-               : `<path d="M-10 9 Q0 20 10 9" stroke="#1f1640" stroke-width="3.5" fill="#ff6b8a" stroke-linecap="round"/>`;
-  if(sp === 'cat') front += `<path d="M-30 6 L-56 2 M-30 12 L-56 14 M30 6 L56 2 M30 12 L56 14" stroke="#1f164088" stroke-width="2"/>`;
-  if(sp === 'dragon') front += `<path d="M-14 -56 L-6 -66 L0 -56 L6 -66 L14 -56" fill="#ffe08a"/>`;
-  front += `<ellipse cx="-26" cy="54" rx="16" ry="9" fill="${S.b2}"/><ellipse cx="26" cy="54" rx="16" ry="9" fill="${S.b2}"/>`;
-  if(stage >= 4) front += `<path d="M-46 30 Q0 52 46 30 L44 40 Q0 62 -44 40Z" fill="#ff3d6e"/><path d="M26 40 L40 70 L24 66Z" fill="#ff3d6e"/>`;
-  if(stage >= 5) front += `<g transform="translate(0 -64)"><path d="M-26 0 L-30 -26 L-14 -12 L0 -32 L14 -12 L30 -26 L26 0Z" fill="#ffcf3a" stroke="#c98a00" stroke-width="2"/><circle cx="0" cy="-14" r="4" fill="#ff3d6e"/></g>`;
-  const aura = stage >= 5 ? `<circle class="aura" cx="100" cy="115" r="96" fill="url(#${id}a)"/>` : stage >= 3 ? `<circle class="aura" cx="100" cy="115" r="80" fill="url(#${id}a)" opacity=".5"/>` : '';
-  return `<svg class="pet ${sad ? 'sad' : ''}" viewBox="0 0 200 200">${defs}${aura}<ellipse cx="100" cy="182" rx="${48 * sc + 8}" ry="8" fill="#0005"/>
-    <g class="body"><g transform="translate(100 ${178 - 64 * sc}) scale(${sc})">${back}${body}${front}</g></g></svg>`;
-}
-
 // ============================================================ friendship stats: streak, days, pet stage
 function stats(fid){
   const mine = new Set(), theirs = new Set();
@@ -583,6 +652,7 @@ const ROOT = 'bratchat1/';
 const NET = {cs:[], seen:new Set(), seenQ:[], chunks:new Map(), topics:{}, keys:{}};
 const CH = 24000, CHD = 15000;
 async function pairInfo(fid){
+  if(isGrp(fid)) return grpInfo(fid);
   if(NET.topics[fid]) return NET.topics[fid];
   const pair = [ME.id, fid].sort().join('|');
   const pt = (await sha('bc-topic|' + pair)).slice(0, 24);
@@ -621,6 +691,7 @@ function connect(){
       setNet();
       c.subscribe([ROOT + 'in/' + ME.id + '/+'], {qos:0});
       for(const fid in FR) await subscribeFriend(fid, c);
+      await grpSubscribe(c); liveResub(c);
       c.publish(ROOT + 'u/' + ME.id + '/on', '1', {qos:0, retain:true});
       for(const fid in FR) publishHi(fid, c);
       if(!BK.sent) backupNow();
@@ -647,7 +718,7 @@ async function backupNow(){
   const key = await aesKey(unb64(ACCT.k));
   const friends = {}; for(const id in FR){ const f = FR[id]; friends[id] = {id, name:f.name, ava:f.ava, col:f.col, img:f.img || '', seq:f.seq || 0, ack:f.ack || 0, pet:f.pet, added:f.added}; }
   const wallet = Object.assign({}, W, {draw:null, photo:null});
-  const body = JSON.stringify({v:1, ts:Date.now(), me:ME, friends, wallet});
+  const body = JSON.stringify({v:1, ts:Date.now(), me:ME, friends, wallet, groups:grpBackup()});
   if(body !== BK.last){ pub('acc/' + ME.id, JSON.stringify({v:1, s:ACCT.s, d:await aesEnc(key, body)}), true); BK.last = body; }
   const kb = JSON.stringify({draw:W.draw || null, photo:W.photo || null});
   if(kb !== BK.lastKb){ pub('acc/' + ME.id + '/kb', await aesEnc(key, kb), true); BK.lastKb = kb; }
@@ -679,6 +750,17 @@ async function logout(){
   localStorage.removeItem('bc.session');
   location.href = location.pathname;
 }
+// how strong a new password is: 0..4
+function passScore(p, id){
+  if(!p) return {s:0, t:'Придумай пароль: не меньше 6 знаков'};
+  if(p.length < 6) return {s:1, t:`Слишком короткий: ещё ${6 - p.length} ${plural(6 - p.length, 'знак', 'знака', 'знаков')}`};
+  const low = p.toLowerCase();
+  if(id && low.includes(id)) return {s:1, t:'Пароль не должен совпадать с ID'};
+  if(/^(.)\1+$/.test(p) || /^(0123|1234|2345|3456|4567|5678|6789|qwer|asdf|йцук|пароль|password)/.test(low)) return {s:1, t:'Такой пароль легко угадать. Придумай посложнее'};
+  let k = 0; if(/[a-zа-яё]/.test(p)) k++; if(/[A-ZА-ЯЁ]/.test(p)) k++; if(/\d/.test(p)) k++; if(/[^A-Za-zА-Яа-яЁё0-9]/.test(p)) k++;
+  const s = Math.min(4, 1 + (k >= 2) + (k >= 3) + (p.length >= 10));
+  return {s:Math.max(2, s), t:['', '', 'Нормальный пароль. Можно добавить цифры или знаки', 'Хороший пароль 👍', 'Отличный, надёжный пароль! 💪'][Math.max(2, s)]};
+}
 function authScreen(){
   let mode = 'new', ava = AVAS[Math.floor(Math.random() * AVAS.length)], col = COLS[Math.floor(Math.random() * COLS.length)], img = '', idOk = false, chkN = 0;
   const m = modal(`<h2>Братский чат 👊</h2>
@@ -686,7 +768,9 @@ function authScreen(){
     <div id="auNew">
       <b>Придумай свой ID</b><div class="idrow"><span>@</span><input id="auId" maxlength="20" placeholder="kirill" autocapitalize="none" autocomplete="username" spellcheck="false"></div>
       <div class="idhint" id="auHint">3–20 знаков: латинские буквы, цифры, _ и точка</div>
-      <b>Пароль</b><input class="field" id="auPass" type="password" autocomplete="new-password" placeholder="не меньше 4 знаков">
+      <b>Придумай пароль</b><div class="passrow"><input class="field" id="auPass" type="password" autocomplete="new-password" placeholder="не меньше 6 знаков"><button type="button" class="eye" data-eye="auPass">👁</button></div>
+      <div class="pmeter"><i id="pmBar"></i></div><div class="idhint" id="pmTxt">Пароль — твой секретный ключ. Никому его не говори!</div>
+      <b>Повтори пароль</b><div class="passrow"><input class="field" id="auPass2" type="password" autocomplete="new-password" placeholder="ещё раз тот же пароль"><button type="button" class="eye" data-eye="auPass2">👁</button></div>
       <b>Имя</b><input class="field" id="auName" maxlength="24" placeholder="Как тебя зовут">
       <b>Аватарка</b><div class="avas">${AVAS.map(a => `<button data-a="${a}" class="${a === ava ? 'on' : ''}">${a}</button>`).join('')}<button class="photo" data-ph="1">📷 Своя картинка</button></div>
       <b>Цвет</b><div class="cols">${COLS.map(c => `<button data-col="${c}" class="${c === col ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div>
@@ -695,7 +779,7 @@ function authScreen(){
     <div id="auIn" class="hidden">
       <b>Твой ID</b><div class="idrow"><span>@</span><input id="inId" maxlength="20" autocapitalize="none" autocomplete="username" spellcheck="false"></div>
       <div style="height:10px"></div>
-      <b>Пароль</b><input class="field" id="inPass" type="password" autocomplete="current-password">
+      <b>Пароль</b><div class="passrow"><input class="field" id="inPass" type="password" autocomplete="current-password"><button type="button" class="eye" data-eye="inPass">👁</button></div>
       <div class="btns"><button class="btn" id="auLogin">Войти</button></div>
     </div>`, false);
   const hint = (t, cls) => { const h = $('#auHint', m); h.textContent = t; h.className = 'idhint ' + (cls || ''); };
@@ -710,6 +794,9 @@ function authScreen(){
     hint('✓ Свободен!', 'ok'); idOk = true; return true;
   };
   let tmr; $('#auId', m).addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(check, 600); });
+  $('#auPass', m).addEventListener('input', () => { const r = passScore($('#auPass', m).value, normId($('#auId', m).value));
+    $('#pmBar', m).style.width = r.s * 25 + '%'; $('#pmBar', m).style.background = ['#ff4d5e', '#ff4d5e', '#ff8a3d', '#ffd23f', '#3ee6a0'][r.s]; $('#pmTxt', m).textContent = r.t; });
+  m.querySelectorAll('[data-eye]').forEach(b => b.onclick = () => { const i = $('#' + b.dataset.eye, m); i.type = i.type === 'password' ? 'text' : 'password'; b.textContent = i.type === 'password' ? '👁' : '🙈'; });
   m.addEventListener('click', async e => {
     const md = e.target.closest('[data-mode]'), a = e.target.closest('[data-a]'), c = e.target.closest('[data-col]');
     if(md){ mode = md.dataset.mode; m.querySelectorAll('[data-mode]').forEach(x => x.classList.toggle('on', x === md)); $('#auNew', m).classList.toggle('hidden', mode !== 'new'); $('#auIn', m).classList.toggle('hidden', mode !== 'in'); }
@@ -720,7 +807,9 @@ function authScreen(){
   $('#auCreate', m).onclick = async () => {
     const id = normId($('#auId', m).value), pass = $('#auPass', m).value, name = $('#auName', m).value.trim();
     if(!ID_RE.test(id)){ toast('Придумай ID: 3–20 латинских букв или цифр'); $('#auId', m).focus(); return; }
-    if(pass.length < 4){ toast('Пароль — хотя бы 4 знака'); $('#auPass', m).focus(); return; }
+    const ps = passScore(pass, id);
+    if(ps.s < 2){ toast(ps.t); $('#auPass', m).focus(); return; }
+    if(pass !== $('#auPass2', m).value){ toast('Пароли не совпадают — повтори точно так же'); $('#auPass2', m).focus(); return; }
     if(!name){ toast('Напиши своё имя'); $('#auName', m).focus(); return; }
     const btn = $('#auCreate', m); btn.disabled = true; btn.textContent = 'Создаю…';
     if(!idOk && !(await check())){ btn.disabled = false; btn.textContent = 'Создать аккаунт'; toast('Выбери другой ID'); return; }
@@ -755,6 +844,7 @@ function authScreen(){
                     : Object.assign({}, c, {got:0, unread:0}); }
       const keepDraw = W.draw, keepPhoto = W.photo;
       W = Object.assign(newWallet(), data.wallet || {}, {draw:keepDraw, photo:keepPhoto});
+      grpMerge(data.groups);
     }
     try { const kb = JSON.parse(await aesDec(await aesKey(raw), out['acc/' + id + '/kb'] || '')); if(!W.draw) W.draw = kb.draw; if(!W.photo) W.photo = kb.photo; } catch(e){}
     ACCT = {s:rec.s, k:b64(raw)};
@@ -798,6 +888,8 @@ async function onRaw(topic, text, c){
       if(isNew) toast(`${m.ava} ${m.name} добавил(а) вас в друзья!`, 4000);
       return;
     }
+    if(p[0] === 'g') return grpRaw(p, text);
+    if(p[0] === 'rl' || p[0] === 'ls' || p[0] === 'live') return liveRaw(p, text);
     if(p[0] === 'p'){
       const fid = fidByTopic(p[1]); if(!fid || !text) return;
       if(p[2] === 'mb'){                                 // friend's mailbox: their last messages, for when we were offline
@@ -812,7 +904,7 @@ async function onRaw(topic, text, c){
 async function onEnvelope(fid, text){
   try {
       const w = JSON.parse(text);
-      if(w.f === ME.id || w.f !== fid) return;
+      if(w.f === ME.id || (isGrp(fid) ? !ID_RE.test(w.f || '') : w.f !== fid)) return;
       if(!firstTime(w.k + ':' + (w.i || 0))) return;
       let data = w.d;
       if(w.n > 1){
@@ -826,14 +918,15 @@ async function onEnvelope(fid, text){
         NET.chunks.delete(w.k); data = ch.parts.join('');
         if(fid === CUR) $('#typing').textContent = '';
       }
-      handle(fid, JSON.parse(await decrypt(fid, data)));
+      const o = JSON.parse(await decrypt(fid, data));
+      if(isGrp(fid)) grpHandle(fid, o, w.f); else handle(fid, o);
   } catch(e){ console.warn('bad envelope', e); }
 }
 // big things (voice, photos) go in pieces, a little apart: the public relays drop pieces sent in a burst.
 // The pieces are kept for a while, and the receiver asks again for any piece that did not come.
 const OUTCH = new Map();
 async function wire(fid, obj){
-  const enc = await encrypt(fid, JSON.stringify(obj)), {pt} = await pairInfo(fid), k = rid(10), topic = 'p/' + pt + '/x';
+  const enc = await encrypt(fid, JSON.stringify(obj)), {pt} = await pairInfo(fid), k = rid(10), topic = (isGrp(fid) ? 'g/' : 'p/') + pt + '/x';
   if(enc.length <= CH){ pub(topic, JSON.stringify({f:ME.id, k, d:enc})); return; }
   const dc = DCS.get(fid);
   if(dc && dc.ch && dc.ch.readyState === 'open'){        // direct link: fast, no relay
@@ -862,7 +955,7 @@ setInterval(() => {
     if(now - ch.last > 2500){
       const miss = []; for(let i = 0; i < ch.n; i++) if(!ch.parts[i]) miss.push(i);
       ch.last = now; ch.tries++;
-      if(isOnline(ch.fid)) wire(ch.fid, {t:'need', k, miss});
+      if(isGrp(ch.fid) ? gOf(ch.fid) : isOnline(ch.fid)) wire(ch.fid, {t:'need', k, miss});
     }
   }
   for(const [k, out] of OUTCH) if(now - out.t > 300000) OUTCH.delete(k);
@@ -939,7 +1032,7 @@ async function handle(fid, o){
   if(o.t === 'dc') return dcSignal(fid, o);
   if(o.t === 'sync'){
     if(o.me){ f.name = String(o.me.name || f.name).slice(0, 24); f.ava = o.me.ava || f.ava; f.col = o.me.col || f.col; }
-    if(o.pet && (!f.pet || (o.pet.ts || 0) > (f.pet.ts || 0))) f.pet = Object.assign(petOf(fid), {name:String(o.pet.name || '').slice(0, 20), ts:o.pet.ts});
+    if(o.pet && (!f.pet || (o.pet.ts || 0) > (f.pet.ts || 0))) f.pet = Object.assign(petOf(fid), {name:String(o.pet.name || '').slice(0, 20), wear:okWear(o.pet.wear), ts:o.pet.ts});
     const prevAck = f.ack || 0;
     f.ack = Math.max(prevAck, o.got || 0);
     f.seq = Math.max(f.seq || 0, o.got || 0);       // never reuse a number they already have
@@ -958,7 +1051,9 @@ async function handle(fid, o){
     return;
   }
   if(o.t === 'typing'){ if(fid === CUR){ $('#typing').textContent = `${f.name} печатает…`; clearTimeout(handle.tt); handle.tt = setTimeout(() => $('#typing').textContent = '', 3000); } return; }
-  if(o.t === 'pet'){ if((o.ts || 0) > (petOf(fid).ts || 0)){ f.pet.name = String(o.name || '').slice(0, 20); f.pet.ts = o.ts; saveFR(); renderList(); if(fid === CUR) renderHead(); } return; }
+  if(o.t === 'pet'){ if((o.ts || 0) > (petOf(fid).ts || 0)){ f.pet.name = String(o.name || '').slice(0, 20); if(o.wear) f.pet.wear = okWear(o.wear); f.pet.ts = o.ts; saveFR(); renderList(); if(fid === CUR) renderHead(); } return; }
+  if(o.t === 'ginv') return grpInvite(fid, o);
+  if(o.t === 'live') return liveFriend(fid, o);
   CALL.signal(fid, o);
 }
 const SENT = {}, ECHOED = {};                                 // message key -> when we last sent it
@@ -996,6 +1091,7 @@ function notify(f, m){
 
 // ============================================================ sending
 async function sendMsg(fid, fields){
+  if(isGrp(fid)) return grpSend(fid, fields);
   const f = FR[fid];
   f.seq = (f.seq || 0) + 1;
   const m = Object.assign({k:fid + '|' + ME.id + '|' + f.seq, fid, from:ME.id, seq:f.seq, ts:Date.now(), kind:'text'}, fields);
@@ -1040,36 +1136,55 @@ const myLink = () => location.origin + location.pathname + '?add=' + ME.id + '&n
 // ============================================================ UI: list, chat
 function renderProfile(){ $('#profileBtn').innerHTML = `${avaHTML(ME)}<div style="flex:1;min-width:0"><b>${esc(ME.name)}</b><small>${myCode()}</small></div><span style="font-size:20px">⚙️</span>`; }
 function renderList(){
-  const ids = Object.keys(FR).sort((a, b) => lastTs(b) - lastTs(a));
-  if(!ids.length){ $('#list').innerHTML = `<div class="empty">Пока нет друзей.<br>Нажмите «Добавить друга» и отправьте ему свой код или ссылку.</div>`; return; }
+  const ids = [...Object.keys(FR), ...Object.keys(GR).map(g => 'g:' + g)].sort((a, b) => lastTs(b) - lastTs(a));
+  if(!ids.length){ $('#list').innerHTML = `<div class="empty">Пока нет друзей.<br>Нажми «Друг» и скажи другу свой ID.</div>`; return; }
   $('#list').innerHTML = ids.map(id => {
-    const f = FR[id], s = stats(id), last = (MSGS[id] || []).slice(-1)[0], pet = petOf(id);
+    const last = (MSGS[id] || []).filter(m => m.kind !== 'sys').slice(-1)[0];
+    if(isGrp(id)){
+      const g = gOf(id), who = last ? (last.from === ME.id ? 'Ты: ' : memberName(g, last.from) + ': ') : '';
+      return `<div class="item grp ${id === CUR ? 'sel' : ''}" data-id="${id}">${avaHTML(g)}
+        <div class="meta"><b>👥 ${esc(g.name)}</b><small>${last ? esc(who + preview(last)) : Object.keys(g.members).length + 1 + ' в группе'}</small></div>
+        <div class="right">${g.unread ? `<span class="badge">${g.unread}</span>` : ''}</div></div>`;
+    }
+    const f = FR[id], s = stats(id), pet = petOf(id), lv = LIVE_FR[id] && Date.now() - LIVE_FR[id].ts < 70000;
     return `<div class="item ${id === CUR ? 'sel' : ''}" data-id="${id}">${avaHTML(f, isOnline(id))}
-      <div class="meta"><b>${esc(f.name)}</b><small>${last ? (last.from === ME.id ? 'Вы: ' : '') + esc(preview(last)) : 'Напишите первым 👋'}</small></div>
-      <div class="right"><span class="streak ${s.todayBoth ? '' : 'cold'}">🔥 ${s.streak}</span>${f.unread ? `<span class="badge">${f.unread}</span>` : `<span class="minipet">${petSVG(pet.sp, s.stage, s.sad)}</span>`}</div></div>`;
+      <div class="meta"><b>${esc(f.name)}${lv ? ' <span class="livetag">● ЭФИР</span>' : ''}</b><small>${last ? (last.from === ME.id ? 'Ты: ' : '') + esc(preview(last)) : 'Напиши первым 👋'}</small></div>
+      <div class="right"><span class="streak ${s.todayBoth ? '' : 'cold'}">🔥 ${s.streak}</span>${f.unread ? `<span class="badge">${f.unread}</span>` : `<span class="minipet">${petSVG(pet.sp, s.stage, s.sad, pet.wear)}</span>`}</div></div>`;
   }).join('');
 }
-const lastTs = id => { const a = MSGS[id]; return a && a.length ? a[a.length - 1].ts : (FR[id].added || 0); };
+const lastTs = id => { const a = MSGS[id]; return a && a.length ? a[a.length - 1].ts : ((isGrp(id) ? gOf(id) : FR[id]) || {}).added || 0; };
 $('#list').addEventListener('click', e => { const it = e.target.closest('.item'); if(it) openChat(it.dataset.id); });
 
 function openChat(fid){
-  CUR = fid; FR[fid].unread = 0; saveFR();
+  const it = isGrp(fid) ? gOf(fid) : FR[fid]; if(!it) return;
+  CUR = fid; it.unread = 0; isGrp(fid) ? saveGR() : saveFR();
   $('#noChat').classList.add('hidden'); $('#chatUi').classList.remove('hidden');
   $('#app').classList.add('inchat');
   closePicker();
   renderHead(); renderMsgs(); renderList(); applyFx(); renderKb();
   if(!isTouch) $('#input').focus();
-  if(isOnline(fid)) sendSync(fid, true);
+  if(!isGrp(fid) && isOnline(fid)) sendSync(fid, true);
 }
 function renderHead(){
+  const grp = isGrp(CUR);
+  for(const b of ['#petBtn', '#audioCall', '#videoCall']) $(b).classList.toggle('hidden', grp);
+  if(grp){
+    const g = gOf(CUR); if(!g) return;
+    $('#cAva').outerHTML = avaHTML(g).replace('<div class="ava"', '<div class="ava" id="cAva"');
+    $('#cName').textContent = '👥 ' + g.name;
+    const names = [ME.name, ...Object.keys(g.members).map(id => memberName(g, id))];
+    $('#cStatus').textContent = names.length + ' ' + plural(names.length, 'участник', 'участника', 'участников') + ': ' + names.join(', ');
+    PW.sync(); return;
+  }
   const f = FR[CUR], s = stats(CUR), pet = petOf(CUR), on = isOnline(CUR);
   $('#cAva').outerHTML = avaHTML(f, on).replace('<div class="ava"', '<div class="ava" id="cAva"');
   $('#cName').textContent = f.name;
   $('#cStatus').textContent = on ? 'в сети' : 'не в сети';
-  $('#petBtn').innerHTML = `${petSVG(pet.sp, s.stage, s.sad)}<span class="streak ${s.todayBoth ? '' : 'cold'}">🔥 ${s.streak}</span>`;
+  PW.sync();
+  $('#petBtn').innerHTML = `${petSVG(pet.sp, s.stage, s.sad, pet.wear)}<span class="streak ${s.todayBoth ? '' : 'cold'}">🔥 ${s.streak}</span>`;
 }
-$('#backBtn').onclick = () => { CUR = null; $('#app').classList.remove('inchat'); renderList(); $('#chatUi').classList.add('hidden'); $('#noChat').classList.remove('hidden'); applyFx(); };
-$('#cWho').onclick = () => openPet(CUR);
+$('#backBtn').onclick = () => { CUR = null; $('#app').classList.remove('inchat'); renderList(); $('#chatUi').classList.add('hidden'); $('#noChat').classList.remove('hidden'); applyFx(); PW.sync(); };
+$('#cWho').onclick = () => isGrp(CUR) ? groupInfo(CUR) : openPet(CUR);
 $('#petBtn').onclick = () => openPet(CUR);
 
 function renderMsgs(){
@@ -1080,7 +1195,7 @@ function renderMsgs(){
   box.scrollTop = box.scrollHeight;
 }
 function msgInner(m){
-  const t = `<span class="t">${hhmm(m.ts)}${m.from === ME.id ? (m.seq <= (FR[CUR].ack || 0) ? ' ✓✓' : ' ✓') : ''}</span>`;
+  const t = `<span class="t">${hhmm(m.ts)}${m.from === ME.id && FR[m.fid] ? (m.seq <= (FR[m.fid].ack || 0) ? ' ✓✓' : ' ✓') : ''}</span>`;
   if(m.kind === 'text'){
     const onlyEmoji = /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\s){1,12}$/u.test(m.text) && !/^[\d#*\s]+$/.test(m.text);
     return `<div class="bub ${onlyEmoji ? 'big' : ''}">${esc(m.text)}${t}</div>`;
@@ -1101,9 +1216,12 @@ function appendMsg(m, bulk){
   const dk = dayKey(m.ts);
   if(box.dataset.day !== dk){ box.dataset.day = dk; box.insertAdjacentHTML('beforeend', `<div class="day">${dayTitle(dk)}</div>`); }
   const row = document.createElement('div');
-  row.className = 'row ' + (m.from === ME.id ? 'mine' : 'theirs');
   row.dataset.k = m.k;
-  row.innerHTML = msgInner(m);
+  if(m.kind === 'sys'){ row.className = 'sysmsg'; row.textContent = m.text; box.appendChild(row); return; }
+  row.className = 'row ' + (m.from === ME.id ? 'mine' : 'theirs');
+  if(isGrp(m.fid) && m.from !== ME.id){ const g = gOf(m.fid), u = g ? memberOf(g, m.from) : {name:m.from};
+    row.classList.add('gm'); row.innerHTML = `${avaHTML(u)}<div class="gcol"><small class="gname" style="color:${shade(u.col || '#7c5cff')}">${esc(u.name)}</small>${msgInner(m)}</div>`; }
+  else row.innerHTML = msgInner(m);
   box.appendChild(row);
   if(!bulk){ const near = box.scrollHeight - box.scrollTop - box.clientHeight < 300 || m.from === ME.id; if(near) requestAnimationFrame(() => box.scrollTop = box.scrollHeight); }
 }
@@ -1127,7 +1245,7 @@ $('#msgs').addEventListener('click', e => {
 const hasFx = (fid, id) => { const fx = FX.find(x => x.id === id); return fid && FR[fid] && stats(fid).streak >= fx.s; };
 function applyFx(){
   const chat = $('#chat');
-  for(const x of FX) chat.classList.toggle('fx-' + x.id, !!CUR && hasFx(CUR, x.id));
+  for(const x of FX) chat.classList.toggle('fx-' + x.id, !!(CUR && hasFx(CUR, x.id)));
   const layer = $('#fxlayer');
   const want = CUR && hasFx(CUR, 'stars');
   if(want && !layer.childElementCount){
@@ -1154,7 +1272,7 @@ const input = $('#input');
 function autosize(){ input.style.height = 'auto'; input.style.height = Math.min(140, input.scrollHeight) + 'px'; updateSendBtn(); }
 function updateSendBtn(){ $('#sendBtn').textContent = input.value.trim() ? '➤' : '🎤'; $('#sendBtn').title = input.value.trim() ? 'Отправить' : 'Голосовое'; }
 let lastTyping = 0;
-input.addEventListener('input', () => { autosize(); if(CUR && Date.now() - lastTyping > 2500 && input.value){ lastTyping = Date.now(); if(isOnline(CUR)) wire(CUR, {t:'typing'}); } });
+input.addEventListener('input', () => { autosize(); if(CUR && Date.now() - lastTyping > 2500 && input.value){ lastTyping = Date.now(); if(isGrp(CUR)) wire(CUR, {t:'typing', from:ME.id}); else if(isOnline(CUR)) wire(CUR, {t:'typing'}); } });
 input.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendText(); } });
 function sendText(){
   const v = input.value.trim(); if(!v || !CUR) return;
@@ -1626,43 +1744,17 @@ $('#addBtn').onclick = () => {
   $('#frCode', m).addEventListener('keydown', e => e.key === 'Enter' && add());
 };
 
-function openPet(fid){
-  if(!fid) return;
-  const f = FR[fid], s = stats(fid), pet = petOf(fid), sp = SPECIES[pet.sp];
-  const next = STAGES[s.stage + 1];
-  const prog = next ? s.days / next.d : 1;
-  const status = !s.days ? 'Яйцо ждёт, когда вы оба напишете друг другу сегодня 🥚'
-    : s.todayBoth ? 'Сегодня вы оба уже поговорили — питомец счастлив! 💖'
-    : s.sad ? 'Питомец скучает: вы давно не говорили. Напишите друг другу! 🥺'
-    : s.mineToday ? `Вы написали сегодня. Ждём ответа от ${f.name}, чтобы засчитать день` : `${f.name} ${s.theirsToday ? 'уже написал(а) сегодня — ответьте, чтобы засчитать день!' : 'и вы ещё не писали сегодня'}`;
-  const m = modal(`<div class="petstage" id="petStage">${petSVG(pet.sp, s.stage, s.sad)}</div>
-    <p class="petname">${esc(pet.name || sp.n)} <button class="iconbtn" id="petRen" style="display:inline-grid;width:32px;height:32px;font-size:15px;vertical-align:middle">✏️</button></p>
-    <div class="petsub">${sp.n} · ${STAGES[s.stage].n} · общий с ${esc(f.name)}</div>
-    <div class="tip">${esc(status)}</div>
-    <div class="stats"><div class="stat"><b>🔥 ${s.streak}</b><small>дней подряд</small></div><div class="stat"><b>📅 ${s.days}</b><small>дней общения</small></div><div class="stat"><b>${s.stage + 1}/6</b><small>уровень</small></div></div>
-    ${next ? `<small style="color:var(--muted)">До стадии «${next.n}»: ещё ${next.d - s.days} ${plural(next.d - s.days, 'день', 'дня', 'дней')} общения</small><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>` : '<div class="tip">👑 Ваш питомец достиг вершины — он Легенда!</div>'}
-    <h3 style="margin:18px 0 8px">Эффекты за серию</h3>
-    <div class="fxlist">${FX.map(x => `<div class="fx ${s.streak >= x.s ? '' : 'lock'}"><span class="ic">${x.ic}</span><b>${x.n}</b><small>${s.streak >= x.s ? '✓ есть' : '🔒 ' + x.s + ' ' + plural(x.s, 'день', 'дня', 'дней')}</small></div>`).join('')}</div>
-    <p style="font-size:13px">Каждый день, когда вы оба пишете друг другу, приносит монетки 🪙. Чем длиннее серия, тем больше монеток. Нажмите на питомца, чтобы погладить его.</p>`);
-  $('#petStage', m).onclick = e => {
-    const st = $('#petStage', m), r = st.getBoundingClientRect();
-    const h = document.createElement('div'); h.className = 'heart'; h.textContent = ['💖','💕','✨','💗'][Math.floor(Math.random() * 4)];
-    h.style.left = e.clientX - r.left - 14 + 'px'; h.style.top = e.clientY - r.top - 20 + 'px'; st.appendChild(h); setTimeout(() => h.remove(), 1400);
-    beep(900 + Math.random() * 400, 0, .12, .05);
-  };
-  $('#petRen', m).onclick = () => {
-    const n = prompt('Как назовём питомца?', pet.name || sp.n); if(n == null) return;
-    pet.name = n.trim().slice(0, 20); pet.ts = Date.now(); saveFR();
-    wire(fid, {t:'pet', name:pet.name, ts:pet.ts});
-    m.remove(); openPet(fid); renderHead(); renderList();
-  };
-}
 const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const n1 = n % 10; return n > 10 && n < 20 ? c : n1 > 1 && n1 < 5 ? b : n1 === 1 ? a : c; };
 
-function openShop(){
-  const m = modal(`<h2>Магазин клавиатур</h2><p>У вас <b>🪙 ${W.coins}</b>. Монетки приходят за каждый день, когда вы с другом пишете друг другу.</p>
-    <div class="shop" id="shopGrid"></div>
-    <div class="btns"><button class="btn sec" id="kbToggle">${W.kbOn ? 'Выключить мою клавиатуру' : 'Включить мою клавиатуру'}</button></div>`);
+function openShop(tab, petFid){
+  const m = modal(`<h2>Магазин</h2><p>У тебя <b>🪙 <span class="coinsnow">${W.coins}</span></b>. Монетки приходят за каждый день, когда вы с другом пишете друг другу.</p>
+    <div class="seg"><button data-tab="pet" class="${tab !== 'kb' ? 'on' : ''}">🐾 Одежда питомцам</button><button data-tab="kb" class="${tab === 'kb' ? 'on' : ''}">⌨️ Клавиатуры</button></div>
+    <div id="petShop" class="${tab === 'kb' ? 'hidden' : ''}"></div>
+    <div id="kbShop" class="${tab !== 'kb' ? 'hidden' : ''}"><div class="shop" id="shopGrid"></div>
+    <div class="btns"><button class="btn sec" id="kbToggle">${W.kbOn ? 'Выключить мою клавиатуру' : 'Включить мою клавиатуру'}</button></div></div>`);
+  m.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { m.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b));
+    $('#petShop', m).classList.toggle('hidden', b.dataset.tab !== 'pet'); $('#kbShop', m).classList.toggle('hidden', b.dataset.tab !== 'kb'); });
+  petShop($('#petShop', m), petFid);
   const grid = $('#shopGrid', m);
   const draw = () => {
     grid.innerHTML = KB_THEMES.map(t => {
@@ -1685,13 +1777,13 @@ function openShop(){
       W.coins -= t.p; W.owned.push(t.id); toast(`Куплено: ${t.n}!`); confetti();
     }
     if(t.id === 'draw' && (!W.draw || own)){ saveW(); m.remove(); openDraw(); return; }
-    if(t.id === 'photo' && (!W.photo || own)){ saveW(); pickPhoto(() => { m.remove(); openShop(); }); W.kb = W.photo ? 'photo' : W.kb; saveW(); return; }
+    if(t.id === 'photo' && (!W.photo || own)){ saveW(); pickPhoto(() => { m.remove(); openShop('kb'); }); W.kb = W.photo ? 'photo' : W.kb; saveW(); return; }
     W.kb = t.id; W.kbOn = true; saveW(); renderKb(); draw();
-    $('.card p b', m).textContent = '🪙 ' + W.coins;
+    $('.coinsnow', m).textContent = W.coins;
   };
   $('#kbToggle', m).onclick = () => { W.kbOn = !W.kbOn; saveW(); renderKb(); m.remove(); toast(W.kbOn ? 'Моя клавиатура включена' : 'Моя клавиатура выключена'); };
 }
-$('#coinsBtn').onclick = openShop;
+$('#coinsBtn').onclick = () => openShop();
 function pickPhoto(done){
   const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*';
   fi.onchange = async () => { const f = fi.files[0]; if(!f) return;
@@ -1730,6 +1822,7 @@ async function boot(){
     await pairInfo(fid); petOf(fid); payDays(fid, true);
   }
   saveFR();
+  await grpBoot();
   renderList();
   const q = new URLSearchParams(location.search);
   if(q.get('add')){
@@ -1743,6 +1836,7 @@ async function boot(){
   // a new day may start while the app is open
   let d0 = today(); setInterval(() => { if(today() !== d0){ d0 = today(); renderList(); if(CUR){ renderHead(); applyFx(); } } }, 60000);
 }
+function start(){
 if(!window.crypto || !crypto.subtle){ document.body.innerHTML = '<div class="empty" style="padding:40px">Откройте чат по адресу https://… — без защищённого соединения шифрование не работает.</div>'; }
 else {
   ['bc.me', 'bc.friends', 'bc.wallet'].forEach(k => localStorage.removeItem(k));   // the first version, before accounts
@@ -1751,6 +1845,11 @@ else {
   else authScreen();
 }
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 </script>
+<script src="pet.js"></script>
+<script src="groups.js"></script>
+<script src="live.js"></script>
+<script>start();</script>
 </body>
 </html>

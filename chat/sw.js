@@ -1,5 +1,5 @@
 // network first, the saved copy when offline: the chat always loads its newest version
-const C = 'bratchat-v1';
+const C = 'bratchat-v2';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
