@@ -565,6 +565,47 @@ details summary{cursor:pointer;font-weight:900;margin:8px 0}
 .jpet svg{width:100%;height:100%}
 .jitem{position:absolute;left:0;bottom:30px;font-size:36px;line-height:1;will-change:transform}
 .shud{pointer-events:none}
+.rev{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:min(360px,100%);margin:0 auto;background:#1f8a4c;border:var(--bd);border-radius:14px;padding:6px;box-shadow:var(--sh2)}
+.rev button{aspect-ratio:1;border:0;border-radius:6px;background:#2fae63;padding:3px;display:grid}
+.rev button.hint{background:#5fd08d;cursor:pointer}
+.rev button.hint::after{content:'';margin:auto;width:28%;height:28%;border-radius:50%;background:#1d1a2e55}
+.rev button,.five button{position:relative}
+.rev i,.five i{position:absolute;inset:3px;display:block;border-radius:50%;border:3px solid var(--ink);animation:flip .25s}
+.rev i.p0{background:radial-gradient(circle at 35% 30%,#666,#1d1a2e 60%)}.rev i.p1{background:radial-gradient(circle at 35% 30%,#fff,#ddd 60%)}
+.lastm{outline:3px solid var(--sun);outline-offset:1px}
+.five{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;width:min(380px,100%);margin:0 auto;background:var(--ink);border:var(--bd);border-radius:12px;padding:2px;overflow:hidden}
+.five button{aspect-ratio:1;border:0;background:#fff3d6;padding:3px;display:grid;border-radius:3px}
+.five button:not(:disabled):hover{background:var(--sun)}
+.five i{border-width:2px}.five i.p0{background:#ff4d5e}.five i.p1{background:#3f6bff}
+.pig{display:flex;flex-direction:column;align-items:center;gap:10px}
+.die{width:110px;height:110px;background:#fff;border:var(--bd);border-radius:22px;box-shadow:var(--sh2);display:grid;grid-template-columns:repeat(3,1fr);padding:14px;gap:4px;animation:dieroll .45s}
+.die i{border-radius:50%;margin:3px}.die i.on{background:var(--ink)}
+.die.bad{background:#ffd9dd}.die.bad i.on{background:#ff4d5e}
+@keyframes dieroll{0%{transform:rotate(-200deg) scale(.6)}70%{transform:rotate(15deg) scale(1.08)}}
+.pigmsg{text-align:center;font-weight:800;min-height:44px}
+.pigpot{font-weight:900;font-size:18px}
+.nimbtns.two{grid-template-columns:1fr 1fr;width:100%}
+.mbar{display:flex;gap:8px;align-items:center;margin-bottom:10px}.mbar span{font-weight:900;font-size:18px;margin-right:auto}.mbar .btn{padding:8px 12px;flex:none}
+.mines{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;width:min(380px,100%);margin:0 auto;user-select:none}
+.mines.shake{animation:bump .3s}
+.mines button{aspect-ratio:1;border:2px solid var(--ink);border-radius:8px;background:#b9a7ff;font-weight:900;font-size:18px;padding:0;box-shadow:inset -3px -3px 0 #0002}
+.mines button:not(.op):hover{background:#cdbfff}
+.mines button.op{background:#fff8e8;box-shadow:none}.mines button.boom{background:#ff4d5e}
+.mines .n1{color:#3f6bff}.mines .n2{color:#1f8a4c}.mines .n3{color:#ff4d5e}.mines .n4{color:#6b2fd6}.mines .n5,.mines .n6,.mines .n7,.mines .n8{color:#b3122e}
+.seq{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(320px,100%);margin:0 auto}
+.seq button{aspect-ratio:1;font-size:58px;border:var(--bd);border-radius:26px;background:color-mix(in srgb,var(--c) 45%,#fff);box-shadow:var(--sh);transition:transform .1s,filter .1s}
+.seq button.lit{background:var(--c);transform:scale(1.08) rotate(-3deg);filter:drop-shadow(0 0 14px var(--c))}
+.p15{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:min(320px,100%);margin:0 auto;background:var(--ink);padding:6px;border-radius:18px}
+.p15 button{aspect-ratio:1;border:0;border-radius:12px;background:var(--sun);font-weight:900;font-size:30px;box-shadow:inset -4px -4px 0 #0002}
+.p15 button.ok{background:var(--lime)}
+.mathg{position:relative;border:var(--bd);border-radius:20px;background:#fff8e8;padding:14px;min-height:300px;overflow:hidden}
+.mathg.shake{animation:bump .3s}
+.mhud{display:flex;justify-content:space-between;font-weight:900;font-size:20px}
+.mq{text-align:center;font-size:48px;font-weight:900;margin:26px 0}
+.mans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mans button{padding:14px;font-size:28px;font-weight:900;border:var(--bd);border-radius:16px;background:#fff;box-shadow:var(--sh)}
+.mans button.wrong{background:#ffd9dd;animation:bump .3s}
+.mathg .sstart{border-radius:18px}
 
 @media (max-width:760px){
   .app{grid-template-columns:1fr;padding:0;gap:0}

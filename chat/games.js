@@ -9,12 +9,20 @@ const GAMES = [
   {id:'dots',  n:'Точки и квадратики', ic:'🟥🟦', d:'Замкни квадрат — ходи ещё раз'},
   {id:'mem',   n:'Найди пару', ic:'🐶🐱', d:'Открывай карточки, ищи пары'},
   {id:'nim',   n:'Последняя конфета', ic:'🍬🍬', d:'Бери 1–3. Взял последнюю — проиграл'},
+  {id:'rev',   n:'Переверни фишки', ic:'⚫⚪', d:'Зажми фишки соперника — они твои'},
+  {id:'five',  n:'Пять в ряд', ic:'🔴🔵', d:'Большое поле, собери пять'},
+  {id:'dice',  n:'Рискни кубиком', ic:'🎲💥', d:'Бросай, пока не выпадет 1. До 40'},
   {id:'stars', n:'Звездопад', ic:'⭐️🐾', d:'Лови звёзды питомцем', solo:true},
   {id:'snake', n:'Змейка', ic:'🐍🍎', d:'Ешь яблоки, не врежься', solo:true},
   {id:'mole',  n:'Поймай крота', ic:'🐹🔨', d:'Жми на кротов, не на бомбы', solo:true},
   {id:'jump',  n:'Прыг-скок', ic:'🐾🌵', d:'Питомец прыгает через кактусы', solo:true},
+  {id:'mines', n:'Минное поле', ic:'💣🚩', d:'Открой всё и не взорвись', solo:true},
+  {id:'seq',   n:'Повтори', ic:'🐸🎵', d:'Запомни, кто пел, и повтори', solo:true},
+  {id:'p15',   n:'Пятнашки', ic:'🔢🧩', d:'Расставь плитки по порядку', solo:true},
+  {id:'math',  n:'Счёт на скорость', ic:'➕✖️', d:'Решай примеры за 30 секунд', solo:true},
 ];
-const SOLO = {stars:() => starGame(), snake:() => snakeGame(), mole:() => moleGame(), jump:() => jumpGame()};
+const SOLO = {stars:() => starGame(), snake:() => snakeGame(), mole:() => moleGame(), jump:() => jumpGame(),
+  mines:() => minesGame(), seq:() => seqGame(), p15:() => p15Game(), math:() => mathGame()};
 let G = null;            // the game with a friend now: {gid, game, fid, me:0|1, moves:[], over, t}
 const GINV = {};         // invites we sent: gid -> {fid, game, t}
 
@@ -123,6 +131,39 @@ function gState(){
     for(const n of mv){ if(!(n >= 1 && n <= 3 && n <= left)) continue; left -= n; lastBy = turn; turn = 1 - turn; }
     return {left, win:left === 0 ? 1 - lastBy : -1, turn:left === 0 ? -1 : turn};
   }
+  if(g.game === 'rev'){
+    const b = Array(64).fill(-1); b[27] = b[36] = 1; b[28] = b[35] = 0;
+    let turn = 0, last = -1;
+    for(const m of mv){ if(turn < 0) break; const f = revFlips(b, m, turn); if(!f.length) continue;
+      b[m] = turn; f.forEach(x => b[x] = turn); last = m;
+      if(revCan(b, 1 - turn)) turn = 1 - turn; else if(!revCan(b, turn)) turn = -1; }
+    const score = [0, 1].map(p => b.filter(x => x === p).length);
+    const valid = turn >= 0 ? b.map((_, i) => revFlips(b, i, turn).length ? i : -1).filter(i => i >= 0) : [];
+    return {b, last, score, valid, win:turn < 0 ? (score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -2) : -1, turn};
+  }
+  if(g.game === 'five'){
+    const N = 10, b = Array(N * N).fill(-1); let turn = 0, last = -1, line = null;
+    for(const m of mv){ if(!(m >= 0 && m < N * N) || b[m] >= 0) continue; b[m] = turn; last = m;
+      const r = Math.floor(m / N), c = m % N;
+      for(const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]){
+        const cells = [m];
+        for(const s of [1, -1]) for(let k = 1; k < 5; k++){ const rr = r + dr * k * s, cc = c + dc * k * s; if(rr < 0 || rr >= N || cc < 0 || cc >= N || b[rr * N + cc] !== turn) break; cells.push(rr * N + cc); }
+        if(cells.length >= 5){ line = cells; break; }
+      }
+      if(line) return {b, last, line, win:turn, turn:-1};
+      turn = 1 - turn; }
+    if(b.every(x => x >= 0)) return {b, last, win:-2, turn:-1};
+    return {b, last, win:-1, turn};
+  }
+  if(g.game === 'dice'){
+    const score = [0, 0]; let pot = 0, turn = 0, last = null, win = -1;
+    for(let i = 0; i < mv.length && win < 0; i++){
+      if(mv[i] === 0){ const d = 1 + Math.floor(seeded(g.gid + ':' + i)() * 6); last = {d, by:turn, pot:pot + d};
+        if(d === 1){ pot = 0; turn = 1 - turn; } else pot += d; }
+      else if(mv[i] === 1 && pot > 0){ score[turn] += pot; last = {hold:pot, by:turn}; pot = 0; if(score[turn] >= PIG) win = turn; else turn = 1 - turn; }
+    }
+    return {score, pot, last, win, turn:win >= 0 ? -1 : turn};
+  }
   // rps: both choose at the same time, so each player's picks are kept separately: pk[0], pk[1]
   const pk = g.pk || [[], []], rounds = [], score = [0, 0];
   const n = Math.min(pk[0].length, pk[1].length);
@@ -132,7 +173,17 @@ function gState(){
   const win = score[0] >= 2 ? 0 : score[1] >= 2 ? 1 : -1;
   return {rounds, pend, score, win, turn:-1};
 }
-const NIM0 = 15;
+const NIM0 = 15, PIG = 40;
+const DIR8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+function revFlips(b, i, p){
+  if(!(i >= 0 && i < 64) || b[i] >= 0) return [];
+  const r = i >> 3, c = i & 7, out = [];
+  for(const [dr, dc] of DIR8){ const line = []; let rr = r + dr, cc = c + dc;
+    while(rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === 1 - p){ line.push(rr * 8 + cc); rr += dr; cc += dc; }
+    if(line.length && rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] === p) out.push(...line); }
+  return out;
+}
+const revCan = (b, p) => b.some((_, i) => revFlips(b, i, p).length > 0);
 const MEM_E = ['🐶', '🐱', '🦊', '🐸', '🐼', '🐙', '🦄', '🐝', '🍕', '🍩', '🚀', '⚽️', '🎸', '🌈', '🍉', '👾'];
 function seeded(str){ let h = 1779033703 ^ str.length; for(const ch of str){ h = Math.imul(h ^ ch.charCodeAt(0), 3432918353); h = h << 13 | h >>> 19; }
   return () => { h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
@@ -151,6 +202,9 @@ function gMove(m){
     if(g.game === 'dots' && st.own[m] !== -1) return;
     if(g.game === 'mem' && (st.own[m] !== -1 || m === st.first)) return;
     if(g.game === 'nim' && !(m >= 1 && m <= Math.min(3, st.left))) return;
+    if(g.game === 'rev' && !st.valid.includes(m)) return;
+    if(g.game === 'five' && st.b[m] !== -1) return;
+    if(g.game === 'dice' && !(m === 0 || (m === 1 && st.pot > 0))) return;
     g.moves.push(m); }
   g.t = Date.now(); tick(); gSend(); gCheck(); gRender();
 }
@@ -196,6 +250,21 @@ function gRender(){
   } else if(g.game === 'mem'){
     board = `<div class="mem">${st.deck.map((e, i) => { const miss = st.miss && st.miss.includes(i), up = st.own[i] >= 0 || i === st.first || miss;
       return `<button data-mv="${i}" class="${up ? 'up' : ''} ${st.own[i] === 0 ? 'p0' : st.own[i] === 1 ? 'p1' : ''} ${miss ? 'miss' : ''}" ${st.own[i] >= 0 || i === st.first || g.over ? 'disabled' : ''}>${up ? e : ''}</button>`; }).join('')}</div>${gScore(st, '🟥', '🟦')}`;
+  } else if(g.game === 'rev'){
+    const hint = !g.over && st.turn === g.me ? st.valid : [];
+    board = `<div class="rev">${st.b.map((p, i) => `<button data-mv="${i}" class="${hint.includes(i) ? 'hint' : ''}" ${hint.includes(i) ? '' : 'disabled'}>${p < 0 ? '' : `<i class="${p ? 'p1' : 'p0'} ${i === st.last ? 'lastm' : ''}"></i>`}</button>`).join('')}</div>${gScore(st, '⚫', '⚪')}`;
+  } else if(g.game === 'five'){
+    board = `<div class="five">${st.b.map((p, i) => `<button data-mv="${i}" class="${st.line && st.line.includes(i) ? 'winc' : ''}" ${p >= 0 || g.over ? 'disabled' : ''}>${p < 0 ? '' : `<i class="${p ? 'p1' : 'p0'} ${i === st.last ? 'lastm' : ''}"></i>`}</button>`).join('')}</div>
+      <div class="gwho"><span>🔴 ${esc(g.me === 0 ? myName : them)}</span><span>🔵 ${esc(g.me === 1 ? myName : them)}</span></div>`;
+  } else if(g.game === 'dice'){
+    const L = st.last, who = p => esc(p === g.me ? 'Ты' : them);
+    const msg = !L ? `Бросай кубик сколько хочешь — очки копятся. Но если выпадет <b>1</b>, всё за этот ход сгорит! Кто первым наберёт ${PIG} — победил.`
+      : L.hold ? `${who(L.by)} забрал${L.by === g.me ? '' : '(а)'} ${L.hold} ${plural(L.hold, 'очко', 'очка', 'очков')} ✋`
+      : L.d === 1 ? `${who(L.by)}: выпала 1 — очки хода сгорели 💥` : `${who(L.by)}: выпало ${L.d}`;
+    board = `<div class="pig"><div class="die ${L && L.d === 1 ? 'bad' : ''}" data-k="${G.moves.length}">${diePips(L && L.d ? L.d : 6)}</div>
+      <div class="pigmsg">${msg}</div><div class="pigpot">В копилке хода: <b>${st.pot}</b></div>
+      <div class="nimbtns two"><button class="btn" data-mv="0" ${g.over || st.turn !== g.me ? 'disabled' : ''}>🎲 Бросить</button><button class="btn sec" data-mv="1" ${g.over || st.turn !== g.me || !st.pot ? 'disabled' : ''}>✋ Забрать ${st.pot || ''}</button></div></div>
+      ${gScore(st, '🟥', '🟦')}`;
   } else if(g.game === 'nim'){
     board = `<div class="nim">${'<span>🍬</span>'.repeat(st.left)}${'<span class="gone">🍬</span>'.repeat(NIM0 - st.left)}</div>
       <div class="nimleft">Осталось конфет: <b>${st.left}</b></div>
@@ -211,6 +280,8 @@ function gRender(){
     ${g.over ? `<div class="btns"><button class="btn sec" data-x="1">Закрыть</button><button class="btn" data-again>Ещё раз! 🔁</button></div>` : ''}`;
 }
 
+const PIPS = {1:[4], 2:[0, 8], 3:[0, 4, 8], 4:[0, 2, 6, 8], 5:[0, 2, 4, 6, 8], 6:[0, 2, 3, 5, 6, 8]};
+const diePips = d => Array.from({length:9}, (_, i) => `<i class="${PIPS[d].includes(i) ? 'on' : ''}"></i>`).join('');
 function gScore(st, c0, c1){
   const g = G, nm = p => esc(p === g.me ? ME.name : FR[g.fid].name);
   return `<div class="gwho"><span>${c0} ${nm(0)}: <b>${st.score[0]}</b></span><span>${c1} ${nm(1)}: <b>${st.score[1]}</b></span></div>`;
@@ -407,4 +478,129 @@ function jumpGame(){
   $('#jgGo', m).onclick = e => { if(!e.target.closest('.btn')) return;
     items.forEach(i => i.el.remove()); items = []; score = 0; y = vy = 0; speed = 300; gap = 300; dist = 0; $('#jgS', m).textContent = 0;
     $('#jgGo', m).classList.add('hidden'); run = true; last = performance.now(); requestAnimationFrame(frame); };
+}
+
+// ---- Минное поле
+function minesGame(){
+  const N = 9, MN = 10;
+  const m = modal(`<h2>💣 Минное поле</h2><p>Открывай клетки. Цифра — сколько мин вокруг. Где мина — ставь 🚩 (правой кнопкой мыши или в режиме «🚩 Флажки»). Открой всё без мин — +5 🪙.</p>
+    <div class="gstatus" id="mnSt">Первый ход всегда безопасный 🙂</div>
+    <div class="mbar"><span id="mnF">🚩 10</span><button class="btn sec" id="mnMode">👆 Открывать</button><button class="btn sec" id="mnNew">🔁 Заново</button></div>
+    <div class="mines" id="mnB"></div>`);
+  const B = $('#mnB', m), say = t => $('#mnSt', m).innerHTML = t;
+  let mine, open, flag, started, over, flagMode = false;
+  const nb = i => { const r = Math.floor(i / N), c = i % N, out = [];
+    for(const [dr, dc] of DIR8){ const rr = r + dr, cc = c + dc; if(rr >= 0 && rr < N && cc >= 0 && cc < N) out.push(rr * N + cc); } return out; };
+  const cnt = i => nb(i).filter(j => mine[j]).length;
+  function reset(){ mine = Array(N * N).fill(false); open = Array(N * N).fill(false); flag = Array(N * N).fill(false); started = over = false; say('Первый ход всегда безопасный 🙂'); draw(); }
+  function lay(safe){ const ban = new Set([safe, ...nb(safe)]); let k = 0; while(k < MN){ const i = Math.floor(Math.random() * N * N); if(mine[i] || ban.has(i)) continue; mine[i] = true; k++; } }
+  function reveal(i){ const st = [i]; while(st.length){ const j = st.pop(); if(open[j] || flag[j]) continue; open[j] = true; if(!mine[j] && !cnt(j)) st.push(...nb(j)); } }
+  function draw(){
+    B.innerHTML = mine.map((x, i) => { const o = open[i], n = o && !x ? cnt(i) : 0;
+      return `<button data-i="${i}" class="${o ? 'op' : ''} ${o && x ? 'boom' : ''} n${n}">${o ? (x ? '💣' : (n || '')) : (flag[i] ? '🚩' : '')}</button>`; }).join('');
+    $('#mnF', m).textContent = '🚩 ' + (MN - flag.filter(Boolean).length);
+  }
+  function act(i, flagIt){
+    if(over || open[i]) return;
+    if(flagIt){ flag[i] = !flag[i]; beep(700, 0, .05, .04); draw(); return; }
+    if(flag[i]) return;
+    if(!started){ started = true; lay(i); }
+    if(mine[i]){ over = true; mine.forEach((x, j) => { if(x) open[j] = true; }); draw(); beep(120, 0, .4, .14, 'square');
+      B.classList.remove('shake'); void B.offsetWidth; B.classList.add('shake'); say('💥 Бах! Попробуй ещё раз — жми 🔁'); return; }
+    reveal(i); beep(880, 0, .05, .04);
+    if(open.filter(Boolean).length === N * N - MN){ over = true; mine.forEach((x, j) => { if(x) flag[j] = true; }); draw();
+      const c = soloPay(5); confetti(); say(`🏆 Поле разминировано!${c ? ` +${c} 🪙` : ''}`); return; }
+    draw();
+  }
+  B.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if(b) act(+b.dataset.i, flagMode); });
+  B.addEventListener('contextmenu', e => { const b = e.target.closest('[data-i]'); if(b){ e.preventDefault(); act(+b.dataset.i, true); } });
+  $('#mnMode', m).onclick = () => { flagMode = !flagMode; $('#mnMode', m).textContent = flagMode ? '🚩 Флажки' : '👆 Открывать'; $('#mnMode', m).classList.toggle('sec', !flagMode); };
+  $('#mnNew', m).onclick = reset;
+  reset();
+}
+
+// ---- Повтори: the animals sing a tune, repeat it
+function seqGame(){
+  const P = [{e:'🐸', c:'#6ccf5a', f:392}, {e:'🐱', c:'#ffd23f', f:494}, {e:'🐶', c:'#4f8bff', f:587}, {e:'🐰', c:'#ff5fa2', f:698}];
+  let alive = true;
+  const m = modal(`<h2>🎵 Повтори</h2><p>Зверята поют по очереди — запомни, кто пел, и нажми их в том же порядке. Каждый уровень на одну ноту длиннее! Каждые 2 уровня — 🪙.</p>
+    <div class="gstatus" id="sqSt">Готов? Жми «Играть»</div>
+    <div class="seq">${P.map((p, i) => `<button data-p="${i}" style="--c:${p.c}">${p.e}</button>`).join('')}</div>
+    <div class="btns"><button class="btn" id="sqGo">Играть ▶</button></div>`, () => { alive = false; });
+  const pads = [...m.querySelectorAll('[data-p]')], say = t => $('#sqSt', m).innerHTML = t;
+  let seq = [], pos = 0, busy = true;
+  const flash = (i, ms) => { const b = pads[i]; b.classList.add('lit'); beep(P[i].f, 0, ms / 1000 * .9, .09, 'triangle'); setTimeout(() => b.classList.remove('lit'), ms); };
+  async function show(){
+    busy = true; say(`👀 Смотри и слушай… Уровень ${seq.length}`); await sleep(700);
+    for(const i of seq){ if(!alive) return; const t = Math.max(220, 430 - seq.length * 15); flash(i, t); await sleep(t + 180); }
+    busy = false; pos = 0; say('👉 Твоя очередь!');
+  }
+  const next = () => { seq.push(Math.floor(Math.random() * 4)); show(); };
+  m.querySelector('.seq').onclick = e => {
+    const b = e.target.closest('[data-p]'); if(!b || busy) return; const i = +b.dataset.p; flash(i, 220);
+    if(i !== seq[pos]){
+      busy = true; beep(150, .1, .4, .12, 'square'); const lvl = seq.length - 1, c = soloPay(Math.floor(lvl / 2));
+      if(lvl >= 8) confetti();
+      say(`😵 Ой, не тот! Пройдено уровней: <b>${lvl}</b>${c ? ` · +${c} 🪙` : ''}`); $('#sqGo', m).classList.remove('hidden'); $('#sqGo', m).textContent = 'Ещё раз 🔁'; return;
+    }
+    if(++pos === seq.length){ busy = true; say('✅ Верно!'); setTimeout(() => alive && next(), 800); }
+  };
+  $('#sqGo', m).onclick = () => { seq = []; $('#sqGo', m).classList.add('hidden'); next(); };
+}
+
+// ---- Пятнашки
+function p15Game(){
+  const m = modal(`<h2>🔢 Пятнашки</h2><p>Нажимай на плитку рядом с пустым местом — она сдвинется. Расставь числа от 1 до 15 по порядку. Собрал — +5 🪙.</p>
+    <div class="gstatus" id="pzSt">Ходов: 0</div><div class="p15" id="pzB"></div>
+    <div class="btns"><button class="btn sec" id="pzNew">🔁 Перемешать</button></div>`);
+  const B = $('#pzB', m);
+  let b, moves, done;
+  const adj = (i, j) => (Math.abs(i - j) === 4) || (Math.abs(i - j) === 1 && Math.floor(i / 4) === Math.floor(j / 4));
+  function mix(){
+    b = [...Array(15).keys()].map(x => x + 1).concat(0); let e = 15, prev = -1;
+    for(let k = 0; k < 160 || b.every((v, i) => v === (i + 1) % 16); k++){
+      const opts = [e - 4, e + 4, e - 1, e + 1].filter(j => j >= 0 && j < 16 && j !== prev && adj(e, j)); const j = opts[Math.floor(Math.random() * opts.length)];
+      [b[e], b[j]] = [b[j], b[e]]; prev = e; e = j; }
+    moves = 0; done = false; draw(); $('#pzSt', m).textContent = 'Ходов: 0';
+  }
+  function draw(){ B.innerHTML = b.map((v, i) => v ? `<button data-i="${i}" class="${v === i + 1 ? 'ok' : ''}">${v}</button>` : '<i></i>').join(''); }
+  B.onclick = e => {
+    const t = e.target.closest('[data-i]'); if(!t || done) return; const i = +t.dataset.i, z = b.indexOf(0); if(!adj(i, z)) return;
+    [b[i], b[z]] = [b[z], b[i]]; moves++; beep(600 + b[z] * 20, 0, .04, .04); draw();
+    if(b.every((v, k) => v === (k + 1) % 16)){ done = true; const c = soloPay(5); confetti(); $('#pzSt', m).innerHTML = `🏆 Собрано за ${moves} ${plural(moves, 'ход', 'хода', 'ходов')}!${c ? ` +${c} 🪙` : ''}`; }
+    else $('#pzSt', m).textContent = 'Ходов: ' + moves;
+  };
+  $('#pzNew', m).onclick = mix;
+  mix();
+}
+
+// ---- Счёт на скорость
+function mathGame(){
+  let run = false, timer = null;
+  const m = modal(`<h2>➕ Счёт на скорость</h2><p>Решай примеры за 30 секунд! Ошибка — минус 3 секунды. Каждые 3 правильных ответа — 🪙.</p>
+    <div class="mathg"><div class="mhud"><span id="maS">✅ 0</span><span id="maT">⏱ 30</span></div><div class="mq" id="maQ">2 + 2 = ?</div><div class="mans" id="maA"></div>
+      <div class="sstart" id="maGo"><button class="btn">Играть ▶</button></div></div>`, () => { run = false; clearInterval(timer); });
+  const box = m.querySelector('.mathg');
+  let score = 0, endAt = 0, ans = 0;
+  const R = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  function ask(){
+    const lvl = score, op = lvl < 4 ? (Math.random() < .6 ? '+' : '−') : ['+', '−', '×'][R(0, 2)];
+    let a, b;
+    if(op === '×'){ a = R(2, lvl < 10 ? 5 : 9); b = R(2, 9); ans = a * b; }
+    else { const top = 10 + lvl * 4; a = R(1, top); b = R(1, top); if(op === '−' && b > a) [a, b] = [b, a]; ans = op === '+' ? a + b : a - b; }
+    $('#maQ', m).textContent = `${a} ${op} ${b} = ?`;
+    const opts = new Set([ans]); while(opts.size < 4){ const v = ans + R(-10, 10); if(v >= 0) opts.add(v); }
+    $('#maA', m).innerHTML = [...opts].sort(() => Math.random() - .5).map(v => `<button data-v="${v}">${v}</button>`).join('');
+  }
+  $('#maA', m).onclick = e => {
+    const b = e.target.closest('[data-v]'); if(!b || !run) return;
+    if(+b.dataset.v === ans){ score++; beep(990, 0, .07, .05); $('#maS', m).textContent = '✅ ' + score; ask(); }
+    else { endAt -= 3000; beep(160, 0, .2, .1, 'square'); b.classList.add('wrong'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+  };
+  function end(){ run = false; clearInterval(timer); $('#maGo', m).classList.remove('hidden');
+    $('#maGo', m).innerHTML = soloRes(score, soloPay(Math.floor(score / 3)), '3 ответа', ['ответ', 'ответа', 'ответов']); }
+  $('#maGo', m).onclick = e => { if(!e.target.closest('.btn')) return; score = 0; $('#maS', m).textContent = '✅ 0'; ask();
+    $('#maGo', m).classList.add('hidden'); run = true; endAt = performance.now() + 30000; clearInterval(timer);
+    timer = setInterval(() => { if(!document.body.contains(box)) return clearInterval(timer); const left = (endAt - performance.now()) / 1000;
+      $('#maT', m).textContent = '⏱ ' + Math.max(0, Math.ceil(left)); if(left <= 0) end(); }, 100); };
 }
