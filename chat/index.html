@@ -1297,7 +1297,9 @@ const CALL = {
     if(this.ui()) return;
     document.body.insertAdjacentHTML('beforeend', `<div class="call" id="callUi"><div class="stage"><video class="remote" id="rv" autoplay playsinline></video>
       <div class="placeholder" id="cph"></div><video class="local" id="lv" autoplay playsinline muted></video><div class="timer hidden" id="ctm"></div></div><div class="ctrls" id="cctl"></div></div>`);
-    this.tm = setInterval(() => { const s = this.s; if(s && s.t0) { const el = $('#ctm'); el.classList.remove('hidden'); el.textContent = fmtDur((Date.now() - s.t0) / 1000); } }, 500);
+    let n = 0;
+    this.tm = setInterval(() => { const s = this.s; if(s && s.t0) { const el = $('#ctm'); el.classList.remove('hidden'); el.textContent = fmtDur((Date.now() - s.t0) / 1000); }
+      if(s && s.pc && ++n % 6 === 0) this.sendState(); }, 500);   // repeat camera/screen/mic state: a single relay message can get lost
   },
   render(){
     const s = this.s, ui = this.ui(); if(!s || !ui) return;
