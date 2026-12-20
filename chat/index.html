@@ -901,6 +901,36 @@ body.tod-night .gname{filter:brightness(1.6) saturate(.8)}
 .row.post,.row.post.mine{align-self:flex-start;max-width:min(560px,92%)}
 .row.post .bub,.mine.post .bub{background:var(--surf2);color:var(--tx);border-radius:20px;border-bottom-left-radius:7px;padding:12px 16px 9px;font-size:15.5px}
 .sysmsg{border:0!important;background:var(--surf);color:var(--mut);box-shadow:none;font-weight:600}
+/* reactions, the tap menu, the pinned bar */
+.bub{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:box-shadow .2s}
+.bub.picked{box-shadow:0 0 0 3px var(--ring)}
+.rchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;clear:both;font-size:14px;line-height:1.2}
+.rchip{border:0;background:rgba(40,50,80,.07);color:inherit;border-radius:999px;padding:3px 8px;font:inherit;font-size:14px;cursor:pointer}
+.rchip b{font-size:12px;font-weight:700}
+.rchip.me{background:var(--ring);box-shadow:inset 0 0 0 1.5px var(--acc)}
+body.tod-night .rchip{background:rgba(255,255,255,.08)}
+.heartpop{position:absolute;left:50%;top:50%;font-size:44px;line-height:1;pointer-events:none;animation:hpop .9s ease-out forwards;z-index:3}
+@keyframes hpop{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}30%{transform:translate(-50%,-50%) scale(1.25);opacity:1}100%{transform:translate(-50%,-130%) scale(1);opacity:0}}
+.rmenu{position:fixed;z-index:95;background:#f6f5f2;color:#33343f;border-radius:22px;box-shadow:0 14px 44px rgba(20,20,50,.22);overflow:hidden;animation:rmin .16s ease-out}
+body.tod-night .rmenu{background:#262c55;color:#e4e7f8}
+@keyframes rmin{from{transform:scale(.92);opacity:0}}
+.remos{display:flex;gap:2px;padding:6px}
+.remos button{font-size:25px;width:42px;height:42px;border:0;background:none;border-radius:50%;cursor:pointer;transition:transform .15s,background .2s;padding:0}
+.remos button:hover{transform:scale(1.2)}
+.remos button.on{background:rgba(120,130,200,.22)}
+.racts{display:flex;border-top:1px solid rgba(60,60,90,.1)}
+.racts:empty{display:none}
+.racts button{flex:1;padding:11px 8px;border:0;background:none;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:inherit}
+.racts button+button{border-left:1px solid rgba(60,60,90,.1)}
+.racts button:hover{background:rgba(120,130,200,.1)}
+.pinbar{display:flex;align-items:center;gap:10px;margin:8px 14px 0;padding:8px 12px;border-radius:16px;background:var(--surf);border:1px solid var(--ln);cursor:pointer;position:relative;z-index:2;color:var(--tx)}
+.pinbar .pi{font-size:18px}
+.pinbar .pt{flex:1;min-width:0;display:flex;flex-direction:column}
+.pinbar b{font-size:12px;color:var(--acc)}
+.pinbar small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.pinbar .px{border:0;background:none;color:var(--mut);cursor:pointer;font-size:14px;padding:4px}
+.row.flash .bub{animation:flash 1.4s}
+@keyframes flash{25%,60%{box-shadow:0 0 0 4px var(--acc)}}
 /* calm: calls, rooms, robot banner */
 .call{background:linear-gradient(160deg,#2e2a4a,#3b3561 55%,#2f3b58)}
 .call .placeholder{background:linear-gradient(160deg,#b9acf7,#a3c4f3 60%,#bfe3d6);background-image:linear-gradient(160deg,#b9acf7,#a3c4f3 60%,#bfe3d6)}
@@ -1487,7 +1517,7 @@ function presenceChanged(fid){
 const isOnline = fid => !!(ONLINE[fid] && ONLINE[fid].size) || nearUp(fid);
 function sendSync(fid, ask){
   const f = FR[fid]; if(!f) return;
-  wire(fid, {t:'sync', got:f.got || 0, seq:f.seq || 0, own:ownHave(fid), ask:!!ask, me:{name:ME.name, ava:ME.ava, col:ME.col}, pet:f.pet && f.pet.ts ? f.pet : null});
+  wire(fid, Object.assign({t:'sync', got:f.got || 0, seq:f.seq || 0, own:ownHave(fid), ask:!!ask, me:{name:ME.name, ava:ME.ava, col:ME.col}, pet:f.pet && f.pet.ts ? f.pet : null}, syncExtra(fid)));
 }
 // how many of my own messages with this friend I have, in a row (a fresh device after logging in has none)
 function ownHave(fid){ const set = new Set((MSGS[fid] || []).filter(m => m.from === ME.id).map(m => m.seq)); let n = 0; while(set.has(n + 1)) n++; return n;
@@ -1499,9 +1529,12 @@ setInterval(() => { for(const fid in FR) if(isOnline(fid)) sendSync(fid, false);
 async function handle(fid, o){
   const f = FR[fid]; if(!f) return;
   if(o.t === 'm') return gotMsg(fid, o);
+  if(o.t === 'react') return gotReact(fid, o, fid);
+  if(o.t === 'pin') return gotPin(fid, o, fid);
   if(o.t === 'need') return resendParts(o);
   if(o.t === 'dc') return dcSignal(fid, o);
   if(o.t === 'sync'){
+    gotSyncExtra(fid, o);
     if(o.me){ f.name = String(o.me.name || f.name).slice(0, 24); f.ava = o.me.ava || f.ava; f.col = o.me.col || f.col; }
     if(o.pet && (!f.pet || (o.pet.ts || 0) > (f.pet.ts || 0))) f.pet = Object.assign(petOf(fid), {name:String(o.pet.name || '').slice(0, 20), wear:okWear(o.pet.wear), walk:!!o.pet.walk, ts:o.pet.ts}); if(fid === CUR) PW.sync();
     const prevAck = f.ack || 0;
@@ -1636,7 +1669,7 @@ function openChat(fid){
   $('#noChat').classList.add('hidden'); $('#chatUi').classList.remove('hidden');
   $('#app').classList.add('inchat');
   closePicker();
-  renderHead(); renderMsgs(); renderList(); applyFx(); renderKb();
+  closeRMenu(); renderHead(); renderMsgs(); renderPin(); renderList(); applyFx(); renderKb();
   if(!isTouch) $('#input').focus();
   if(!isGrp(fid) && isOnline(fid)) sendSync(fid, true);
 }
@@ -1674,7 +1707,8 @@ function renderMsgs(){
   for(const m of list) appendMsg(m, true);
   box.scrollTop = box.scrollHeight;
 }
-function msgInner(m){
+function msgInner(m){ const h = msgInner0(m), r = reactsHTML(m); return r ? h.slice(0, h.lastIndexOf('</div>')) + r + '</div>' : h; }
+function msgInner0(m){
   const t = `<span class="t">${hhmm(m.ts)}${m.from === ME.id && FR[m.fid] ? (m.seq <= (FR[m.fid].ack || 0) ? ' ✓✓' : ' ✓') : ''}</span>`;
   if(m.kind === 'text'){
     const onlyEmoji = /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\s){1,12}$/u.test(m.text) && !/^[\d#*\s]+$/.test(m.text);
@@ -2357,6 +2391,7 @@ if('serviceWorker' in navigator && location.protocol === 'https:') navigator.ser
 <script src="groups.js"></script>
 <script src="world.js"></script>
 <script src="chan.js"></script>
+<script src="react.js"></script>
 <script src="live.js"></script>
 <script src="games.js"></script>
 <script src="vendor/qrcode.js"></script>

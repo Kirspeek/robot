@@ -42,6 +42,7 @@ async function grpRaw(p, text){
   if(p[2] === 'mb'){
     const o = JSON.parse(await aesDec((await grpInfo(fid)).key, text));
     for(const m of o.list || []) if(m.from === p[3]) await grpGot(fid, m, true);
+    if(o.pin) gotPin(fid, o.pin, p[3]);
     return;
   }
   await onEnvelope(fid, text);
@@ -49,6 +50,7 @@ async function grpRaw(p, text){
 async function grpHandle(fid, o, sender){
   const g = gOf(fid); if(!g || !o) return;
   if(o.t === 'need') return resendParts(o);
+  if((o.t === 'react' || o.t === 'pin') && o.from === sender) return o.t === 'react' ? gotReact(fid, o, sender) : gotPin(fid, o, sender);
   if(g.chan && o.t !== 'm') return;                       // in a channel only the author's posts count
   if(o.from !== sender) return;
   if(isWorld(fid) && o.t !== 'm') return;                  // nobody can rename or change the common chat
@@ -112,7 +114,7 @@ async function grpMailbox(fid){
   const g = gOf(fid); if(!g) return;
   const {pt, key} = await grpInfo(fid);
   const list = (MSGS[fid] || []).filter(m => m.from === ME.id && !m.data && m.kind !== 'sys' && (!isWorld(fid) || Date.now() - m.ts < W_DAYS)).slice(isWorld(fid) ? -5 : g.chan ? -50 : -30).map(m => { const o = {t:'m', nm:ME.name, av:ME.ava, cl:ME.col}; for(const k of ['from','mid','ts','kind','text','st','sc','sig']) if(m[k] !== undefined) o[k] = m[k]; return o; });
-  pub('g/' + pt + '/mb/' + ME.id, await aesEnc(key, JSON.stringify({list})), true);
+  pub('g/' + pt + '/mb/' + ME.id, await aesEnc(key, JSON.stringify({list, pin:g.chan && g.pin && g.pin.sig ? g.pin : undefined})), true);
 }
 function grpMeta(fid, extra){
   const g = gOf(fid); if(!g) return;
