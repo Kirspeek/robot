@@ -19,6 +19,9 @@ const GAMES = [
   {id:'ttt9',  n:'Супер-крестики', ic:'❌⭕', d:'9 полей в одном. Ход решает, где играть дальше'},
   {id:'hex',   n:'Соты', ic:'⬢⬡', d:'Соедини свои края дорожкой из сот'},
   {id:'word',  n:'Угадай слово', ic:'🔤❓', d:'Называйте буквы, открывайте слово'},
+  {id:'sea',   n:'Морской бой', ic:'🚢💥', d:'Найди и потопи корабли друга'},
+  {id:'ladder', n:'Змеи и лестницы', ic:'🐍🪜', d:'Бросай кубик, лезь по лестницам'},
+  {id:'mill',  n:'Мельница', ic:'⚫⚪', d:'Собери три в ряд — забери фишку'},
   {id:'stars', n:'Звездопад', ic:'⭐️🐾', d:'Лови звёзды питомцем', solo:true},
   {id:'snake', n:'Змейка', ic:'🐍🍎', d:'Ешь яблоки, не врежься', solo:true},
   {id:'mole',  n:'Поймай крота', ic:'🐹🔨', d:'Жми на кротов, не на бомбы', solo:true},
@@ -34,8 +37,13 @@ const GAMES = [
   {id:'race',  n:'Гонки', ic:'🏎️💨', d:'Объезжай машины, собирай звёзды', solo:true},
   {id:'sudoku', n:'Судоку', ic:'🔢✏️', d:'Маленькое судоку 4×4 и 6×6', solo:true},
   {id:'pop',   n:'Лопай шарики', ic:'🎈📌', d:'Лопай шарики, пока не улетели', solo:true},
+  {id:'gems',  n:'Фрукты три в ряд', ic:'🍎🍇', d:'Меняй соседей, собирай по три', solo:true},
+  {id:'space', n:'Космос', ic:'🚀☄️', d:'Сбивай астероиды', solo:true},
+  {id:'fish',  n:'Рыбалка', ic:'🎣🐟', d:'Лови рыбу, не цепляй сапоги', solo:true},
+  {id:'hang',  n:'Слово-загадка', ic:'🔤🎈', d:'Угадай слово, пока шарики не лопнули', solo:true},
 ];
 const SOLO = {stars:() => starGame(), snake:() => snakeGame(), mole:() => moleGame(), jump:() => jumpGame(),
+  gems:() => gemsGame(), space:() => spaceGame(), fish:() => fishGame(), hang:() => hangGame(),
   tower:() => towerGame(), race:() => raceGame(), sudoku:() => sudokuGame(), pop:() => popGame(),
   bricks:() => bricksGame(), maze:() => mazeGame(), odd:() => oddGame(),
   mines:() => minesGame(), seq:() => seqGame(), p15:() => p15Game(), math:() => mathGame()};
@@ -97,12 +105,13 @@ function gameMsg(fid, o){
   if(o.a === 'st' && Array.isArray(o.moves) && o.moves.length > G.moves.length && o.moves.length <= 600 && o.moves.every(x => Number.isInteger(x) && x >= 0 && x < 100)){
     const ok = o.moves.slice(0, G.moves.length).every((m, i) => JSON.stringify(m) === JSON.stringify(G.moves[i]));
     if(!ok) return;
-    G.moves = o.moves.slice(); G.t = Date.now(); gCheck(); gRender(); tick();
+    G.moves = o.moves.slice(); G.t = Date.now(); gCheck(); gRender(); tick(); seaAnswer();
   }
 }
-function gStart(g){ G = g; G.t = Date.now(); gRender(); }
+function gStart(g){ G = g; G.t = Date.now(); if(g.game === 'sea') g.fleet = seaFleet(); g.sel = -1; gRender(); seaAnswer(); }
 function gSend(){ if(G) wire(G.fid, {t:'g', a:'st', gid:G.gid, moves:G.moves, pk:G.pk ? G.pk[G.me] : undefined}); }
-setInterval(() => { if(G && !G.over && isOnline(G.fid) && Date.now() - G.t < 600000) gSend(); }, 3000);
+// keep sending a little after the end too, so the last move surely reaches the friend
+setInterval(() => { if(G && (!G.over || Date.now() - G.t < 15000) && !G.quit && isOnline(G.fid) && Date.now() - G.t < 600000) gSend(); }, 3000);
 
 // ---- rules
 const TTT_L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
@@ -208,6 +217,24 @@ function gState(){
     return {c, o, pc, score, win:done ? (score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -2) : -1, turn:done ? -1 : turn};
   }
   if(g.game === 'chk') return chkState(mv);
+  if(g.game === 'mill') return millState(mv);
+  if(g.game === 'sea'){
+    const shots = [[], []], hits = [0, 0]; let turn = 0, phase = 0, win = -1;
+    for(const m of mv){ if(win >= 0) break;
+      if(phase === 0){ if(!(m >= 0 && m < 100) || shots[turn].some(x => x.c === m)) continue; shots[turn].push({c:m, r:-1}); phase = 1; }
+      else { if(!(m >= 0 && m <= 2)) continue; shots[turn][shots[turn].length - 1].r = m; phase = 0;
+        if(m > 0){ if(++hits[turn] >= 20) win = turn; } else turn = 1 - turn; } }
+    return {shots, hits, phase, score:hits, win, turn:win >= 0 ? -1 : turn};
+  }
+  if(g.game === 'ladder'){
+    const pos = [0, 0]; let turn = 0, last = null, win = -1;
+    for(let i = 0; i < mv.length && win < 0; i++){ if(mv[i] !== 0) continue;
+      const d = 1 + Math.floor(seeded(g.gid + ':' + i)() * 6), from = pos[turn]; let to = from + d, via = '';
+      if(to > 100) to = from; else if(LAD[to]){ via = 'up'; to = LAD[to]; } else if(SNK[to]){ via = 'down'; to = SNK[to]; }
+      pos[turn] = to; last = {by:turn, d, from, to, via};
+      if(to === 100) win = turn; else if(d !== 6) turn = 1 - turn; }
+    return {pos, last, win, turn:win >= 0 ? -1 : turn};
+  }
   if(g.game === 'ttt9'){
     const b = Array(81).fill(-1), big = Array(9).fill(-1); let turn = 0, next = -1, last = -1, win = -1;
     const valid = i => i >= 0 && i < 81 && b[i] < 0 && big[Math.floor(i / 9)] === -1 && (next < 0 || Math.floor(i / 9) === next);
@@ -263,6 +290,68 @@ function hexWin(b, p){
 }
 // ---- checkers (Russian rules): a value is -1 empty, 0/1 a man of that player, 2/3 a king
 const CHKD = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+// ---- морской бой: my ships live only on my device; the friend's shot is answered by my device (0 miss, 1 hit, 2 sunk)
+function seaFleet(){
+  for(;;){ const b = Array(100).fill(-1), ships = []; let ok = true;
+    for(const len of [4, 3, 3, 2, 2, 2, 1, 1, 1, 1]){ let put = false;
+      for(let t = 0; t < 300 && !put; t++){ const h = Math.random() < .5, r = Math.floor(Math.random() * (h ? 10 : 11 - len)), c = Math.floor(Math.random() * (h ? 11 - len : 10));
+        const cells = [...Array(len).keys()].map(k => (r + (h ? 0 : k)) * 10 + c + (h ? k : 0));
+        const free = cells.every(i => { const rr = Math.floor(i / 10), cc = i % 10; for(let dr = -1; dr <= 1; dr++) for(let dc = -1; dc <= 1; dc++){ const a = rr + dr, z = cc + dc; if(a >= 0 && a < 10 && z >= 0 && z < 10 && b[a * 10 + z] >= 0) return false; } return true; });
+        if(free){ cells.forEach(i => b[i] = ships.length); ships.push(cells); put = true; } }
+      if(!put){ ok = false; break; } }
+    if(ok) return {b, ships}; }
+}
+function seaAnswer(){
+  const g = G; if(!g || g.game !== 'sea' || g.over || !g.fleet) return;
+  const st = gState(); if(st.phase !== 1 || st.turn === g.me) return;
+  const shot = st.shots[st.turn][st.shots[st.turn].length - 1], ship = g.fleet.b[shot.c], done = new Set(st.shots[st.turn].map(x => x.c));
+  const r = ship < 0 ? 0 : g.fleet.ships[ship].every(i => done.has(i)) ? 2 : 1;
+  g.moves.push(r); g.t = Date.now(); if(r) beep(180, 0, .2, .1, 'square'); gSend(); gCheck(); gRender();
+}
+// the cells around a sunk ship: there can be no other ship there
+function seaNear(shots){
+  const hit = new Set(shots.filter(x => x.r > 0).map(x => x.c)), near = new Set();
+  for(const s of shots) if(s.r === 2){ const st = [s.c], seen = new Set([s.c]);
+    while(st.length){ const i = st.pop(); for(const j of [i - 10, i + 10, i % 10 ? i - 1 : -1, i % 10 < 9 ? i + 1 : -1]) if(j >= 0 && j < 100 && hit.has(j) && !seen.has(j)){ seen.add(j); st.push(j); } }
+    seen.forEach(i => { const r = Math.floor(i / 10), c = i % 10; for(let dr = -1; dr <= 1; dr++) for(let dc = -1; dc <= 1; dc++){ const a = r + dr, z = c + dc; if(a >= 0 && a < 10 && z >= 0 && z < 10) near.add(a * 10 + z); } }); }
+  return near;
+}
+// ---- змеи и лестницы
+const LAD = {4:25, 13:46, 33:49, 42:63, 50:69, 62:81, 74:92}, SNK = {27:5, 40:3, 43:18, 54:31, 66:45, 76:58, 89:53, 99:41};
+// ---- мельница: 24 points on three squares
+const MP = [[0,0],[3,0],[6,0],[1,1],[3,1],[5,1],[2,2],[3,2],[4,2],[0,3],[1,3],[2,3],[4,3],[5,3],[6,3],[2,4],[3,4],[4,4],[1,5],[3,5],[5,5],[0,6],[3,6],[6,6]];
+const MILLS = [[0,1,2],[3,4,5],[6,7,8],[9,10,11],[12,13,14],[15,16,17],[18,19,20],[21,22,23],[0,9,21],[3,10,18],[6,11,15],[1,4,7],[16,19,22],[8,12,17],[5,13,20],[2,14,23]];
+const MADJ = MP.map((_, i) => [...new Set(MILLS.filter(l => l.includes(i)).flatMap(l => { const k = l.indexOf(i); return [l[k - 1], l[k + 1]].filter(x => x !== undefined); }))]);
+const inMill = (b, i) => MILLS.some(l => l.includes(i) && l.every(j => b[j] === b[i]));
+function millLegal(b, hand, turn, remove){
+  const opp = 1 - turn;
+  if(remove){ const theirs = b.map((v, i) => v === opp ? i : -1).filter(i => i >= 0), free = theirs.filter(i => !inMill(b, i)); return free.length ? free : theirs; }
+  if(hand[turn] > 0) return b.map((v, i) => v < 0 ? i : -1).filter(i => i >= 0);
+  const mine = b.map((v, i) => v === turn ? i : -1).filter(i => i >= 0), fly = mine.length === 3;
+  return mine.flatMap(f => (fly ? b.map((v, i) => v < 0 ? i : -1).filter(i => i >= 0) : MADJ[f].filter(t => b[t] < 0)).map(t => ({f, t})));
+}
+function millState(mv){
+  const b = Array(24).fill(-1), hand = [9, 9]; let turn = 0, remove = false, win = -1, last = -1;
+  for(let k = 0; k < mv.length && win < 0;){
+    const legal = millLegal(b, hand, turn, remove), pair = !remove && hand[turn] === 0;
+    if(pair){ const x = legal.find(z => z.f === mv[k] && z.t === mv[k + 1]); k += 2; if(!x) continue; b[x.t] = turn; b[x.f] = -1; last = x.t; remove = inMill(b, x.t) && b.includes(1 - turn); }
+    else { const m = mv[k++]; if(!legal.includes(m)) continue;
+      if(remove){ b[m] = -1; remove = false; } else { b[m] = turn; hand[turn]--; last = m; remove = inMill(b, m) && b.includes(1 - turn); } }
+    if(remove) continue;
+    turn = 1 - turn;
+    const left = b.filter(v => v === turn).length + hand[turn];
+    if(left < 3 || !millLegal(b, hand, turn, false).length) win = 1 - turn;
+  }
+  const legal = win >= 0 ? [] : millLegal(b, hand, turn, remove);
+  return {b, hand, remove, last, legal, win, turn:win >= 0 ? -1 : turn, score:[0, 1].map(p => b.filter(v => v === p).length + hand[p])};
+}
+function millClick(i){
+  const g = G; if(!g || g.over) return; const st = gState();
+  if(st.turn !== g.me){ toast('Сейчас ход соперника'); return; }
+  if(st.remove || st.hand[g.me] > 0){ if(st.legal.includes(i)) gMove(i); else if(st.remove) toast('Нажми на фишку соперника, которую заберёшь'); return; }
+  if(g.sel >= 0 && st.legal.some(x => x.f === g.sel && x.t === i)){ gMove({f:g.sel, t:i}); return; }
+  if(st.legal.some(x => x.f === i)){ g.sel = i; gRender(); }
+}
 function chkCaps(b, i, cap){
   const v = b[i], p = v % 2, king = v >= 2, r = i >> 3, c = i & 7, out = [];
   for(const [dr, dc] of CHKD){
@@ -354,6 +443,9 @@ function gMove(m){
     if(g.game === 'hex' && st.b[m] !== -1) return;
     if(g.game === 'word' && st.said.includes(m)) return;
     if(g.game === 'chk'){ if(!m || !st.legal.some(x => x.f === m.f && x.t === m.t)) return; g.moves.push(m.f, m.t); g.sel = -1; }
+    else if(g.game === 'mill'){ if(typeof m === 'object'){ if(!st.legal.some(x => x.f === m.f && x.t === m.t)) return; g.moves.push(m.f, m.t); } else { if(!st.legal.includes(m)) return; g.moves.push(m); } g.sel = -1; }
+    else if(g.game === 'sea'){ if(st.phase !== 0 || st.shots[g.me].some(x => x.c === m) || seaNear(st.shots[g.me]).has(m)) return; g.moves.push(m); }
+    else if(g.game === 'ladder'){ if(m !== 0) return; g.moves.push(0); }
     else g.moves.push(m); }
   g.t = Date.now(); tick(); gSend(); gCheck(); gRender();
 }
@@ -371,6 +463,7 @@ function gRender(){
   let m = $('#gameUi');
   if(!m){ m = modal('<div id="gBody"></div>', () => { if(G && !G.over) wire(G.fid, {t:'g', a:'bye', gid:G.gid}); G = null; }); m.id = 'gameUi'; m.querySelector('.card').classList.add('gamecard');
     m.addEventListener('click', e => { const ck = e.target.closest('[data-ck]'); if(ck) chkClick(+ck.dataset.ck);
+      const ml = e.target.closest('[data-ml]'); if(ml) millClick(+ml.dataset.ml);
       const b = e.target.closest('[data-mv]'); if(b && !b.disabled) gMove(/^\d+$/.test(b.dataset.mv) ? +b.dataset.mv : b.dataset.mv);
       if(e.target.closest('[data-again]')){ const f = G.fid, gm = G.game; m.remove(); G = null; gInvite(f, gm); } }); }
   const st = gState(), game = GAMES.find(x => x.id === g.game), f = FR[g.fid];
@@ -427,6 +520,30 @@ function gRender(){
       <div class="fcols">${FC.map((c, k) => `<button data-mv="${k}" style="background:${c}" ${g.over || st.turn !== g.me || st.pc.includes(k) ? 'disabled' : ''}></button>`).join('')}</div>
       <div class="ghist"><div>Ты начинаешь из угла ${g.me === 0 ? '↖️' : '↘️'}. Выбирай цвет — твоя область перекрасится и захватит соседние клетки этого цвета. Больше половины поля — победа!</div></div>
       ${gScore(st, '↖️', '↘️')}`;
+  } else if(g.game === 'sea'){
+    const me = g.me, mine = st.shots[me], theirs = st.shots[1 - me], near = seaNear(mine), hitBy = new Map(theirs.map(x => [x.c, x.r]));
+    const canShoot = !g.over && st.phase === 0 && st.turn === me;
+    const res = r => r === 0 ? '•' : r === 2 ? '💥' : r === 1 ? '🔥' : '⏳';
+    board = `<div class="ghist"><div>${!g.over && st.phase === 1 ? (st.turn === me ? '⏳ Ждём, попал ли ты…' : '') : 'Попал — стреляешь ещё раз!'} Попаданий: ты ${st.hits[me]} из 20, соперник ${st.hits[1 - me]} из 20</div></div>
+      <div class="seas"><div><b>🎯 Море соперника</b><div class="sea">${[...Array(100).keys()].map(i => { const s = mine.find(x => x.c === i);
+        return `<button data-mv="${i}" class="${s ? 'r' + s.r : near.has(i) ? 'nr' : ''}" ${s || near.has(i) || !canShoot ? 'disabled' : ''}>${s ? res(s.r) : ''}</button>`; }).join('')}</div></div>
+      <div><b>🛟 Твоё море</b><div class="sea mine">${[...Array(100).keys()].map(i => { const sh = g.fleet && g.fleet.b[i] >= 0, h = hitBy.get(i);
+        return `<i class="${sh ? 'ship' : ''} ${h !== undefined ? (sh ? 'hit' : 'miss') : ''}">${h !== undefined ? (sh ? '🔥' : '•') : ''}</i>`; }).join('')}</div></div></div>`;
+  } else if(g.game === 'ladder'){
+    const L = st.last, who = p => esc(p === g.me ? 'Ты' : them), cells = [];
+    for(let r = 9; r >= 0; r--) for(let k = 0; k < 10; k++){ const n = r * 10 + (r % 2 ? 9 - k : k) + 1; cells.push(n); }
+    board = `<div class="ladder">${cells.map(n => `<i class="${LAD[n] ? 'up' : SNK[n] ? 'dn' : ''} ${n === 100 ? 'fin' : ''}"><small>${n}</small>${LAD[n] ? `<em>🪜${LAD[n]}</em>` : SNK[n] ? `<em>🐍${SNK[n]}</em>` : n === 100 ? '<em>🏆</em>' : ''}
+      ${st.pos[0] === n ? '<u class="tk p0"></u>' : ''}${st.pos[1] === n ? '<u class="tk p1"></u>' : ''}</i>`).join('')}</div>
+      <div class="pig"><div class="pigmsg">${L ? `${who(L.by)}: 🎲 ${L.d} → клетка ${L.to}${L.via === 'up' ? ' 🪜 вверх!' : L.via === 'down' ? ' 🐍 ой, вниз!' : ''}${L.d === 6 && st.win < 0 ? ' · шестёрка — ещё бросок!' : ''}` : 'Кто первым дойдёт до 100 — победил! 🪜 поднимают, 🐍 спускают. Шестёрка — бросаешь ещё раз.'}</div>
+      <button class="btn" data-mv="0" ${g.over || st.turn !== g.me ? 'disabled' : ''}>🎲 Бросить</button></div>
+      <div class="gwho"><span>🔴 ${esc(g.me === 0 ? myName : them)}: ${st.pos[0]}</span><span>🔵 ${esc(g.me === 1 ? myName : them)}: ${st.pos[1]}</span></div>`;
+  } else if(g.game === 'mill'){
+    const mineT = !g.over && st.turn === g.me, can = new Set(mineT ? (st.remove || st.hand[g.me] > 0 ? st.legal : g.sel >= 0 ? st.legal.filter(x => x.f === g.sel).map(x => x.t) : st.legal.map(x => x.f)) : []);
+    const tip = !mineT ? '' : st.remove ? '🎉 Мельница! Забери фишку соперника' : st.hand[g.me] > 0 ? `Поставь фишку (осталось ${st.hand[g.me]})` : g.sel >= 0 ? 'Куда передвинуть?' : 'Выбери свою фишку';
+    board = `<div class="ghist"><div>${tip || 'Собери три фишки в линию — и забери фишку соперника. У кого меньше трёх — проиграл.'}</div></div>
+      <div class="mill"><svg viewBox="-0.5 -0.5 7 7"><g fill="none" stroke="#1d1a2e" stroke-width=".08"><rect x="0" y="0" width="6" height="6"/><rect x="1" y="1" width="4" height="4"/><rect x="2" y="2" width="2" height="2"/>
+        <path d="M3 0V2M3 4V6M0 3H2M4 3H6"/></g></svg>${MP.map(([x, y], i) => `<button data-ml="${i}" style="left:${(x + .5) / 7 * 100}%;top:${(y + .5) / 7 * 100}%" class="${st.b[i] === 0 ? 'p0' : st.b[i] === 1 ? 'p1' : ''} ${can.has(i) ? 'can' : ''} ${i === g.sel && mineT ? 'sel' : ''} ${i === st.last ? 'lastm' : ''}"></button>`).join('')}</div>
+      <div class="gwho"><span>⚪ ${esc(g.me === 0 ? myName : them)}: ${st.score[0]}${st.hand[0] ? ` (в руке ${st.hand[0]})` : ''}</span><span>⚫ ${esc(g.me === 1 ? myName : them)}: ${st.score[1]}${st.hand[1] ? ` (в руке ${st.hand[1]})` : ''}</span></div>`;
   } else if(g.game === 'chk'){
     const sel = st.chain >= 0 ? st.chain : g.sel, mine = st.turn === g.me && !g.over;
     const targets = mine && sel >= 0 ? st.legal.filter(x => x.f === sel).map(x => x.t) : [], movable = mine && st.chain < 0 ? new Set(st.legal.map(x => x.f)) : new Set();
@@ -1087,4 +1204,171 @@ function popGame(){
   }
   $('#pgGo', m).onclick = e => { if(!e.target.closest('.btn')) return; score = 0; lives = 3; hud(); balls.forEach(b => b.el.remove()); balls = [];
     $('#pgGo', m).classList.add('hidden'); run = true; t0 = next = performance.now(); clearInterval(timer); timer = setInterval(tick, 50); };
+}
+
+// ---- Фрукты три в ряд
+function gemsGame(){
+  const F = ['🍎', '🍋', '🍇', '🫐', '🍊', '🍉'], N = 7, MOVES = 25;
+  const m = modal(`<h2>🍇 Фрукты три в ряд</h2><p>Нажми на фрукт, потом на соседний — они поменяются. Собери три и больше одинаковых в ряд! ${MOVES} ходов. Каждые 10 фруктов — 🪙.</p>
+    <div class="gstatus" id="gmSt">Очки: 0 · ходов: ${MOVES}</div><div class="gems" id="gmB"></div>
+    <div class="btns"><button class="btn sec" id="gmNew">🔁 Заново</button></div>`);
+  const B = $('#gmB', m);
+  let b, sel, score, moves, busy, over;
+  const R = () => Math.floor(Math.random() * F.length);
+  function matches(){ const hit = new Set();
+    for(let r = 0; r < N; r++) for(let c = 0; c < N; c++){ const i = r * N + c, v = b[i]; if(v < 0) continue;
+      if(c <= N - 3 && b[i + 1] === v && b[i + 2] === v){ let k = c; while(k < N && b[r * N + k] === v){ hit.add(r * N + k); k++; } }
+      if(r <= N - 3 && b[i + N] === v && b[i + 2 * N] === v){ let k = r; while(k < N && b[k * N + c] === v){ hit.add(k * N + c); k++; } } }
+    return hit; }
+  function reset(){ do { b = Array.from({length:N * N}, R); } while(matches().size); sel = -1; score = 0; moves = MOVES; busy = over = false; draw(); say(); }
+  const say = t => $('#gmSt', m).innerHTML = t || `Очки: <b>${score}</b> · ходов: <b>${moves}</b>`;
+  function draw(hit, fall){ B.innerHTML = b.map((v, i) => `<button data-i="${i}" class="${i === sel ? 'sel' : ''} ${hit && hit.has(i) ? 'pop' : ''} ${fall && fall.has(i) ? 'fall' : ''}">${v >= 0 ? F[v] : ''}</button>`).join(''); }
+  async function resolve(){
+    let combo = 0;
+    for(;;){ const hit = matches(); if(!hit.size) break; combo++;
+      score += hit.size * combo; beep(600 + combo * 150, 0, .08, .05); draw(hit); await sleep(260);
+      hit.forEach(i => b[i] = -1); const fall = new Set();
+      for(let c = 0; c < N; c++){ const col = []; for(let r = N - 1; r >= 0; r--) if(b[r * N + c] >= 0) col.push(b[r * N + c]);
+        for(let r = N - 1, k = 0; r >= 0; r--, k++){ const v = k < col.length ? col[k] : R(); if(b[r * N + c] !== v || k >= col.length) fall.add(r * N + c); b[r * N + c] = v; } }
+      draw(null, fall); await sleep(220); }
+    say();
+  }
+  B.onclick = async e => {
+    const t = e.target.closest('[data-i]'); if(!t || busy || over) return; const i = +t.dataset.i;
+    if(sel < 0){ sel = i; draw(); return; }
+    const a = sel, near = Math.abs(a - i) === N || (Math.abs(a - i) === 1 && Math.floor(a / N) === Math.floor(i / N));
+    sel = -1; if(!near){ sel = i; draw(); return; }
+    [b[a], b[i]] = [b[i], b[a]];
+    if(!matches().size){ [b[a], b[i]] = [b[i], b[a]]; beep(200, 0, .1, .06, 'square'); draw(); t.classList.add('miss'); return; }
+    busy = true; moves--; await resolve(); busy = false;
+    if(moves <= 0){ over = true; const c = soloPay(Math.floor(score / 10)); if(score >= 60) confetti(); say(`🏁 Ходы кончились! Очки: <b>${score}</b>${c ? ` · +${c} 🪙` : ''}`); }
+  };
+  $('#gmNew', m).onclick = () => { if(!busy) reset(); };
+  reset();
+  window.__gems = () => ({b, N});
+}
+
+// ---- Космос: shoot the asteroids
+function spaceGame(){
+  let run = false; const keys = {};
+  const kd = e => { if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ keys[e.key] = e.type === 'keydown'; if(run) e.preventDefault(); } };
+  const m = modal(`<h2>🚀 Космос</h2><p>Корабль стреляет сам — двигай его мышкой, пальцем или стрелками. Сбивай астероиды, не дай им врезаться в тебя! 👾 = +5. Каждые 10 очков — 🪙.</p>
+    <div class="snk"><canvas id="spC" width="360" height="480"></canvas><div class="shud"><span id="spS">0</span><span id="spL">❤️❤️❤️</span></div>
+      <div class="sstart" id="spGo"><button class="btn">Полетели ▶</button></div></div>`, () => { run = false; removeEventListener('keydown', kd); removeEventListener('keyup', kd); });
+  addEventListener('keydown', kd); addEventListener('keyup', kd);
+  const cv = $('#spC', m), cx = cv.getContext('2d'), W = 360, H = 480, PY = H - 50;
+  let px, shots, rocks, stars, score, lives, last, fire, spawn, el, hurt;
+  const mv = e => { const r = cv.getBoundingClientRect(); px = Math.max(20, Math.min(W - 20, (e.clientX - r.left) / r.width * W)); };
+  cv.addEventListener('pointermove', mv); cv.addEventListener('pointerdown', mv);
+  const reset = () => { px = W / 2; shots = []; rocks = []; score = 0; lives = 3; fire = 0; spawn = 0; el = 0; hurt = 0;
+    stars = Array.from({length:50}, () => ({x:Math.random() * W, y:Math.random() * H, s:Math.random() * 2 + .5})); };
+  const hud = () => { $('#spS', m).textContent = score; $('#spL', m).textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(3 - Math.max(0, lives)); };
+  function draw(){
+    cx.fillStyle = '#120c2e'; cx.fillRect(0, 0, W, H); cx.fillStyle = '#fff'; for(const s of stars) cx.fillRect(s.x, s.y, s.s, s.s);
+    cx.lineWidth = 3; cx.strokeStyle = '#1d1a2e';
+    for(const r of rocks){ if(r.ufo){ cx.font = `${r.r * 2}px serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('👾', r.x, r.y); continue; }
+      cx.fillStyle = '#9b7b5c'; cx.beginPath(); for(let k = 0; k < 8; k++){ const a = k / 8 * Math.PI * 2 + r.a, rr = r.r * (.8 + .2 * Math.sin(k * 3 + r.r)); cx.lineTo(r.x + Math.cos(a) * rr, r.y + Math.sin(a) * rr); } cx.closePath(); cx.fill(); cx.stroke();
+      cx.fillStyle = '#7a5d43'; cx.beginPath(); cx.arc(r.x - r.r * .3, r.y - r.r * .2, r.r * .22, 0, 7); cx.fill(); }
+    cx.fillStyle = '#ffd23f'; for(const s of shots) cx.fillRect(s.x - 2, s.y - 8, 4, 12);
+    if(!(hurt > 0 && Math.floor(hurt * 10) % 2)){ cx.save(); cx.translate(px, PY);
+      cx.fillStyle = '#ff5fa2'; cx.beginPath(); cx.moveTo(0, -24); cx.lineTo(16, 16); cx.lineTo(0, 8); cx.lineTo(-16, 16); cx.closePath(); cx.fill(); cx.stroke();
+      cx.fillStyle = '#7fd3ff'; cx.beginPath(); cx.arc(0, -4, 5, 0, 7); cx.fill(); cx.stroke();
+      cx.fillStyle = '#ff9a3c'; cx.beginPath(); cx.moveTo(-6, 12); cx.lineTo(0, 22 + Math.random() * 8); cx.lineTo(6, 12); cx.fill(); cx.restore(); }
+  }
+  function end(){ run = false; beep(120, 0, .4, .14, 'square'); $('#spGo', m).classList.remove('hidden');
+    $('#spGo', m).innerHTML = soloRes(score, soloPay(Math.floor(score / 10)), '10 очков'); }
+  const frame = t => {
+    if(!run || !document.body.contains(cv)) return; const dt = Math.min(.05, (t - last) / 1000); last = t; el += dt; hurt = Math.max(0, hurt - dt);
+    if(keys.ArrowLeft) px = Math.max(20, px - 320 * dt); if(keys.ArrowRight) px = Math.min(W - 20, px + 320 * dt);
+    for(const s of stars){ s.y += s.s * 40 * dt; if(s.y > H) s.y = 0; }
+    fire -= dt; if(fire <= 0){ shots.push({x:px, y:PY - 24}); fire = .22; beep(1400, 0, .02, .015, 'square'); }
+    spawn -= dt; if(spawn <= 0){ const ufo = Math.random() < .08; rocks.push({x:20 + Math.random() * (W - 40), y:-30, r:ufo ? 16 : 14 + Math.random() * 16, v:70 + Math.random() * 60 + el * 3, a:Math.random() * 6, hp:ufo ? 1 : 1 + (Math.random() < .3), ufo, vx:ufo ? (Math.random() < .5 ? -80 : 80) : 0}); spawn = Math.max(.35, 1 - el / 60); }
+    for(const s of shots) s.y -= 520 * dt;
+    for(const r of rocks){ r.y += r.v * dt; r.x += r.vx * dt; if(r.x < 16 || r.x > W - 16) r.vx = -r.vx; r.a += dt;
+      for(const s of shots) if(!s.gone && Math.hypot(s.x - r.x, s.y - r.y) < r.r + 4){ s.gone = true; if(--r.hp <= 0){ r.gone = true; score += r.ufo ? 5 : 1; beep(r.ufo ? 1320 : 300, 0, .1, .06); } }
+      if(!r.gone && hurt <= 0 && Math.hypot(r.x - px, r.y - PY) < r.r + 14){ r.gone = true; lives--; hurt = 1.2; beep(150, 0, .3, .12, 'square'); if(lives <= 0){ hud(); draw(); return end(); } } }
+    shots = shots.filter(s => !s.gone && s.y > -20); rocks = rocks.filter(r => !r.gone && r.y < H + 40); hud();
+    draw(); requestAnimationFrame(frame);
+  };
+  reset(); draw();
+  $('#spGo', m).onclick = e => { if(!e.target.closest('.btn')) return; reset(); hud(); $('#spGo', m).classList.add('hidden'); run = true; last = performance.now(); requestAnimationFrame(frame); };
+}
+
+// ---- Рыбалка
+function fishGame(){
+  let run = false;
+  const key = e => { if(!run) return; if(e.key === 'ArrowLeft') bx = Math.max(30, bx - 25); if(e.key === 'ArrowRight') bx = Math.min(330, bx + 25); if(e.key === ' ' || e.key === 'ArrowDown'){ e.preventDefault(); cast(); } };
+  const m = modal(`<h2>🎣 Рыбалка</h2><p>Двигай лодку (мышкой, пальцем или стрелками) и нажми, чтобы закинуть крючок. 🐟 = 1, 🐠 = 2, 🐡 = 3, 🦑 = 5. 👢 — мусор, а 🦈 перекусит леску! 60 секунд. Каждые 5 очков — 🪙.</p>
+    <div class="snk"><canvas id="fsC" width="360" height="480"></canvas><div class="shud"><span id="fsS">0</span><span id="fsT">60</span></div>
+      <div class="sstart" id="fsGo"><button class="btn">Рыбачить ▶</button></div></div>`, () => { run = false; removeEventListener('keydown', key); });
+  addEventListener('keydown', key);
+  const cv = $('#fsC', m), cx = cv.getContext('2d'), W = 360, H = 480, SEA = 90;
+  const KIND = [{e:'🐟', p:1, w:5, v:60}, {e:'🐠', p:2, w:3, v:80}, {e:'🐡', p:3, w:2, v:50}, {e:'🦑', p:5, w:1, v:110}, {e:'👢', p:0, w:2, v:30}, {e:'🦈', p:-1, w:1, v:130}];
+  let bx, hook, fish, score, t0, last, msg;
+  const pick = () => { let r = Math.random() * KIND.reduce((s, k) => s + k.w, 0); for(const k of KIND){ r -= k.w; if(r < 0) return k; } return KIND[0]; };
+  const spawnFish = () => { const k = pick(), dir = Math.random() < .5 ? 1 : -1; fish.push({k, x:dir > 0 ? -30 : W + 30, y:SEA + 40 + Math.random() * (H - SEA - 70), dir, v:k.v * (.8 + Math.random() * .5)}); };
+  function cast(){ if(hook.state === 'idle'){ hook = {state:'down', x:bx, y:SEA - 10, got:null}; beep(500, 0, .05, .04); } }
+  cv.addEventListener('pointermove', e => { if(!run || hook.state !== 'idle') return; const r = cv.getBoundingClientRect(); bx = Math.max(30, Math.min(330, (e.clientX - r.left) / r.width * W)); });
+  cv.addEventListener('pointerdown', e => { if(!run) return; const r = cv.getBoundingClientRect(); if(hook.state === 'idle'){ bx = Math.max(30, Math.min(330, (e.clientX - r.left) / r.width * W)); cast(); } });
+  function draw(){
+    cx.fillStyle = '#bfe9ff'; cx.fillRect(0, 0, W, SEA); cx.fillStyle = '#ffd23f'; cx.beginPath(); cx.arc(310, 34, 18, 0, 7); cx.fill();
+    const gr = cx.createLinearGradient(0, SEA, 0, H); gr.addColorStop(0, '#3fa9ff'); gr.addColorStop(1, '#173a8a'); cx.fillStyle = gr; cx.fillRect(0, SEA, W, H - SEA);
+    cx.fillStyle = '#ffffff55'; for(let x = 0; x < W; x += 30) cx.fillRect(x + (performance.now() / 40 % 30), SEA, 14, 3);
+    cx.font = '30px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    for(const f of fish){ cx.save(); cx.translate(f.x, f.y); if(f.dir > 0) cx.scale(-1, 1); cx.fillText(f.k.e, 0, 0); cx.restore(); }
+    const hx = hook.state === 'idle' ? bx : hook.x, hy = hook.state === 'idle' ? SEA - 6 : hook.y;
+    cx.strokeStyle = '#1d1a2e'; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(bx + 18, SEA - 34); cx.lineTo(hx, hy); cx.stroke();
+    cx.lineWidth = 3; cx.beginPath(); cx.arc(hx, hy + 6, 6, 0, Math.PI); cx.stroke();
+    if(hook.got){ cx.save(); cx.translate(hx, hy + 16); cx.rotate(Math.PI / 2); cx.fillText(hook.got.e, 0, 0); cx.restore(); }
+    cx.fillStyle = '#b5652f'; cx.beginPath(); cx.moveTo(bx - 34, SEA - 14); cx.lineTo(bx + 34, SEA - 14); cx.lineTo(bx + 24, SEA + 4); cx.lineTo(bx - 24, SEA + 4); cx.closePath(); cx.fill(); cx.stroke();
+    cx.font = '26px serif'; cx.fillText('🐾', bx - 6, SEA - 26); cx.beginPath(); cx.moveTo(bx + 4, SEA - 16); cx.lineTo(bx + 18, SEA - 36); cx.stroke();
+    if(msg && performance.now() < msg.until){ cx.font = 'bold 22px sans-serif'; cx.fillStyle = '#fff'; cx.strokeStyle = '#1d1a2e'; cx.lineWidth = 4; cx.strokeText(msg.t, W / 2, SEA + 30); cx.fillText(msg.t, W / 2, SEA + 30); }
+  }
+  function end(){ run = false; $('#fsGo', m).classList.remove('hidden'); $('#fsGo', m).innerHTML = soloRes(score, soloPay(Math.floor(score / 5)), '5 очков'); }
+  const frame = t => {
+    if(!run || !document.body.contains(cv)) return; const dt = Math.min(.05, (t - last) / 1000); last = t;
+    const left = 60 - (t - t0) / 1000; $('#fsT', m).textContent = Math.max(0, Math.ceil(left)); if(left <= 0){ draw(); return end(); }
+    if(fish.length < 9 && Math.random() < dt * 2) spawnFish();
+    for(const f of fish) f.x += f.dir * f.v * dt; fish = fish.filter(f => f.x > -50 && f.x < W + 50 && !f.gone);
+    if(hook.state === 'down'){ hook.y += 260 * dt;
+      for(const f of fish) if(!f.gone && Math.abs(f.x - hook.x) < 22 && Math.abs(f.y - hook.y) < 18){ f.gone = true;
+        if(f.k.p < 0){ hook = {state:'up', x:hook.x, y:hook.y, got:null}; msg = {t:'🦈 Акула перекусила леску!', until:t + 1500}; beep(150, 0, .3, .12, 'square'); }
+        else { hook.got = f.k; hook.state = 'up'; beep(800, 0, .06, .05); } break; }
+      if(hook.y > H - 20) hook.state = 'up'; }
+    else if(hook.state === 'up'){ hook.y -= 300 * dt; if(hook.y <= SEA - 10){ if(hook.got){ score += hook.got.p; $('#fsS', m).textContent = score;
+        msg = {t:hook.got.p ? `${hook.got.e} +${hook.got.p}` : '👢 Фу, сапог!', until:t + 1000}; if(hook.got.p) beep(1100, 0, .1, .05); }
+        hook = {state:'idle', got:null}; } }
+    draw(); requestAnimationFrame(frame);
+  };
+  const reset = () => { bx = W / 2; hook = {state:'idle', got:null}; fish = []; score = 0; msg = null; for(let k = 0; k < 6; k++){ spawnFish(); fish[fish.length - 1].x = 40 + Math.random() * 280; } };
+  reset(); draw();
+  $('#fsGo', m).onclick = e => { if(!e.target.closest('.btn')) return; reset(); $('#fsS', m).textContent = 0; $('#fsGo', m).classList.add('hidden'); run = true; t0 = last = performance.now(); requestAnimationFrame(frame); };
+  window.__fish = () => ({fish, hook, bx});
+}
+
+// ---- Слово-загадка: alone, guess the word before the balloons pop
+function hangGame(){
+  const LIVES = 7;
+  const m = modal(`<h2>🎈 Слово-загадка</h2><p>Угадай слово по буквам. Ошибся — лопается шарик 🎈. Пока шарики есть, корзинка с питомцем летит! Каждое слово — 🪙.</p>
+    <div class="gstatus" id="hgSt"></div><div class="hball" id="hgBal"></div><div class="wword" id="hgW"></div><div class="wabc" id="hgA"></div>
+    <div class="btns"><button class="btn hidden" id="hgNext">Следующее слово ▶</button></div>`);
+  let w, said, wrong, streak = 0, over;
+  function next(){ w = WORDS[Math.floor(Math.random() * WORDS.length)]; said = []; wrong = 0; over = false; $('#hgNext', m).classList.add('hidden'); draw(); }
+  function draw(){
+    $('#hgSt', m).innerHTML = over ? (wrong >= LIVES ? `😢 Шарики лопнули! Это было слово <b>${w[0]}</b>` : `🎉 Угадал! Слов подряд: <b>${streak}</b>`) : `Подсказка: <b>${w[1]}</b> · слов подряд: ${streak}`;
+    $('#hgBal', m).innerHTML = '🎈'.repeat(LIVES - wrong).split('').length ? `<span>${'🎈'.repeat(Math.max(0, LIVES - wrong))}</span><b>🧺</b>` : '';
+    $('#hgW', m).innerHTML = [...w[0]].map(ch => `<span class="${said.includes(ch) || over ? 'op' : ''}">${said.includes(ch) || over ? ch : ''}</span>`).join('');
+    $('#hgA', m).innerHTML = [...RUABC].map(ch => `<button data-l="${ch}" class="${said.includes(ch) ? (w[0].includes(ch) ? 'yes' : 'no') : ''}" ${said.includes(ch) || over ? 'disabled' : ''}>${ch}</button>`).join('');
+  }
+  $('#hgA', m).onclick = e => {
+    const b = e.target.closest('[data-l]'); if(!b || over) return; const ch = b.dataset.l; said.push(ch);
+    if(w[0].includes(ch)) beep(900, 0, .06, .05); else { wrong++; beep(200, 0, .15, .08, 'square'); }
+    if([...w[0]].every(c => said.includes(c))){ over = true; streak++; const c = soloPay(1); if(streak % 5 === 0) confetti(); beep(880, 0, .1); beep(1320, .12, .2);
+      $('#hgNext', m).classList.remove('hidden'); $('#hgNext', m).textContent = `Следующее слово ▶${c ? ' (+1 🪙)' : ''}`; }
+    else if(wrong >= LIVES){ over = true; streak = 0; $('#hgNext', m).classList.remove('hidden'); $('#hgNext', m).textContent = 'Попробовать ещё 🔁'; }
+    draw();
+  };
+  $('#hgNext', m).onclick = next;
+  next();
+  window.__hang = () => w[0];
 }

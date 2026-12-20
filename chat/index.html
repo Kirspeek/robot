@@ -680,6 +680,38 @@ details summary{cursor:pointer;font-weight:900;margin:8px 0}
 .bal{position:absolute;left:0;top:0;width:54px;height:66px;border-radius:50% 50% 48% 48%;background:radial-gradient(circle at 32% 28%,#fff9 0 12%,transparent 13%),var(--c);border:3px solid var(--ink);display:grid;place-items:center;font-size:24px;cursor:pointer;will-change:transform}
 .bal::after{content:'';position:absolute;left:50%;top:100%;width:2px;height:30px;background:var(--ink)}
 .bal.boom{animation:bonkpop .25s forwards}
+.seas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seas>div{display:flex;flex-direction:column;gap:4px;align-items:center;font-size:13px}
+@media (max-width:560px){.seas{grid-template-columns:1fr}}
+.sea{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:1px;width:100%;max-width:300px;background:#1d1a2e44;border:3px solid var(--ink);border-radius:8px;overflow:hidden}
+.sea button,.sea i{aspect-ratio:1;width:100%;min-width:0;overflow:hidden;line-height:1;border:0;padding:0;background:#bfe9ff;font-size:min(3.4vw,15px);display:grid;place-items:center;font-style:normal;font-weight:900}
+.sea button:not(:disabled):hover{background:var(--sun)}
+.sea .r0{background:#e6f6ff;color:#3f6bff}.sea .r1{background:#ffd9a0}.sea .r2{background:#ff9aa5}.sea .nr{background:#e6f6ff}
+.sea.mine i.ship{background:#6c7a99}.sea.mine i.hit{background:#ff9aa5}.sea.mine i.miss{color:#3f6bff}
+.ladder{display:grid;grid-template-columns:repeat(10,1fr);width:min(400px,100%);margin:0 auto;border:var(--bd);border-radius:12px;overflow:hidden}
+.ladder i{position:relative;aspect-ratio:1;font-style:normal;background:#fff8e8;border:1px solid #1d1a2e22;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:9px}
+.ladder i:nth-child(odd){background:#ffefc2}
+.ladder i.up{background:#c9f5c0}.ladder i.dn{background:#ffd9dd}.ladder i.fin{background:var(--sun)}
+.ladder small{position:absolute;top:1px;left:2px;font-size:8px;color:#1d1a2e88}
+.ladder em{font-style:normal;font-size:min(2.6vw,11px);font-weight:900}
+.ladder .tk{position:absolute;width:42%;height:42%;border-radius:50%;border:2px solid var(--ink);bottom:6%;text-decoration:none}
+.ladder .tk.p0{background:#ff4d5e;left:6%}.ladder .tk.p1{background:#3f6bff;right:6%}
+.mill{position:relative;width:min(340px,100%);aspect-ratio:1;margin:0 auto;background:#ffe7b3;border:var(--bd);border-radius:16px}
+.mill svg{position:absolute;inset:0;width:100%;height:100%}
+.mill button{position:absolute;width:11%;height:11%;transform:translate(-50%,-50%);border-radius:50%;border:2px solid var(--ink);background:#1d1a2e;padding:0;transform-origin:center;scale:.45}
+.mill button.can{background:var(--lime);scale:.6}
+.mill button.p0{background:#fffaf0;border-width:3px;scale:1;box-shadow:inset 0 -4px 0 #0002}.mill button.p1{background:#2a2433;border-width:3px;scale:1;box-shadow:inset 0 -4px 0 #fff2}
+.mill button.p0.can,.mill button.p1.can{outline:4px solid var(--lime)}
+.mill button.sel{outline:4px solid var(--sun)!important}
+.gems{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;width:min(360px,100%);margin:0 auto;background:#8b5cff;padding:6px;border-radius:16px;border:var(--bd)}
+.gems button{aspect-ratio:1;border:0;border-radius:10px;background:#fff8;font-size:min(7vw,30px);padding:0}
+.gems button.sel{background:var(--sun);transform:scale(1.1)}
+.gems button.pop{animation:bonkpop .25s forwards}
+.gems button.fall{animation:gfall .22s ease-in}
+.gems button.miss{animation:bump .3s}
+@keyframes gfall{from{transform:translateY(-60%);opacity:.3}}
+.hball{display:flex;flex-direction:column;align-items:center;font-size:30px;line-height:1;margin:6px 0;min-height:70px}
+.hball span{letter-spacing:-6px;animation:hop 2s infinite}
 .gamead{position:fixed;left:16px;bottom:16px;z-index:90;display:flex;gap:12px;align-items:flex-start;width:min(360px,calc(100vw - 32px));padding:14px;border-radius:22px;background:linear-gradient(135deg,#2b3320,#4b5a2a);color:#ece6d2;border:4px solid var(--ink);box-shadow:var(--sh2);animation:pop .3s}
 .gamead img{width:70px;height:70px;border-radius:16px;border:3px solid var(--ink);flex:none}
 .gamead div{display:flex;flex-direction:column;gap:6px}.gamead b{font-size:18px;color:#d9b93e}.gamead span{font-size:13px;font-weight:700}
