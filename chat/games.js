@@ -15,6 +15,10 @@ const GAMES = [
   {id:'guess', n:'Угадай число', ic:'🔢❓', d:'Кто первый угадает от 1 до 100'},
   {id:'dig',   n:'Клад', ic:'💎⛏️', d:'Копайте по очереди, ищите сокровища'},
   {id:'flood', n:'Захват красок', ic:'🎨🏰', d:'Выбирай цвет — захватывай поле'},
+  {id:'chk',   n:'Шашки', ic:'⚪⚫', d:'Русские шашки: бей обязательно, дамки летают'},
+  {id:'ttt9',  n:'Супер-крестики', ic:'❌⭕', d:'9 полей в одном. Ход решает, где играть дальше'},
+  {id:'hex',   n:'Соты', ic:'⬢⬡', d:'Соедини свои края дорожкой из сот'},
+  {id:'word',  n:'Угадай слово', ic:'🔤❓', d:'Называйте буквы, открывайте слово'},
   {id:'stars', n:'Звездопад', ic:'⭐️🐾', d:'Лови звёзды питомцем', solo:true},
   {id:'snake', n:'Змейка', ic:'🐍🍎', d:'Ешь яблоки, не врежься', solo:true},
   {id:'mole',  n:'Поймай крота', ic:'🐹🔨', d:'Жми на кротов, не на бомбы', solo:true},
@@ -26,8 +30,13 @@ const GAMES = [
   {id:'bricks', n:'Разбей стенку', ic:'🧱⚪️', d:'Отбивай мячик доской', solo:true},
   {id:'maze',  n:'Лабиринт', ic:'🧭🏁', d:'Найди выход, дальше — больше', solo:true},
   {id:'odd',   n:'Найди другой', ic:'😀😃', d:'Один смайлик не такой', solo:true},
+  {id:'tower', n:'Башня', ic:'🏗️🧱', d:'Ставь этажи ровно друг на друга', solo:true},
+  {id:'race',  n:'Гонки', ic:'🏎️💨', d:'Объезжай машины, собирай звёзды', solo:true},
+  {id:'sudoku', n:'Судоку', ic:'🔢✏️', d:'Маленькое судоку 4×4 и 6×6', solo:true},
+  {id:'pop',   n:'Лопай шарики', ic:'🎈📌', d:'Лопай шарики, пока не улетели', solo:true},
 ];
 const SOLO = {stars:() => starGame(), snake:() => snakeGame(), mole:() => moleGame(), jump:() => jumpGame(),
+  tower:() => towerGame(), race:() => raceGame(), sudoku:() => sudokuGame(), pop:() => popGame(),
   bricks:() => bricksGame(), maze:() => mazeGame(), odd:() => oddGame(),
   mines:() => minesGame(), seq:() => seqGame(), p15:() => p15Game(), math:() => mathGame()};
 let G = null;            // the game with a friend now: {gid, game, fid, me:0|1, moves:[], over, t}
@@ -198,6 +207,32 @@ function gState(){
     const done = score[0] > 32 || score[1] > 32 || score[0] + score[1] === 64 || n >= 80;
     return {c, o, pc, score, win:done ? (score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -2) : -1, turn:done ? -1 : turn};
   }
+  if(g.game === 'chk') return chkState(mv);
+  if(g.game === 'ttt9'){
+    const b = Array(81).fill(-1), big = Array(9).fill(-1); let turn = 0, next = -1, last = -1, win = -1;
+    const valid = i => i >= 0 && i < 81 && b[i] < 0 && big[Math.floor(i / 9)] === -1 && (next < 0 || Math.floor(i / 9) === next);
+    for(const m of mv){ if(win !== -1 || !valid(m)) continue;
+      b[m] = turn; last = m; const sb = Math.floor(m / 9), cells = b.slice(sb * 9, sb * 9 + 9);
+      if(TTT_L.some(l => l.every(k => cells[k] === turn))) big[sb] = turn; else if(cells.every(x => x >= 0)) big[sb] = -2;
+      const line = TTT_L.find(l => l.every(k => big[k] === turn));
+      if(line){ win = turn; break; }
+      if(big.every(x => x !== -1)){ win = -2; break; }
+      next = big[m % 9] === -1 ? m % 9 : -1; turn = 1 - turn; }
+    return {b, big, next, last, win, turn:win !== -1 ? -1 : turn, line:win >= 0 ? TTT_L.find(l => l.every(k => big[k] === win)) : null};
+  }
+  if(g.game === 'hex'){
+    const N = HEXN, b = Array(N * N).fill(-1); let turn = 0, last = -1, win = -1, path = null;
+    for(const m of mv){ if(win >= 0 || !(m >= 0 && m < N * N) || b[m] >= 0) continue; b[m] = turn; last = m; path = hexWin(b, turn); if(path){ win = turn; break; } turn = 1 - turn; }
+    return {b, last, win, path, turn:win >= 0 ? -1 : turn};
+  }
+  if(g.game === 'word'){
+    const w = WORDS[Math.floor(seeded(g.gid + ':w')() * WORDS.length)], word = w[0], said = [], score = [0, 0]; let turn = 0, wrong = 0, last = null;
+    for(const m of mv){ if(!(m >= 0 && m < RUABC.length) || said.includes(m)) continue; said.push(m);
+      const n = [...word].filter(ch => ch === RUABC[m]).length; last = {by:turn, l:RUABC[m], n};
+      if(n){ score[turn] += n; } else { wrong++; turn = 1 - turn; } }
+    const open = [...word].every(ch => said.includes(RUABC.indexOf(ch))), done = open || wrong >= WORD_MISS;
+    return {word, hint:w[1], said, score, wrong, last, done, win:done ? (score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -2) : -1, turn:done ? -1 : turn};
+  }
   // rps: both choose at the same time, so each player's picks are kept separately: pk[0], pk[1]
   const pk = g.pk || [[], []], rounds = [], score = [0, 0];
   const n = Math.min(pk[0].length, pk[1].length);
@@ -207,7 +242,76 @@ function gState(){
   const win = score[0] >= 2 ? 0 : score[1] >= 2 ? 1 : -1;
   return {rounds, pend, score, win, turn:-1};
 }
-const NIM0 = 15, PIG = 40;
+const NIM0 = 15, PIG = 40, HEXN = 7, WORD_MISS = 8;
+const RUABC = 'АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
+const WORDS = [['КРОКОДИЛ', 'животное'], ['ЧЕРЕПАХА', 'животное'], ['ЖИРАФ', 'животное'], ['ПИНГВИН', 'птица'], ['ДЕЛЬФИН', 'живёт в море'], ['ХОМЯК', 'животное'],
+  ['ВЕРТОЛЕТ', 'летает'], ['РАКЕТА', 'летает в космос'], ['САМОКАТ', 'на нём катаются'], ['ВЕЛОСИПЕД', 'на нём катаются'], ['ТРАКТОР', 'машина'], ['ПОДЛОДКА', 'плавает под водой'],
+  ['ШОКОЛАД', 'сладкое'], ['МОРОЖЕНОЕ', 'сладкое'], ['ПИЦЦА', 'еда'], ['БУТЕРБРОД', 'еда'], ['АРБУЗ', 'ягода'], ['КЛУБНИКА', 'ягода'], ['ВИНОГРАД', 'фрукт'],
+  ['ФУТБОЛ', 'спорт'], ['ХОККЕЙ', 'спорт'], ['БАТУТ', 'на нём прыгают'], ['ПРИСТАВКА', 'для игр'], ['КОМПЬЮТЕР', 'техника'], ['ТЕЛЕФОН', 'техника'], ['НАУШНИКИ', 'техника'],
+  ['ДИНОЗАВР', 'жил давно'], ['ДРАКОН', 'из сказок'], ['ПРИВИДЕНИЕ', 'из страшилок'], ['ВОЛШЕБНИК', 'из сказок'], ['ПИРАТ', 'плавает за сокровищами'], ['РОБОТ', 'железный'],
+  ['КОСМОНАВТ', 'профессия'], ['ПОЖАРНЫЙ', 'профессия'], ['ПОВАР', 'профессия'], ['СНЕГОВИК', 'зимой во дворе'], ['РАДУГА', 'на небе после дождя'], ['ВУЛКАН', 'огненная гора'],
+  ['ПЛАНЕТА', 'в космосе'], ['КАРАНДАШ', 'в пенале'], ['РЮКЗАК', 'носят в школу'], ['ЗОНТИК', 'от дождя'], ['ПОДАРОК', 'на день рождения'], ['КАНИКУЛЫ', 'отдых от школы']];
+const HEXD = [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0]];
+// red (0) joins top and bottom, blue (1) joins left and right
+function hexWin(b, p){
+  const N = HEXN, seen = new Set(), prev = {}, q = [];
+  for(let k = 0; k < N; k++){ const i = p === 0 ? k : k * N; if(b[i] === p){ q.push(i); seen.add(i); prev[i] = -1; } }
+  while(q.length){ const i = q.shift(), r = Math.floor(i / N), c = i % N;
+    if(p === 0 ? r === N - 1 : c === N - 1){ const path = []; for(let x = i; x >= 0; x = prev[x]) path.push(x); return path; }
+    for(const [dr, dc] of HEXD){ const rr = r + dr, cc = c + dc, j = rr * N + cc; if(rr < 0 || rr >= N || cc < 0 || cc >= N || seen.has(j) || b[j] !== p) continue; seen.add(j); prev[j] = i; q.push(j); } }
+  return null;
+}
+// ---- checkers (Russian rules): a value is -1 empty, 0/1 a man of that player, 2/3 a king
+const CHKD = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+function chkCaps(b, i, cap){
+  const v = b[i], p = v % 2, king = v >= 2, r = i >> 3, c = i & 7, out = [];
+  for(const [dr, dc] of CHKD){
+    if(!king){ const r1 = r + dr, c1 = c + dc, r2 = r + 2 * dr, c2 = c + 2 * dc; if(r2 < 0 || r2 > 7 || c2 < 0 || c2 > 7) continue;
+      const o = r1 * 8 + c1, t = r2 * 8 + c2; if(b[o] >= 0 && b[o] % 2 !== p && !cap.has(o) && b[t] < 0) out.push({f:i, t, over:o}); continue; }
+    let rr = r + dr, cc = c + dc, over = -1;
+    while(rr >= 0 && rr < 8 && cc >= 0 && cc < 8){ const j = rr * 8 + cc;
+      if(b[j] < 0){ if(over >= 0) out.push({f:i, t:j, over}); }
+      else { if(over >= 0 || b[j] % 2 === p || cap.has(j)) break; over = j; }
+      rr += dr; cc += dc; }
+  }
+  return out;
+}
+function chkSteps(b, i){
+  const v = b[i], p = v % 2, king = v >= 2, r = i >> 3, c = i & 7, out = [];
+  for(const [dr, dc] of CHKD){ if(!king && dr !== (p === 0 ? -1 : 1)) continue;
+    let rr = r + dr, cc = c + dc;
+    while(rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr * 8 + cc] < 0){ out.push({f:i, t:rr * 8 + cc}); if(!king) break; rr += dr; cc += dc; } }
+  return out;
+}
+function chkLegal(b, turn, chain, cap){
+  if(chain >= 0) return chkCaps(b, chain, cap);
+  const mine = b.map((v, i) => v >= 0 && v % 2 === turn ? i : -1).filter(i => i >= 0);
+  const caps = mine.flatMap(i => chkCaps(b, i, cap));
+  return caps.length ? caps : mine.flatMap(i => chkSteps(b, i));
+}
+function chkState(mv){
+  const b = Array(64).fill(-1);
+  for(let i = 0; i < 64; i++){ const r = i >> 3, c = i & 7; if((r + c) % 2 === 1){ if(r < 3) b[i] = 1; else if(r > 4) b[i] = 0; } }
+  let turn = 0, chain = -1, cap = new Set(), last = null;
+  for(let k = 0; k + 1 < mv.length; k += 2){
+    const mvv = chkLegal(b, turn, chain, cap).find(x => x.f === mv[k] && x.t === mv[k + 1]); if(!mvv) continue;
+    b[mvv.t] = b[mvv.f]; b[mvv.f] = -1; last = mvv;
+    const r = mvv.t >> 3; if(b[mvv.t] < 2 && (b[mvv.t] === 0 ? r === 0 : r === 7)) b[mvv.t] += 2;
+    if(mvv.over !== undefined){ cap.add(mvv.over); if(chkCaps(b, mvv.t, cap).length){ chain = mvv.t; continue; } }
+    cap.forEach(o => b[o] = -1); cap = new Set(); chain = -1; turn = 1 - turn;
+  }
+  const legal = chkLegal(b, turn, chain, cap), score = [0, 1].map(p => b.filter((v, i) => v >= 0 && v % 2 === p && !cap.has(i)).length);
+  const win = legal.length ? -1 : 1 - turn;
+  return {b, turn:win >= 0 ? -1 : turn, chain, cap, legal, last, score:[12 - score[1], 12 - score[0]], left:score, win};
+}
+function chkClick(i){
+  const g = G; if(!g || g.over) return; const st = gState();
+  if(st.turn !== g.me){ toast('Сейчас ход соперника'); return; }
+  const from = st.chain >= 0 ? st.chain : g.sel;
+  if(from >= 0 && st.legal.some(x => x.f === from && x.t === i)){ gMove({f:from, t:i}); return; }
+  if(st.chain < 0 && st.legal.some(x => x.f === i)){ g.sel = i; gRender(); return; }
+  if(st.b[i] >= 0 && st.b[i] % 2 === g.me) toast(st.legal.some(x => x.over !== undefined) ? 'Бить обязательно! Выбери шашку, которая может бить' : 'Этой шашкой сейчас не сходить');
+}
 const DIGV = {gem:3, coin:1, bomb:-2, '':0}, DIGE = {gem:'💎', coin:'🪙', bomb:'💣', '':''};
 const FC = ['#ff4d5e', '#ffd23f', '#4fd17a', '#3f6bff', '#b05cff', '#ff9a3c'];
 // both players build the same treasure map from the game id
@@ -246,7 +350,11 @@ function gMove(m){
     if(g.game === 'flood' && (!(m >= 0 && m < 6) || st.pc.includes(m))) return;
     if(g.game === 'five' && st.b[m] !== -1) return;
     if(g.game === 'dice' && !(m === 0 || (m === 1 && st.pot > 0))) return;
-    g.moves.push(m); }
+    if(g.game === 'ttt9' && !(st.b[m] === -1 && st.big[Math.floor(m / 9)] === -1 && (st.next < 0 || Math.floor(m / 9) === st.next))) return;
+    if(g.game === 'hex' && st.b[m] !== -1) return;
+    if(g.game === 'word' && st.said.includes(m)) return;
+    if(g.game === 'chk'){ if(!m || !st.legal.some(x => x.f === m.f && x.t === m.t)) return; g.moves.push(m.f, m.t); g.sel = -1; }
+    else g.moves.push(m); }
   g.t = Date.now(); tick(); gSend(); gCheck(); gRender();
 }
 function gCheck(){
@@ -262,7 +370,8 @@ function gRender(){
   const g = G; if(!g) return;
   let m = $('#gameUi');
   if(!m){ m = modal('<div id="gBody"></div>', () => { if(G && !G.over) wire(G.fid, {t:'g', a:'bye', gid:G.gid}); G = null; }); m.id = 'gameUi'; m.querySelector('.card').classList.add('gamecard');
-    m.addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if(b && !b.disabled) gMove(/^\d+$/.test(b.dataset.mv) ? +b.dataset.mv : b.dataset.mv);
+    m.addEventListener('click', e => { const ck = e.target.closest('[data-ck]'); if(ck) chkClick(+ck.dataset.ck);
+      const b = e.target.closest('[data-mv]'); if(b && !b.disabled) gMove(/^\d+$/.test(b.dataset.mv) ? +b.dataset.mv : b.dataset.mv);
       if(e.target.closest('[data-again]')){ const f = G.fid, gm = G.game; m.remove(); G = null; gInvite(f, gm); } }); }
   const st = gState(), game = GAMES.find(x => x.id === g.game), f = FR[g.fid];
   const myName = ME.name, them = f.name;
@@ -318,6 +427,34 @@ function gRender(){
       <div class="fcols">${FC.map((c, k) => `<button data-mv="${k}" style="background:${c}" ${g.over || st.turn !== g.me || st.pc.includes(k) ? 'disabled' : ''}></button>`).join('')}</div>
       <div class="ghist"><div>Ты начинаешь из угла ${g.me === 0 ? '↖️' : '↘️'}. Выбирай цвет — твоя область перекрасится и захватит соседние клетки этого цвета. Больше половины поля — победа!</div></div>
       ${gScore(st, '↖️', '↘️')}`;
+  } else if(g.game === 'chk'){
+    const sel = st.chain >= 0 ? st.chain : g.sel, mine = st.turn === g.me && !g.over;
+    const targets = mine && sel >= 0 ? st.legal.filter(x => x.f === sel).map(x => x.t) : [], movable = mine && st.chain < 0 ? new Set(st.legal.map(x => x.f)) : new Set();
+    const order = [...Array(64).keys()]; if(g.me === 1) order.reverse();          // each player sees their own pieces at the bottom
+    board = `<div class="chk">${order.map(i => { const r = i >> 3, c = i & 7, v = st.b[i], dark = (r + c) % 2 === 1;
+      return `<button data-ck="${i}" class="${dark ? 'dk' : 'lt'} ${i === sel && mine ? 'sel' : ''} ${targets.includes(i) ? 'tg' : ''} ${movable.has(i) ? 'mv' : ''} ${st.last && (i === st.last.f || i === st.last.t) ? 'lastmv' : ''}">${v >= 0 ? `<i class="${v % 2 ? 'p1' : 'p0'} ${v >= 2 ? 'king' : ''} ${st.cap.has(i) ? 'gone' : ''}"></i>` : ''}</button>`; }).join('')}</div>
+      <div class="gwho"><span>⚪ ${esc(g.me === 0 ? myName : them)}: ${st.left[0]}</span><span>⚫ ${esc(g.me === 1 ? myName : them)}: ${st.left[1]}</span></div>`;
+  } else if(g.game === 'ttt9'){
+    const mark = p => p === 0 ? '❌' : p === 1 ? '⭕' : '';
+    board = `<div class="t9">${[...Array(9).keys()].map(sb => { const act = !g.over && st.big[sb] === -1 && (st.next < 0 || st.next === sb);
+      return `<div class="t9b ${act && st.turn === g.me ? 'act' : ''} ${st.line && st.line.includes(sb) ? 'winc' : ''}">${[...Array(9).keys()].map(c => { const i = sb * 9 + c;
+        return `<button data-mv="${i}" class="${i === st.last ? 'lastm' : ''}" ${st.b[i] >= 0 || !act || st.turn !== g.me ? 'disabled' : ''}>${mark(st.b[i])}</button>`; }).join('')}
+        ${st.big[sb] >= 0 ? `<b class="t9w">${mark(st.big[sb])}</b>` : st.big[sb] === -2 ? '<b class="t9w">🤝</b>' : ''}</div>`; }).join('')}</div>
+      <div class="ghist"><div>Клетка, куда ты сходил, показывает сопернику, в каком маленьком поле ходить дальше. Выиграй три маленьких поля в ряд!</div></div>
+      <div class="gwho"><span>❌ ${esc(g.me === 0 ? myName : them)}</span><span>⭕ ${esc(g.me === 1 ? myName : them)}</span></div>`;
+  } else if(g.game === 'hex'){
+    const N = HEXN;
+    board = `<div class="hex" style="--n:${N}">${[...Array(N).keys()].map(r => `<div class="hrow" style="margin-left:calc(var(--hc) * ${r / 2})">${[...Array(N).keys()].map(c => { const i = r * N + c, p = st.b[i];
+      return `<button data-mv="${i}" class="${p === 0 ? 'p0' : p === 1 ? 'p1' : ''} ${st.path && st.path.includes(i) ? 'winc' : ''} ${i === st.last ? 'lastm' : ''}" ${p >= 0 || g.over || st.turn !== g.me ? 'disabled' : ''}></button>`; }).join('')}</div>`).join('')}</div>
+      <div class="ghist"><div>🔴 соединяет <b>верх и низ</b>, 🔵 — <b>левый и правый край</b>. Ничьих не бывает!</div></div>
+      <div class="gwho"><span>🔴 ${esc(g.me === 0 ? myName : them)}</span><span>🔵 ${esc(g.me === 1 ? myName : them)}</span></div>`;
+  } else if(g.game === 'word'){
+    const who = p => esc(p === g.me ? 'Ты' : them), L = st.last;
+    board = `<div class="ghist"><div>Подсказка: <b>${st.hint}</b> · ошибок: ${st.wrong} из ${WORD_MISS}</div>
+      ${L ? `<div>${who(L.by)}: «${L.l}» — ${L.n ? `есть! +${L.n} и ход ещё раз 🎉` : 'такой буквы нет 🙈'}</div>` : '<div>Называйте буквы по очереди. Угадал — получаешь очки и ходишь ещё!</div>'}</div>
+      <div class="wword">${[...st.word].map(ch => `<span class="${st.said.includes(RUABC.indexOf(ch)) || g.over ? 'op' : ''}">${st.said.includes(RUABC.indexOf(ch)) || g.over ? ch : ''}</span>`).join('')}</div>
+      <div class="wabc">${[...RUABC].map((ch, i) => `<button data-mv="${i}" class="${st.said.includes(i) ? (st.word.includes(ch) ? 'yes' : 'no') : ''}" ${st.said.includes(i) || g.over || st.turn !== g.me ? 'disabled' : ''}>${ch}</button>`).join('')}</div>
+      ${gScore(st, '🟥', '🟦')}`;
   } else if(g.game === 'nim'){
     board = `<div class="nim">${'<span>🍬</span>'.repeat(st.left)}${'<span class="gone">🍬</span>'.repeat(NIM0 - st.left)}</div>
       <div class="nimleft">Осталось конфет: <b>${st.left}</b></div>
@@ -782,4 +919,172 @@ function oddGame(){
     timer = setInterval(() => { if(!document.body.contains(box)) return clearInterval(timer); const left = (endAt - performance.now()) / 1000;
       $('#odT', m).textContent = '⏱ ' + Math.max(0, Math.ceil(left)); if(left <= 0) end(); }, 100); };
   window.__odd = () => odd;
+}
+
+// ---- Башня: drop each floor exactly on the one below
+function towerGame(){
+  let run = false;
+  const key = e => { if((e.key === ' ' || e.key === 'ArrowDown') && run){ e.preventDefault(); drop(); } };
+  const m = modal(`<h2>🏗️ Башня</h2><p>Этаж ездит туда-сюда — нажми (или пробел), чтобы поставить его. Что свисает — отваливается! Ровно попал — этаж не уменьшится. Каждые 3 этажа — 🪙.</p>
+    <div class="snk"><canvas id="twC" width="360" height="480"></canvas><div class="shud"><span id="twS">0</span></div>
+      <div class="sstart" id="twGo"><button class="btn">Играть ▶</button></div></div>`, () => { run = false; removeEventListener('keydown', key); });
+  addEventListener('keydown', key);
+  const cv = $('#twC', m), cx = cv.getContext('2d'), W = 360, H = 480, FH = 26, COLS = ['#ff4d5e', '#ff9a3c', '#ffd23f', '#4fd17a', '#3fc8ff', '#8b5cff', '#ff5fa2'];
+  let stack, cur, dir, speed, score, cam, last, bits;
+  cv.addEventListener('pointerdown', () => { if(run) drop(); });
+  function reset(){ stack = [{x:90, w:180}]; score = 0; cam = 0; bits = []; speed = 140; next(); }
+  function next(){ const top = stack[stack.length - 1]; cur = {x:Math.random() < .5 ? -top.w : W, w:top.w}; dir = cur.x < 0 ? 1 : -1; }
+  function drop(){
+    const top = stack[stack.length - 1], a = Math.max(cur.x, top.x), b = Math.min(cur.x + cur.w, top.x + top.w);
+    if(b - a <= 0){ bits.push({x:cur.x, w:cur.w, y:stack.length, vy:0}); return end(); }
+    let x = a, w = b - a;
+    if(Math.abs(cur.x - top.x) < 5){ x = top.x; w = top.w; beep(1320, 0, .1, .06); }
+    else { beep(520 + score * 15, 0, .06, .05); bits.push({x:cur.x < top.x ? cur.x : b, w:cur.w - w, y:stack.length, vy:0}); }
+    stack.push({x, w}); score++; $('#twS', m).textContent = score; speed = Math.min(420, speed + 9); next();
+  }
+  function end(){ run = false; beep(160, 0, .3, .12, 'square'); $('#twGo', m).classList.remove('hidden');
+    $('#twGo', m).innerHTML = soloRes(score, soloPay(Math.floor(score / 3)), '3 этажа', ['этаж', 'этажа', 'этажей']); }
+  const yOf = i => H - 40 - (i + 1) * FH + cam;
+  function draw(){
+    const gr = cx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#7fd3ff'); gr.addColorStop(1, '#ffe7b3'); cx.fillStyle = gr; cx.fillRect(0, 0, W, H);
+    cx.fillStyle = '#6ccf5a'; cx.fillRect(0, H - 40 + cam, W, 40);
+    cx.lineWidth = 3; cx.strokeStyle = '#1d1a2e';
+    const box = (x, y, w, col) => { cx.fillStyle = col; cx.fillRect(x, y, w, FH); cx.strokeRect(x, y, w, FH); cx.fillStyle = '#fff8';
+      for(let k = x + 8; k < x + w - 10; k += 18) cx.fillRect(k, y + 7, 9, 10); };
+    stack.forEach((f, i) => box(f.x, yOf(i), f.w, COLS[i % COLS.length]));
+    for(const b of bits) box(b.x, yOf(b.y) + b.vy, b.w, '#999');
+    if(run) box(cur.x, yOf(stack.length), cur.w, COLS[stack.length % COLS.length]);
+  }
+  const frame = t => {
+    if(!document.body.contains(cv)) return; const dt = Math.min(.05, (t - last) / 1000); last = t;
+    if(run){ cur.x += dir * speed * dt; if(cur.x + cur.w > W + 40) dir = -1; if(cur.x < -40) dir = 1; }
+    const want = Math.max(0, (stack.length - 9) * FH); cam += (want - cam) * Math.min(1, dt * 5);
+    for(const b of bits) b.vy += 600 * dt * dt * 60 / 60 + 6; bits = bits.filter(b => yOf(b.y) + b.vy < H + 60);
+    draw(); if(run || bits.length) requestAnimationFrame(frame);
+  };
+  reset(); draw();
+  $('#twGo', m).onclick = e => { if(!e.target.closest('.btn')) return; reset(); $('#twS', m).textContent = 0;
+    $('#twGo', m).classList.add('hidden'); run = true; last = performance.now(); requestAnimationFrame(frame); };
+  window.__tower = () => ({cur, top:stack[stack.length - 1]});
+}
+
+// ---- Гонки: three lanes, dodge the cars
+function raceGame(){
+  let run = false;
+  const key = e => { if(!run) return; if(e.key === 'ArrowLeft'){ e.preventDefault(); lane = Math.max(0, lane - 1); } if(e.key === 'ArrowRight'){ e.preventDefault(); lane = Math.min(2, lane + 1); } };
+  const m = modal(`<h2>🏎️ Гонки</h2><p>Стрелки или нажимай слева / справа от машины, чтобы перестроиться. Объезжай машины, собирай ⭐️ (+3). Каждые 5 очков — 🪙.</p>
+    <div class="snk"><canvas id="rcC" width="360" height="480"></canvas><div class="shud"><span id="rcS">0</span></div>
+      <div class="sstart" id="rcGo"><button class="btn">Поехали ▶</button></div></div>`, () => { run = false; removeEventListener('keydown', key); });
+  addEventListener('keydown', key);
+  const cv = $('#rcC', m), cx = cv.getContext('2d'), W = 360, H = 480, LX = [75, 180, 285], PY = H - 90, CARS = ['#3f6bff', '#4fd17a', '#ff9a3c', '#8b5cff', '#ffd23f'];
+  let lane, px, items, score, speed, gap, road, last;
+  cv.addEventListener('pointerdown', e => { if(!run) return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; if(x < px - 20) lane = Math.max(0, lane - 1); else if(x > px + 20) lane = Math.min(2, lane + 1); });
+  function car(x, y, col, me){
+    cx.save(); cx.translate(x, y); cx.lineWidth = 3; cx.strokeStyle = '#1d1a2e';
+    cx.fillStyle = '#1d1a2e'; for(const [wx, wy] of [[-26, -24], [18, -24], [-26, 12], [18, 12]]) cx.fillRect(wx, wy, 8, 16);
+    cx.fillStyle = col; cx.beginPath(); cx.roundRect ? cx.roundRect(-20, -34, 40, 68, 10) : cx.rect(-20, -34, 40, 68); cx.fill(); cx.stroke();
+    cx.fillStyle = '#bfe9ff'; cx.fillRect(-14, me ? -22 : 8, 28, 12); cx.strokeRect(-14, me ? -22 : 8, 28, 12);
+    if(me){ cx.fillStyle = '#fff'; cx.fillRect(-3, -34, 6, 68); } cx.restore();
+  }
+  function draw(){
+    cx.fillStyle = '#4fd17a'; cx.fillRect(0, 0, W, H); cx.fillStyle = '#555a66'; cx.fillRect(22, 0, W - 44, H);
+    cx.fillStyle = '#fff'; for(const lx of [127, 232]) for(let y = (road % 60) - 60; y < H; y += 60) cx.fillRect(lx - 3, y, 6, 30);
+    cx.fillStyle = '#ffd23f'; cx.fillRect(22, 0, 6, H); cx.fillRect(W - 28, 0, 6, H);
+    for(const it of items){ if(it.k === 'star'){ cx.font = '34px serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('⭐️', LX[it.l], it.y); } else car(LX[it.l], it.y, it.col, false); }
+    car(px, PY, '#ff4d5e', true);
+  }
+  function end(){ run = false; beep(120, 0, .4, .14, 'square'); $('#rcGo', m).classList.remove('hidden');
+    $('#rcGo', m).innerHTML = soloRes(score, soloPay(Math.floor(score / 5)), '5 очков'); }
+  const frame = t => {
+    if(!run || !document.body.contains(cv)) return; const dt = Math.min(.05, (t - last) / 1000); last = t;
+    speed += dt * 8; road += speed * dt; px += (LX[lane] - px) * Math.min(1, dt * 14);
+    gap -= speed * dt;
+    if(gap <= 0){ const free = [0, 1, 2], l = free[Math.floor(Math.random() * 3)], star = Math.random() < .25;
+      items.push({l, y:-50, k:star ? 'star' : 'car', col:CARS[Math.floor(Math.random() * CARS.length)], v:star ? 0 : 40 + Math.random() * 60});
+      if(!star && Math.random() < Math.min(.45, speed / 1000)) items.push({l:(l + 1 + Math.floor(Math.random() * 2)) % 3, y:-50, k:'car', col:CARS[Math.floor(Math.random() * CARS.length)], v:40});
+      gap = 150 + Math.random() * 150; }
+    for(const it of items){ it.y += (speed - (it.v || 0)) * dt;
+      if(Math.abs(it.y - PY) < (it.k === 'star' ? 40 : 62) && Math.abs(LX[it.l] - px) < 34){
+        if(it.k === 'star'){ it.gone = true; score += 3; beep(1320, 0, .08, .05); } else { draw(); return end(); } }
+      if(!it.passed && it.k === 'car' && it.y > PY + 70){ it.passed = true; score++; } }
+    items = items.filter(i => !i.gone && i.y < H + 60); $('#rcS', m).textContent = score;
+    draw(); requestAnimationFrame(frame);
+  };
+  const reset = () => { lane = 1; px = LX[1]; items = []; score = 0; speed = 260; gap = 200; road = 0; };
+  reset(); draw();
+  $('#rcGo', m).onclick = e => { if(!e.target.closest('.btn')) return; reset(); $('#rcGo', m).classList.add('hidden'); run = true; last = performance.now(); requestAnimationFrame(frame); };
+}
+
+// ---- Судоку 4×4 and 6×6
+function sudokuGame(){
+  const m = modal(`<h2>🔢 Судоку</h2><p>В каждой строке, столбце и рамке цифры не повторяются. Нажми на пустую клетку, потом на цифру. Решил — 🪙!</p>
+    <div class="mbar"><button class="btn sec" data-sz="4">4×4 лёгкое</button><button class="btn sec" data-sz="6">6×6 посложнее</button></div>
+    <div class="gstatus" id="sdSt">Выбери размер</div><div class="sdk" id="sdB"></div><div class="sdpad" id="sdP"></div>`);
+  let n, br, bc, cells, fixed, sel = -1, done;
+  const R = a => a[Math.floor(Math.random() * a.length)];
+  function make(size){
+    n = size; br = 2; bc = size === 4 ? 2 : 3;
+    // a correct grid from a pattern, then shuffled: digits, rows in a band, columns in a stack, bands, stacks
+    const base = (r, c) => (bc * (r % br) + Math.floor(r / br) + c) % n;
+    const dig = shuffle([...Array(n).keys()].map(x => x + 1), Math.random);
+    const bands = shuffle([...Array(n / br).keys()], Math.random), stacks = shuffle([...Array(n / bc).keys()], Math.random);
+    const rows = bands.flatMap(b => shuffle([...Array(br).keys()], Math.random).map(r => b * br + r));
+    const cols = stacks.flatMap(s => shuffle([...Array(bc).keys()], Math.random).map(c => s * bc + c));
+    const sol = []; for(let r = 0; r < n; r++) for(let c = 0; c < n; c++) sol.push(dig[base(rows[r], cols[c])]);
+    const holes = new Set(shuffle([...Array(n * n).keys()], Math.random).slice(0, n === 4 ? 9 : 20));
+    cells = sol.map((v, i) => holes.has(i) ? 0 : v); fixed = cells.map(v => v > 0); sel = -1; done = false;
+    $('#sdSt', m).textContent = 'Заполни все пустые клетки';
+    m.querySelectorAll('[data-sz]').forEach(b => b.classList.toggle('sec', +b.dataset.sz !== n));
+    draw();
+  }
+  const bad = i => { const v = cells[i]; if(!v) return false; const r = Math.floor(i / n), c = i % n;
+    return cells.some((w, j) => j !== i && w === v && (Math.floor(j / n) === r || j % n === c || (Math.floor(Math.floor(j / n) / br) === Math.floor(r / br) && Math.floor((j % n) / bc) === Math.floor(c / bc)))); };
+  function draw(){
+    const B = $('#sdB', m); B.style.gridTemplateColumns = `repeat(${n},1fr)`;
+    B.innerHTML = cells.map((v, i) => { const r = Math.floor(i / n), c = i % n;
+      return `<button data-i="${i}" class="${fixed[i] ? 'fx' : ''} ${i === sel ? 'sel' : ''} ${bad(i) ? 'bad' : ''} ${c % bc === bc - 1 && c < n - 1 ? 'rb' : ''} ${r % br === br - 1 && r < n - 1 ? 'bb' : ''}">${v || ''}</button>`; }).join('');
+    $('#sdP', m).innerHTML = [...Array(n).keys()].map(k => `<button data-v="${k + 1}">${k + 1}</button>`).join('') + '<button data-v="0">⌫</button>';
+  }
+  $('#sdB', m).onclick = e => { const b = e.target.closest('[data-i]'); if(!b || done) return; const i = +b.dataset.i; if(fixed[i]) return; sel = i; draw(); };
+  $('#sdP', m).onclick = e => { const b = e.target.closest('[data-v]'); if(!b || done || sel < 0) return; cells[sel] = +b.dataset.v; beep(700, 0, .04, .04);
+    if(cells.every(v => v) && cells.every((_, i) => !bad(i))){ done = true; const c = soloPay(n === 4 ? 2 : 5); confetti(); $('#sdSt', m).innerHTML = `🏆 Решено!${c ? ` +${c} 🪙` : ''}`; sel = -1; }
+    draw(); };
+  m.querySelector('.mbar').onclick = e => { const b = e.target.closest('[data-sz]'); if(b) make(+b.dataset.sz); };
+  make(4);
+  window.__sdk = () => ({n, cells, fixed, bad:cells.map((_, i) => bad(i))});
+}
+
+// ---- Лопай шарики
+function popGame(){
+  let run = false, timer = null;
+  const m = modal(`<h2>🎈 Лопай шарики</h2><p>Лопай шарики, пока не улетели! Золотой ⭐️ — +5. Чёрный 💣 не трогай — минус жизнь. 30 секунд. Каждые 5 очков — 🪙.</p>
+    <div class="popg" id="pg"><div class="shud"><span id="pgS">0</span><span id="pgL">❤️❤️❤️</span><span id="pgT">30</span></div>
+      <div class="sstart" id="pgGo"><button class="btn">Играть ▶</button></div></div>`, () => { run = false; clearInterval(timer); });
+  const box = $('#pg', m), HUE = ['#ff4d5e', '#ff9a3c', '#ffd23f', '#4fd17a', '#3fc8ff', '#8b5cff', '#ff5fa2'];
+  let score = 0, lives = 3, t0 = 0, next = 0, balls = [];
+  const hud = () => { $('#pgS', m).textContent = score; $('#pgL', m).textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(3 - Math.max(0, lives)); };
+  box.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.bal'); if(!el || !run) return; const b = balls.find(x => x.el === el); if(!b || b.gone) return;
+    b.gone = true; el.classList.add('boom'); setTimeout(() => el.remove(), 250);
+    if(b.k === 'bomb'){ lives--; beep(150, 0, .25, .12, 'square'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+    else { score += b.k === 'gold' ? 5 : 1; beep(b.k === 'gold' ? 1320 : 600 + Math.random() * 400, 0, .06, .05); }
+    hud(); if(lives <= 0) end();
+  });
+  function end(){ run = false; clearInterval(timer); balls.forEach(b => b.el.remove()); balls = [];
+    $('#pgGo', m).classList.remove('hidden'); $('#pgGo', m).innerHTML = soloRes(score, soloPay(Math.floor(score / 5)), '5 очков'); }
+  function tick(){
+    if(!run || !document.body.contains(box)) return clearInterval(timer);
+    const now = performance.now(), el = (now - t0) / 1000, left = 30 - el, Hh = box.clientHeight, Ww = box.clientWidth;
+    $('#pgT', m).textContent = Math.max(0, Math.ceil(left)); if(left <= 0) return end();
+    if(now >= next){ const r = Math.random(), k = r < .13 ? 'bomb' : r < .2 ? 'gold' : 'bal', d = document.createElement('div');
+      d.className = 'bal ' + k; d.style.setProperty('--c', k === 'bomb' ? '#2a2a33' : k === 'gold' ? '#ffd23f' : HUE[Math.floor(Math.random() * HUE.length)]);
+      d.innerHTML = k === 'bomb' ? '💣' : k === 'gold' ? '⭐️' : ''; box.appendChild(d);
+      balls.push({el:d, k, x:10 + Math.random() * (Ww - 70), y:Hh + 10, v:70 + Math.random() * 50 + el * 4, w:Math.random() * 6});
+      next = now + Math.max(220, 600 - el * 12); }
+    for(const b of balls){ if(b.gone) continue; b.y -= b.v * .05; b.el.style.transform = `translate(${b.x + Math.sin(now / 400 + b.w) * 10}px, ${b.y}px)`;
+      if(b.y < -90){ b.gone = true; b.el.remove(); } }
+    balls = balls.filter(b => !b.gone);
+  }
+  $('#pgGo', m).onclick = e => { if(!e.target.closest('.btn')) return; score = 0; lives = 3; hud(); balls.forEach(b => b.el.remove()); balls = [];
+    $('#pgGo', m).classList.add('hidden'); run = true; t0 = next = performance.now(); clearInterval(timer); timer = setInterval(tick, 50); };
 }
