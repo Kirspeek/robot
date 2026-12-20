@@ -12,6 +12,9 @@ const GAMES = [
   {id:'rev',   n:'Переверни фишки', ic:'⚫⚪', d:'Зажми фишки соперника — они твои'},
   {id:'five',  n:'Пять в ряд', ic:'🔴🔵', d:'Большое поле, собери пять'},
   {id:'dice',  n:'Рискни кубиком', ic:'🎲💥', d:'Бросай, пока не выпадет 1. До 40'},
+  {id:'guess', n:'Угадай число', ic:'🔢❓', d:'Кто первый угадает от 1 до 100'},
+  {id:'dig',   n:'Клад', ic:'💎⛏️', d:'Копайте по очереди, ищите сокровища'},
+  {id:'flood', n:'Захват красок', ic:'🎨🏰', d:'Выбирай цвет — захватывай поле'},
   {id:'stars', n:'Звездопад', ic:'⭐️🐾', d:'Лови звёзды питомцем', solo:true},
   {id:'snake', n:'Змейка', ic:'🐍🍎', d:'Ешь яблоки, не врежься', solo:true},
   {id:'mole',  n:'Поймай крота', ic:'🐹🔨', d:'Жми на кротов, не на бомбы', solo:true},
@@ -20,8 +23,12 @@ const GAMES = [
   {id:'seq',   n:'Повтори', ic:'🐸🎵', d:'Запомни, кто пел, и повтори', solo:true},
   {id:'p15',   n:'Пятнашки', ic:'🔢🧩', d:'Расставь плитки по порядку', solo:true},
   {id:'math',  n:'Счёт на скорость', ic:'➕✖️', d:'Решай примеры за 30 секунд', solo:true},
+  {id:'bricks', n:'Разбей стенку', ic:'🧱⚪️', d:'Отбивай мячик доской', solo:true},
+  {id:'maze',  n:'Лабиринт', ic:'🧭🏁', d:'Найди выход, дальше — больше', solo:true},
+  {id:'odd',   n:'Найди другой', ic:'😀😃', d:'Один смайлик не такой', solo:true},
 ];
 const SOLO = {stars:() => starGame(), snake:() => snakeGame(), mole:() => moleGame(), jump:() => jumpGame(),
+  bricks:() => bricksGame(), maze:() => mazeGame(), odd:() => oddGame(),
   mines:() => minesGame(), seq:() => seqGame(), p15:() => p15Game(), math:() => mathGame()};
 let G = null;            // the game with a friend now: {gid, game, fid, me:0|1, moves:[], over, t}
 const GINV = {};         // invites we sent: gid -> {fid, game, t}
@@ -164,6 +171,33 @@ function gState(){
     }
     return {score, pot, last, win, turn:win >= 0 ? -1 : turn};
   }
+  if(g.game === 'guess'){
+    const secret = Math.floor(seeded(g.gid + ':n')() * 100), hist = []; let lo = 0, hi = 99, turn = 0, win = -1;
+    for(const m of mv){ if(!(m >= lo && m <= hi)) continue; hist.push({by:turn, n:m + 1, r:m === secret ? 0 : m < secret ? 1 : -1});
+      if(m === secret){ win = turn; break; } if(m < secret) lo = m + 1; else hi = m - 1; turn = 1 - turn; }
+    return {lo, hi, hist, secret, win, turn:win >= 0 ? -1 : turn};
+  }
+  if(g.game === 'dig'){
+    const map = digMap(g.gid), open = Array(36).fill(-1), score = [0, 0]; let turn = 0, last = -1;
+    for(const m of mv){ if(!(m >= 0 && m < 36) || open[m] >= 0) continue; open[m] = turn; last = m; score[turn] += DIGV[map[m]]; turn = 1 - turn; }
+    const left = map.filter((k, i) => (k === 'gem' || k === 'coin') && open[i] < 0).length;
+    return {map, open, score, left, last, win:left ? -1 : score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -2, turn:left ? turn : -1};
+  }
+  if(g.game === 'flood'){
+    const r = seeded(g.gid + ':f'), c = Array.from({length:64}, () => Math.floor(r() * 6)); if(c[63] === c[0]) c[63] = (c[0] + 1) % 6;
+    const o = Array(64).fill(-1); o[0] = 0; o[63] = 1; const pc = [c[0], c[63]];
+    const grow = p => { const st = o.map((x, i) => x === p ? i : -1).filter(i => i >= 0);
+      while(st.length){ const i = st.pop(), rr = i >> 3, cc = i & 7;
+        for(const j of [rr > 0 ? i - 8 : -1, rr < 7 ? i + 8 : -1, cc > 0 ? i - 1 : -1, cc < 7 ? i + 1 : -1]) if(j >= 0 && o[j] < 0 && c[j] === pc[p]){ o[j] = p; st.push(j); } } };
+    grow(0); grow(1);
+    const cnt = () => [0, 1].map(p => o.filter(x => x === p).length);
+    let turn = 0, n = 0, score = cnt();
+    for(const m of mv){ if(score[0] > 32 || score[1] > 32 || score[0] + score[1] === 64 || n >= 80) break;
+      if(!(m >= 0 && m < 6) || m === pc[0] || m === pc[1]) continue;
+      pc[turn] = m; o.forEach((x, i) => { if(x === turn) c[i] = m; }); grow(turn); turn = 1 - turn; n++; score = cnt(); }
+    const done = score[0] > 32 || score[1] > 32 || score[0] + score[1] === 64 || n >= 80;
+    return {c, o, pc, score, win:done ? (score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -2) : -1, turn:done ? -1 : turn};
+  }
   // rps: both choose at the same time, so each player's picks are kept separately: pk[0], pk[1]
   const pk = g.pk || [[], []], rounds = [], score = [0, 0];
   const n = Math.min(pk[0].length, pk[1].length);
@@ -174,6 +208,10 @@ function gState(){
   return {rounds, pend, score, win, turn:-1};
 }
 const NIM0 = 15, PIG = 40;
+const DIGV = {gem:3, coin:1, bomb:-2, '':0}, DIGE = {gem:'💎', coin:'🪙', bomb:'💣', '':''};
+const FC = ['#ff4d5e', '#ffd23f', '#4fd17a', '#3f6bff', '#b05cff', '#ff9a3c'];
+// both players build the same treasure map from the game id
+function digMap(gid){ return shuffle([...Array(4).fill('gem'), ...Array(8).fill('coin'), ...Array(4).fill('bomb'), ...Array(20).fill('')], seeded(gid + ':d')); }
 const DIR8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
 function revFlips(b, i, p){
   if(!(i >= 0 && i < 64) || b[i] >= 0) return [];
@@ -203,6 +241,9 @@ function gMove(m){
     if(g.game === 'mem' && (st.own[m] !== -1 || m === st.first)) return;
     if(g.game === 'nim' && !(m >= 1 && m <= Math.min(3, st.left))) return;
     if(g.game === 'rev' && !st.valid.includes(m)) return;
+    if(g.game === 'guess' && !(m >= st.lo && m <= st.hi)) return;
+    if(g.game === 'dig' && st.open[m] !== -1) return;
+    if(g.game === 'flood' && (!(m >= 0 && m < 6) || st.pc.includes(m))) return;
     if(g.game === 'five' && st.b[m] !== -1) return;
     if(g.game === 'dice' && !(m === 0 || (m === 1 && st.pot > 0))) return;
     g.moves.push(m); }
@@ -265,6 +306,18 @@ function gRender(){
       <div class="pigmsg">${msg}</div><div class="pigpot">В копилке хода: <b>${st.pot}</b></div>
       <div class="nimbtns two"><button class="btn" data-mv="0" ${g.over || st.turn !== g.me ? 'disabled' : ''}>🎲 Бросить</button><button class="btn sec" data-mv="1" ${g.over || st.turn !== g.me || !st.pot ? 'disabled' : ''}>✋ Забрать ${st.pot || ''}</button></div></div>
       ${gScore(st, '🟥', '🟦')}`;
+  } else if(g.game === 'guess'){
+    const who = p => esc(p === g.me ? 'Ты' : them);
+    board = `<div class="ghist">${st.hist.slice(-3).reverse().map(h => `<div>${who(h.by)}: <b>${h.n}</b> — ${h.r === 0 ? 'угадал(а)! 🎉' : h.r > 0 ? 'загаданное число <b>больше</b> ⬆️' : 'загаданное число <b>меньше</b> ⬇️'}</div>`).join('') || '<div>Я загадал число от 1 до 100. Называйте по очереди — я подскажу, больше или меньше!</div>'}</div>
+      <div class="guess">${Array.from({length:100}, (_, i) => `<button data-mv="${i}" class="${g.over && i === st.secret ? 'winc' : ''} ${i < st.lo || i > st.hi ? 'out' : ''}" ${g.over || i < st.lo || i > st.hi || st.turn !== g.me ? 'disabled' : ''}>${i + 1}</button>`).join('')}</div>`;
+  } else if(g.game === 'dig'){
+    board = `<div class="ghist"><div>💎 = +3 · 🪙 = +1 · 💣 = −2. Осталось сокровищ: <b>${st.left}</b></div></div>
+      <div class="dig">${st.map.map((k, i) => `<button data-mv="${i}" class="${st.open[i] >= 0 ? 'op p' + st.open[i] : ''} ${i === st.last ? 'lastm' : ''}" ${st.open[i] >= 0 || g.over || st.turn !== g.me ? 'disabled' : ''}>${st.open[i] >= 0 ? DIGE[k] || '·' : ''}</button>`).join('')}</div>${gScore(st, '🟥', '🟦')}`;
+  } else if(g.game === 'flood'){
+    board = `<div class="flood">${st.c.map((c, i) => `<i class="${st.o[i] >= 0 ? 'o' + st.o[i] : ''}" style="background:${FC[c]}"></i>`).join('')}</div>
+      <div class="fcols">${FC.map((c, k) => `<button data-mv="${k}" style="background:${c}" ${g.over || st.turn !== g.me || st.pc.includes(k) ? 'disabled' : ''}></button>`).join('')}</div>
+      <div class="ghist"><div>Ты начинаешь из угла ${g.me === 0 ? '↖️' : '↘️'}. Выбирай цвет — твоя область перекрасится и захватит соседние клетки этого цвета. Больше половины поля — победа!</div></div>
+      ${gScore(st, '↖️', '↘️')}`;
   } else if(g.game === 'nim'){
     board = `<div class="nim">${'<span>🍬</span>'.repeat(st.left)}${'<span class="gone">🍬</span>'.repeat(NIM0 - st.left)}</div>
       <div class="nimleft">Осталось конфет: <b>${st.left}</b></div>
@@ -603,4 +656,130 @@ function mathGame(){
     $('#maGo', m).classList.add('hidden'); run = true; endAt = performance.now() + 30000; clearInterval(timer);
     timer = setInterval(() => { if(!document.body.contains(box)) return clearInterval(timer); const left = (endAt - performance.now()) / 1000;
       $('#maT', m).textContent = '⏱ ' + Math.max(0, Math.ceil(left)); if(left <= 0) end(); }, 100); };
+}
+
+// ---- Разбей стенку: bounce the ball with the paddle
+function bricksGame(){
+  let run = false; const keys = {};
+  const kd = e => { if(e.key === 'ArrowLeft' || e.key === 'ArrowRight'){ keys[e.key] = e.type === 'keydown'; if(run) e.preventDefault(); } };
+  const m = modal(`<h2>🧱 Разбей стенку</h2><p>Двигай доску мышкой, пальцем или стрелками и не урони мячик! Каждые 5 кирпичей — 🪙.</p>
+    <div class="snk"><canvas id="bkC" width="360" height="440"></canvas><div class="shud"><span id="bkS">0</span><span id="bkV">Ур. 1</span><span id="bkL">❤️❤️❤️</span></div>
+      <div class="sstart" id="bkGo"><button class="btn">Играть ▶</button></div></div>`, () => { run = false; removeEventListener('keydown', kd); removeEventListener('keyup', kd); });
+  addEventListener('keydown', kd); addEventListener('keyup', kd);
+  const cv = $('#bkC', m), cx = cv.getContext('2d'), W = 360, H = 440, PW = 76, PY = H - 26, R = 7, COLS = ['#ff4d5e', '#ff9a3c', '#ffd23f', '#4fd17a', '#3f6bff'];
+  let px = W / 2, ball, bricks, score, lives, lvl, last, wait;
+  const move = e => { const r = cv.getBoundingClientRect(); px = Math.max(PW / 2, Math.min(W - PW / 2, (e.clientX - r.left) / r.width * W)); };
+  cv.addEventListener('pointermove', move); cv.addEventListener('pointerdown', move);
+  const build = () => { bricks = []; const bw = (W - 16 - 6 * 6) / 7;
+    for(let r = 0; r < 5; r++) for(let c = 0; c < 7; c++) bricks.push({x:8 + c * (bw + 6), y:50 + r * 24, w:bw, h:18, col:COLS[r]}); };
+  const resetBall = () => { const sp = 250 + lvl * 30; ball = {x:px, y:PY - R - 2, vx:(Math.random() < .5 ? -1 : 1) * sp * .5, vy:-sp * .85}; wait = .8; };
+  const hud = () => { $('#bkS', m).textContent = score; $('#bkV', m).textContent = 'Ур. ' + lvl; $('#bkL', m).textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(3 - Math.max(0, lives)); };
+  const rr = (x, y, w, h, r) => { cx.beginPath(); cx.roundRect ? cx.roundRect(x, y, w, h, r) : cx.rect(x, y, w, h); };
+  function draw(){
+    const gr = cx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2a1d55'); gr.addColorStop(1, '#5b3fd6'); cx.fillStyle = gr; cx.fillRect(0, 0, W, H);
+    cx.lineWidth = 3; cx.strokeStyle = '#1d1a2e';
+    for(const b of bricks){ cx.fillStyle = b.col; rr(b.x, b.y, b.w, b.h, 6); cx.fill(); cx.stroke(); cx.fillStyle = '#fff6'; cx.fillRect(b.x + 5, b.y + 4, b.w - 10, 3); }
+    cx.fillStyle = '#ff5fa2'; rr(px - PW / 2, PY, PW, 14, 7); cx.fill(); cx.stroke();
+    cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(ball.x, ball.y, R, 0, 7); cx.fill(); cx.stroke();
+  }
+  function end(){ run = false; $('#bkGo', m).classList.remove('hidden'); $('#bkGo', m).innerHTML = soloRes(score, soloPay(Math.floor(score / 5)), '5 кирпичей', ['кирпич', 'кирпича', 'кирпичей']); }
+  function step(dt){
+    if(keys.ArrowLeft) px = Math.max(PW / 2, px - 420 * dt); if(keys.ArrowRight) px = Math.min(W - PW / 2, px + 420 * dt);
+    if(wait > 0){ wait -= dt; ball.x = px; ball.y = PY - R - 2; return; }
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+    if(ball.x < R){ ball.x = R; ball.vx = Math.abs(ball.vx); } if(ball.x > W - R){ ball.x = W - R; ball.vx = -Math.abs(ball.vx); }
+    if(ball.y < R){ ball.y = R; ball.vy = Math.abs(ball.vy); }
+    if(ball.vy > 0 && ball.y + R >= PY && ball.y + R <= PY + 14 && Math.abs(ball.x - px) <= PW / 2 + R){
+      const sp = Math.hypot(ball.vx, ball.vy), k = (ball.x - px) / (PW / 2 + R); ball.vx = sp * k * .85; ball.vy = -Math.sqrt(Math.max(1, sp * sp - ball.vx * ball.vx)); beep(440, 0, .05, .04); }
+    for(let i = 0; i < bricks.length; i++){ const b = bricks[i];
+      if(ball.x + R > b.x && ball.x - R < b.x + b.w && ball.y + R > b.y && ball.y - R < b.y + b.h){
+        const ox = Math.min(ball.x + R - b.x, b.x + b.w - ball.x + R), oy = Math.min(ball.y + R - b.y, b.y + b.h - ball.y + R);
+        if(ox < oy) ball.vx = -ball.vx; else ball.vy = -ball.vy;
+        bricks.splice(i, 1); score++; beep(700 + (bricks.length % 7) * 60, 0, .05, .04); hud(); break; } }
+    if(!bricks.length){ lvl++; build(); resetBall(); hud(); confetti(); }
+    if(ball.y > H + R){ lives--; hud(); beep(160, 0, .25, .12, 'square'); if(lives <= 0) return end(); resetBall(); }
+  }
+  const frame = t => { if(!run || !document.body.contains(cv)) return; let dt = Math.min(.05, (t - last) / 1000); last = t;
+    while(dt > 0 && run){ const s = Math.min(dt, .008); step(s); dt -= s; } if(run) draw(); requestAnimationFrame(frame); };
+  score = 0; lives = 3; lvl = 1; build(); resetBall(); draw();
+  $('#bkGo', m).onclick = e => { if(!e.target.closest('.btn')) return; score = 0; lives = 3; lvl = 1; build(); resetBall(); hud();
+    $('#bkGo', m).classList.add('hidden'); run = true; last = performance.now(); requestAnimationFrame(frame); };
+}
+
+// ---- Лабиринт
+function mazeGame(){
+  const key = e => { const k = {ArrowUp:'u', ArrowDown:'d', ArrowLeft:'l', ArrowRight:'r'}[e.key]; if(k){ e.preventDefault(); go(k); } };
+  const m = modal(`<h2>🧭 Лабиринт</h2><p>Проведи 🐾 к флажку 🏁. Стрелки, свайп или кнопки. За каждый лабиринт — 🪙, а следующий будет больше!</p>
+    <div class="gstatus" id="mzSt">Уровень 1</div><div class="snk"><canvas id="mzC" width="360" height="360"></canvas></div>
+    <div class="padbtns"><i></i><button data-d="u">⬆️</button><i></i><button data-d="l">⬅️</button><button data-d="d">⬇️</button><button data-d="r">➡️</button></div>`,
+    () => removeEventListener('keydown', key));
+  addEventListener('keydown', key);
+  const cv = $('#mzC', m), cx = cv.getContext('2d');
+  let n, right, down, pos, seen, lvl = 1, steps;
+  function gen(){
+    n = Math.min(4 + lvl * 2, 20); right = Array(n * n).fill(true); down = Array(n * n).fill(true);
+    const vis = Array(n * n).fill(false), st = [0]; vis[0] = true;
+    while(st.length){ const i = st[st.length - 1], r = Math.floor(i / n), c = i % n;
+      const nb = [[r > 0, i - n, 'u'], [r < n - 1, i + n, 'd'], [c > 0, i - 1, 'l'], [c < n - 1, i + 1, 'r']].filter(([ok, j]) => ok && !vis[j]);
+      if(!nb.length){ st.pop(); continue; }
+      const [, j, d] = nb[Math.floor(Math.random() * nb.length)];
+      if(d === 'r') right[i] = false; else if(d === 'l') right[j] = false; else if(d === 'd') down[i] = false; else down[j] = false;
+      vis[j] = true; st.push(j); }
+    pos = 0; seen = new Set([0]); steps = 0; $('#mzSt', m).textContent = `Уровень ${lvl} · лабиринт ${n}×${n}`; draw();
+  }
+  function draw(){
+    const S = 360 / n; cx.fillStyle = '#fff8e8'; cx.fillRect(0, 0, 360, 360);
+    cx.fillStyle = '#ffe08a'; for(const i of seen) cx.fillRect((i % n) * S, Math.floor(i / n) * S, S, S);
+    cx.strokeStyle = '#1d1a2e'; cx.lineWidth = Math.max(2, 5 - n / 6); cx.lineCap = 'round'; cx.beginPath();
+    for(let i = 0; i < n * n; i++){ const x = (i % n) * S, y = Math.floor(i / n) * S;
+      if(right[i] && i % n < n - 1){ cx.moveTo(x + S, y); cx.lineTo(x + S, y + S); }
+      if(down[i] && Math.floor(i / n) < n - 1){ cx.moveTo(x, y + S); cx.lineTo(x + S, y + S); } }
+    cx.stroke(); cx.lineWidth = 6; cx.strokeRect(3, 3, 354, 354);
+    cx.font = `${S * .7}px serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillText('🏁', (n - .5) * S, (n - .5) * S + 1); cx.fillText('🐾', (pos % n + .5) * S, (Math.floor(pos / n) + .5) * S + 1);
+  }
+  function go(d){
+    const r = Math.floor(pos / n), c = pos % n;
+    const ok = d === 'r' ? c < n - 1 && !right[pos] : d === 'l' ? c > 0 && !right[pos - 1] : d === 'd' ? r < n - 1 && !down[pos] : r > 0 && !down[pos - n];
+    if(!ok){ beep(140, 0, .06, .05, 'square'); return; }
+    pos += d === 'r' ? 1 : d === 'l' ? -1 : d === 'd' ? n : -n; seen.add(pos); steps++; beep(600, 0, .03, .03); draw();
+    if(pos === n * n - 1){ const c2 = soloPay(1); confetti(); beep(880, 0, .1); beep(1320, .12, .2);
+      $('#mzSt', m).innerHTML = `🏆 Выход найден!${c2 ? ' +1 🪙' : ''} Дальше — больше…`; lvl++; setTimeout(() => document.body.contains(cv) && gen(), 1400); pos = -1; }
+  }
+  const goSafe = d => { if(pos >= 0) go(d); };
+  let sx = 0, sy = 0;
+  cv.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; });
+  cv.addEventListener('pointerup', e => { const dx = e.clientX - sx, dy = e.clientY - sy; if(Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+    goSafe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u')); });
+  m.querySelector('.padbtns').onclick = e => { const b = e.target.closest('[data-d]'); if(b) goSafe(b.dataset.d); };
+  gen();
+  window.__maze = () => ({n, right, down, pos});
+}
+
+// ---- Найди другой
+function oddGame(){
+  const PAIRS = [['😀', '😃'], ['🐱', '😺'], ['🍎', '🍅'], ['🌝', '🌚'], ['🐻', '🐨'], ['⭐️', '🌟'], ['🙂', '🙃'], ['🐟', '🐠'], ['🍊', '🍑'], ['🔵', '🟣'],
+    ['🐶', '🐕'], ['❤️', '🧡'], ['🌲', '🌳'], ['🦁', '🐯'], ['🍏', '🥝'], ['😎', '🤓'], ['🐸', '🐢'], ['🌸', '🌺']];
+  let run = false, timer = null;
+  const m = modal(`<h2>😃 Найди другой</h2><p>Все смайлики одинаковые, кроме одного — найди его! 30 секунд, ошибка — минус 2 секунды. Каждые 3 находки — 🪙.</p>
+    <div class="mathg"><div class="mhud"><span id="odS">✅ 0</span><span id="odT">⏱ 30</span></div><div class="oddg" id="odG"></div>
+      <div class="sstart" id="odGo"><button class="btn">Играть ▶</button></div></div>`, () => { run = false; clearInterval(timer); });
+  const box = m.querySelector('.mathg'), G2 = $('#odG', m);
+  let score = 0, endAt = 0, odd = 0;
+  function round(){
+    const n = Math.min(3 + Math.floor(score / 3), 8), p = PAIRS[Math.floor(Math.random() * PAIRS.length)], [a, b] = Math.random() < .5 ? p : [p[1], p[0]];
+    odd = Math.floor(Math.random() * n * n);
+    G2.style.gridTemplateColumns = `repeat(${n},1fr)`; G2.style.fontSize = Math.floor(200 / n) + 'px';
+    G2.innerHTML = Array.from({length:n * n}, (_, i) => `<button data-i="${i}">${i === odd ? b : a}</button>`).join('');
+  }
+  G2.onclick = e => { const t = e.target.closest('[data-i]'); if(!t || !run) return;
+    if(+t.dataset.i === odd){ score++; beep(990, 0, .07, .05); $('#odS', m).textContent = '✅ ' + score; round(); }
+    else { endAt -= 2000; beep(160, 0, .2, .1, 'square'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); } };
+  function end(){ run = false; clearInterval(timer); $('#odGo', m).classList.remove('hidden');
+    $('#odGo', m).innerHTML = soloRes(score, soloPay(Math.floor(score / 3)), '3 находки', ['находка', 'находки', 'находок']); }
+  $('#odGo', m).onclick = e => { if(!e.target.closest('.btn')) return; score = 0; $('#odS', m).textContent = '✅ 0'; round();
+    $('#odGo', m).classList.add('hidden'); run = true; endAt = performance.now() + 30000; clearInterval(timer);
+    timer = setInterval(() => { if(!document.body.contains(box)) return clearInterval(timer); const left = (endAt - performance.now()) / 1000;
+      $('#odT', m).textContent = '⏱ ' + Math.max(0, Math.ceil(left)); if(left <= 0) end(); }, 100); };
+  window.__odd = () => odd;
 }

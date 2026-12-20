@@ -606,6 +606,27 @@ details summary{cursor:pointer;font-weight:900;margin:8px 0}
 .mans button{padding:14px;font-size:28px;font-weight:900;border:var(--bd);border-radius:16px;background:#fff;box-shadow:var(--sh)}
 .mans button.wrong{background:#ffd9dd;animation:bump .3s}
 .mathg .sstart{border-radius:18px}
+.ghist{display:grid;gap:3px;text-align:center;font-weight:800;margin-bottom:10px}
+.guess{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;width:min(380px,100%);margin:0 auto}
+.guess button{aspect-ratio:1;border:2px solid var(--ink);border-radius:7px;background:#fff;font-weight:900;font-size:13px;padding:0}
+.guess button:not(:disabled):hover{background:var(--sun)}
+.guess button.out{opacity:.25;background:#ddd}
+.dig{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;width:min(330px,100%);margin:0 auto}
+.dig button{aspect-ratio:1;border:var(--bd);border-radius:12px;background:radial-gradient(circle at 30% 30%,#e8c07a,#b98545);box-shadow:inset -3px -3px 0 #0002;font-size:28px;padding:0}
+.dig button:not(:disabled):hover{transform:scale(1.06)}
+.dig button.op{background:#fff3d6;box-shadow:none;animation:flip .25s}
+.dig button.op.p0{border-color:#ff4d5e}.dig button.op.p1{border-color:#3f6bff}
+.flood{display:grid;grid-template-columns:repeat(8,1fr);width:min(340px,100%);margin:0 auto;border:var(--bd);border-radius:12px;overflow:hidden;box-shadow:var(--sh)}
+.flood i{aspect-ratio:1;position:relative;transition:background .3s}
+.flood i.o0::after,.flood i.o1::after{content:'';position:absolute;left:30%;top:30%;width:40%;height:40%;box-sizing:border-box;border-radius:50%;background:#fffd;border:2px solid var(--ink)}
+.flood i.o1::after{border-radius:3px}
+.fcols{display:flex;justify-content:center;gap:8px;margin:12px 0 6px}
+.fcols button{width:44px;height:44px;border-radius:50%;border:var(--bd);box-shadow:var(--sh)}
+.fcols button:disabled{opacity:.25;box-shadow:none}
+.fcols button:not(:disabled):hover{transform:scale(1.12)}
+.oddg{display:grid;gap:4px;margin-top:10px}
+.oddg button{aspect-ratio:1;border:0;background:none;padding:0;line-height:1;font-size:inherit;border-radius:10px}
+.oddg button:hover{background:#0000000d}
 
 @media (max-width:760px){
   .app{grid-template-columns:1fr;padding:0;gap:0}
