@@ -310,7 +310,7 @@ function openPet(fid){
   const m = modal(`<div class="petstage" id="petStage">${petSVG(pet.sp, s.stage, s.sad, pet.wear)}</div>
     <p class="petname">${esc(pet.name || sp.n)} <button class="iconbtn" id="petRen" style="display:inline-grid;width:32px;height:32px;font-size:15px;vertical-align:middle">✏️</button></p>
     <div class="petsub">${sp.n} · ${STAGES[s.stage].n} · общий с ${esc(f.name)}</div>
-    <div class="btns" style="margin:0 0 6px"><button class="btn ${W.walk ? 'sec' : ''}" id="petWalk">${W.walk ? '🏠 Забрать из чата' : '🐾 Пусть гуляет по чату'}</button><button class="btn sec" id="petWear">👕 Одежда</button></div>
+    <div class="btns" style="margin:0 0 6px"><button class="btn ${pet.walk ? 'sec' : ''}" id="petWalk">${pet.walk ? '🏠 Забрать из чата' : '🐾 Пусть гуляет по чату'}</button><button class="btn sec" id="petWear">👕 Одежда</button></div>
     <div class="tip">${esc(status)}</div>
     <div class="stats"><div class="stat"><b>🔥 ${s.streak}</b><small>дней подряд</small></div><div class="stat"><b>📅 ${s.days}</b><small>дней общения</small></div><div class="stat"><b>${s.stage + 1}/6</b><small>уровень</small></div></div>
     ${next ? `<small style="color:var(--muted);font-weight:800">До стадии «${next.n}»: ещё ${next.d - s.days} ${plural(next.d - s.days, 'день', 'дня', 'дней')} общения</small><div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>` : '<div class="tip">👑 Ваш питомец достиг вершины — он Легенда!</div>'}
@@ -329,12 +329,12 @@ function openPet(fid){
     pet.name = n.trim().slice(0, 20); petChanged(fid);
     m.remove(); openPet(fid);
   };
-  $('#petWalk', m).onclick = () => { W.walk = !W.walk; saveW(); PW.sync(); m.remove(); toast(W.walk ? '🐾 Питомец вышел погулять по чату! Нажми на него' : '🏠 Питомец ушёл домой'); };
+  $('#petWalk', m).onclick = () => { pet.walk = !pet.walk; petChanged(fid); PW.sync(); m.remove(); toast(pet.walk ? `🐾 Питомец гуляет по чату — у тебя и у ${f.name}! Нажми на него` : '🏠 Питомец ушёл домой'); };
   $('#petWear', m).onclick = () => { m.remove(); openShop('pet', fid); };
 }
 function petChanged(fid){
   const pet = petOf(fid); pet.ts = Date.now(); saveFR();
-  wire(fid, {t:'pet', name:pet.name, wear:pet.wear || {}, ts:pet.ts});
+  wire(fid, {t:'pet', name:pet.name, wear:pet.wear || {}, walk:!!pet.walk, ts:pet.ts});
   renderList(); if(fid === CUR) renderHead();
 }
 
@@ -376,47 +376,59 @@ function petShop(box, fid0){
 }
 
 // ============================================================ the pet walking around the chat
+// The route comes from the clock and the pair of friends, so both see the pet at the same spot
+// (the place is counted in parts of the chat width, so it matches on a phone and on a computer).
 const PW = {
-  el:null, x:40, vx:0, dir:1, mode:'idle', until:0, raf:0, key:'', last:0, y:0, vy:0,
+  el:null, raf:0, key:'', seed:0, y:0, vy:0, dir:1, last:0,
+  on(fid){ return !!(fid && FR[fid] && petOf(fid).walk); },
   sync(force){
-    const want = W.walk && CUR && FR[CUR] && !$('#chatUi').classList.contains('hidden');
+    const want = CUR && this.on(CUR) && !$('#chatUi').classList.contains('hidden');
     if(!want){ if(this.el){ this.el.remove(); this.el = null; cancelAnimationFrame(this.raf); } return; }
     const pet = petOf(CUR), s = stats(CUR), key = [CUR, pet.sp, s.stage, s.sad, JSON.stringify(pet.wear || {})].join('|');
     if(!this.el){
       this.el = document.createElement('div'); this.el.className = 'walker'; this.el.innerHTML = '<div class="say hidden"></div><div class="flip"></div>';
       $('#chat').appendChild(this.el);
-      this.el.addEventListener('click', () => this.poke());
+      this.el.addEventListener('click', () => { this.poke(true); if(CUR && FR[CUR]) wire(CUR, {t:'poke'}); });
       this.last = performance.now(); this.raf = requestAnimationFrame(t => this.step(t));
     }
+    let h = 0; for(const c of [ME.id, CUR].sort().join('|')) h = (h * 31 + c.charCodeAt(0)) >>> 0; this.seed = h;
     if(key !== this.key || force){ this.key = key; this.el.querySelector('.flip').innerHTML = petSVG(pet.sp, s.stage, s.sad, pet.wear); }
   },
+  rnd(k, salt){ let x = (this.seed ^ Math.imul(k, 2654435761) ^ Math.imul(salt, 40503)) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822507) >>> 0; x ^= x >>> 13; x = Math.imul(x, 3266489909) >>> 0; x ^= x >>> 16; return (x >>> 0) / 4294967296; },
+  // where the pet is at time t: 0..1 across the chat, facing, and a hop
+  at(t){
+    const SEG = 5200, k = Math.floor(t / SEG), f = (t % SEG) / SEG;
+    const tx = n => .06 + this.rnd(n, 1) * .88;
+    const a = tx(k - 1), b = this.rnd(k, 2) < .3 ? a : tx(k);
+    const w = Math.min(1, f / .62), e = w < .5 ? 2 * w * w : 1 - Math.pow(-2 * w + 2, 2) / 2;
+    const hop = this.rnd(k, 3) < .25 && f > .72 && f < .86 ? Math.sin((f - .72) / .14 * Math.PI) : 0;
+    return {p:a + (b - a) * e, dir:b === a ? 0 : Math.sign(b - a), moving:w < 1 && b !== a, hop};
+  },
   say(t, ms = 2200){ const b = this.el && this.el.querySelector('.say'); if(!b) return; b.textContent = t; b.classList.remove('hidden'); clearTimeout(this.sayT); this.sayT = setTimeout(() => b.classList.add('hidden'), ms); },
-  poke(){
+  poke(mine){
     if(!this.el) return;
-    this.vy = -340; this.mode = 'idle'; this.until = performance.now() + 1500;
+    this.vy = -340;
     const s = CUR && FR[CUR] ? stats(CUR) : null;
-    const lines = s && s.sad ? ['Я скучаю…', 'Напиши другу!', 'Погладь меня 🥺'] : s && !s.todayBoth ? ['Напишите друг другу!', 'Хочу расти!', 'Привет! 👋', 'Ура, гуляем!'] : ['Мы лучшие друзья!', 'Ещё! Ещё!', '💖', 'Ура!', 'Я расту!', 'Хи-хи'];
+    const lines = !mine ? [`${FR[CUR].name} гладит меня! 💕`, 'Хи-хи, щекотно!'] : s && s.sad ? ['Я скучаю…', 'Напиши другу!', 'Погладь меня 🥺'] : s && !s.todayBoth ? ['Напишите друг другу!', 'Хочу расти!', 'Привет! 👋', 'Ура, гуляем!'] : ['Мы лучшие друзья!', 'Ещё! Ещё!', '💖', 'Ура!', 'Я расту!', 'Хи-хи'];
     this.say(lines[Math.floor(Math.random() * lines.length)]);
-    const h = document.createElement('div'); h.className = 'heart'; h.textContent = '💖'; h.style.left = '30px'; h.style.top = '-10px'; this.el.appendChild(h); setTimeout(() => h.remove(), 1400);
+    const h = document.createElement('div'); h.className = 'heart'; h.textContent = mine ? '💖' : '💕'; this.el.appendChild(h); setTimeout(() => h.remove(), 1400);
     beep(700 + Math.random() * 500, 0, .1, .05);
   },
   step(t){
     if(!this.el) return;
     const dt = Math.min(.05, (t - this.last) / 1000); this.last = t;
-    const box = $('#chat'), W0 = box.clientWidth, size = this.el.offsetWidth || 90;
-    if(t > this.until){
-      const r = Math.random();
-      if(r < .55){ this.mode = 'walk'; this.dir = Math.random() < .5 ? -1 : 1; this.until = t + 2000 + Math.random() * 4000; }
-      else if(r < .85){ this.mode = 'idle'; this.until = t + 1500 + Math.random() * 2500; }
-      else { this.mode = 'idle'; this.vy = -300; this.until = t + 1200; }
-      if(Math.random() < .12) this.say(['🎵 ля-ля', '👀', 'Чем займёмся?', '✨'][Math.floor(Math.random() * 4)], 1800);
-    }
-    if(this.mode === 'walk'){ this.x += this.dir * 55 * dt; if(this.x < 8){ this.x = 8; this.dir = 1; } if(this.x > W0 - size - 8){ this.x = W0 - size - 8; this.dir = -1; } }
-    if(this.vy || this.y){ this.y += this.vy * dt; this.vy += 1100 * dt; if(this.y > 0){ this.y = 0; this.vy = 0; } }
-    const comp = $('#composer'), kb = $('#kb'), bottom = (comp ? comp.offsetHeight : 70) + (kb && !kb.classList.contains('hidden') ? kb.offsetHeight : 0) + 18;
-    this.el.style.transform = `translate(${this.x}px, ${this.y}px)`; this.el.style.bottom = bottom + 'px';
-    this.el.classList.toggle('moving', this.mode === 'walk');
+    const box = $('#chat'), Wd = box.clientWidth, Hd = box.clientHeight, size = this.el.offsetWidth || 96;
+    const P = this.at(Date.now());
+    if(P.dir) this.dir = P.dir;
+    if(this.vy || this.y < 0){ this.y += this.vy * dt; this.vy += 1100 * dt; if(this.y >= 0){ this.y = 0; this.vy = 0; } }
+    const x = 8 + P.p * Math.max(0, Wd - size - 16), y = this.y - P.hop * 38;
+    const comp = $('#composer'), kb = $('#kb'), head = $('.chead');
+    let bottom = (comp ? comp.offsetHeight : 70) + (kb && !kb.classList.contains('hidden') ? kb.offsetHeight : 0) + 18;
+    bottom = Math.max(4, Math.min(bottom, Hd - size - (head ? head.offsetHeight : 70) - 4));   // never leave the visible part of the chat
+    this.el.style.transform = `translate(${x}px, ${y}px)`; this.el.style.bottom = bottom + 'px';
+    this.el.classList.toggle('moving', P.moving);
     this.el.querySelector('.flip').style.transform = `scaleX(${this.dir})`;
+    if(Math.random() < dt * .05) this.say(['🎵 ля-ля', '👀', 'Чем займёмся?', '✨'][Math.floor(Math.random() * 4)], 1800);
     this.raf = requestAnimationFrame(tt => this.step(tt));
   },
 };
