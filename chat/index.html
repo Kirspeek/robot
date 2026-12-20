@@ -700,6 +700,8 @@ async function dcStart(fid){
   try {
     dcBind(fid, d, d.pc.createDataChannel('d', {ordered:true}));
     await d.pc.setLocalDescription(await d.pc.createOffer());
+    await iceDone(d.pc);
+    if(DCS.get(fid) !== d) return;
     wire(fid, {t:'dc', o:d.pc.localDescription.sdp});
   } catch(e){ dcClose(fid); DC_FAIL[fid] = Date.now(); }
 }
@@ -707,7 +709,9 @@ async function dcSignal(fid, m){
   if(typeof RTCPeerConnection === 'undefined') return;
   try {
     if(m.o){ const d = dcMake(fid); await d.pc.setRemoteDescription({type:'offer', sdp:m.o}); await d.pc.setLocalDescription(await d.pc.createAnswer());
-      wire(fid, {t:'dc', a:d.pc.localDescription.sdp}); for(const c of d.q) d.pc.addIceCandidate(c).catch(() => {}); d.q = []; }
+      for(const c of d.q) d.pc.addIceCandidate(c).catch(() => {}); d.q = [];
+      await iceDone(d.pc); if(DCS.get(fid) !== d) return;
+      wire(fid, {t:'dc', a:d.pc.localDescription.sdp}); }
     else if(m.a){ const d = DCS.get(fid); if(!d || d.pc.remoteDescription) return; await d.pc.setRemoteDescription({type:'answer', sdp:m.a}); for(const c of d.q) d.pc.addIceCandidate(c).catch(() => {}); d.q = []; }
     else if(m.c){ const d = DCS.get(fid); if(!d) return; if(d.pc.remoteDescription) d.pc.addIceCandidate(m.c).catch(() => {}); else d.q.push(m.c); }
   } catch(e){ dcClose(fid); }
@@ -1152,6 +1156,11 @@ function ringStart(){ ringStop(); const one = () => { beep(660, 0, .35, .12); be
 function ringStop(){ clearInterval(RING); RING = null; }
 
 // ============================================================ calls: WebRTC, camera, screen sharing
+const iceDone = (pc, ms = 2500) => new Promise(ok => {
+  if(pc.iceGatheringState === 'complete') return ok();
+  const t = setTimeout(ok, ms);
+  pc.addEventListener('icegatheringstatechange', () => { if(pc.iceGatheringState === 'complete'){ clearTimeout(t); ok(); } });
+});
 const RTC_CFG = {iceServers:[{urls:['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302']}, {urls:'stun:stun.cloudflare.com:3478'}]};
 const CALL = {
   s:null,   // {fid, id, role:'out'|'in', video, pc, local, cam, mic, screen, remote, q:[], t0, state}
@@ -1195,6 +1204,7 @@ const CALL = {
     try { await this.getMedia(s.video); } catch(e){ toast('Нет доступа к камере или микрофону — вы будете без них'); s.local = new MediaStream(); s.cam = null; }
     if(this.s !== s) return;
     wire(s.fid, {t:'accept', cid:s.id});
+    s.accRetry = setInterval(() => { if(this.s !== s || s.pc) return clearInterval(s.accRetry); wire(s.fid, {t:'accept', cid:s.id}); }, 3000);
     this.render();
   },
   async afterAccept(){             // caller: make the offer
@@ -1204,7 +1214,12 @@ const CALL = {
     pc.addTransceiver(s.local.getAudioTracks()[0] || 'audio', {direction:'sendrecv', streams:[s.local]});
     s.vtx = pc.addTransceiver(s.cam || 'video', {direction:'sendrecv', streams:[s.local]});
     await pc.setLocalDescription(await pc.createOffer());
-    wire(s.fid, {t:'offer', cid:s.id, sdp:pc.localDescription.sdp});
+    await iceDone(pc);
+    if(this.s !== s) return;
+    const offer = {t:'offer', cid:s.id, sdp:pc.localDescription.sdp};
+    wire(s.fid, offer);
+    // send the offer again until the answer comes: a relay message can get lost
+    s.offerRetry = setInterval(() => { if(this.s !== s || pc.remoteDescription) return clearInterval(s.offerRetry); wire(s.fid, offer); }, 3000);
     this.sendState();
   },
   async gotOffer(sdp){
@@ -1215,8 +1230,11 @@ const CALL = {
     if(at){ at.direction = 'sendrecv'; const a = s.local.getAudioTracks()[0]; if(a){ await at.sender.replaceTrack(a); at.sender.setStreams && at.sender.setStreams(s.local); } }
     if(vt){ vt.direction = 'sendrecv'; s.vtx = vt; if(s.cam){ await vt.sender.replaceTrack(s.cam); vt.sender.setStreams && vt.sender.setStreams(s.local); } }
     await pc.setLocalDescription(await pc.createAnswer());
-    wire(s.fid, {t:'answer', cid:s.id, sdp:pc.localDescription.sdp});
     for(const c of s.q) pc.addIceCandidate(c).catch(() => {}); s.q = [];
+    await iceDone(pc);
+    if(this.s !== s) return;
+    s.answer = {t:'answer', cid:s.id, sdp:pc.localDescription.sdp};
+    wire(s.fid, s.answer);
     this.sendState();
   },
   sendState(){ const s = this.s; if(s) wire(s.fid, {t:'cam', cid:s.id, on:!!(s.screen || s.cam), screen:!!s.screen, mic:s.mic}); },
@@ -1244,7 +1262,7 @@ const CALL = {
   hang(){ const s = this.s; if(!s) return; wire(s.fid, {t:'hang', cid:s.id}); this.end(true); },
   end(log){
     const s = this.s; if(!s) return;
-    ringStop(); clearTimeout(s.ringT); clearInterval(s.retry); clearInterval(this.tm);
+    ringStop(); clearTimeout(s.ringT); clearInterval(s.retry); clearInterval(s.offerRetry); clearInterval(s.accRetry); clearTimeout(s.missT); clearInterval(this.tm);
     try { s.pc && s.pc.close(); } catch(e){}
     for(const t of [...(s.local ? s.local.getTracks() : []), s.cam, s.screen]) if(t) try { t.stop(); } catch(e){}
     this.s = null;
@@ -1269,6 +1287,7 @@ const CALL = {
       else if(o.t === 'busy'){ toast(`${FR[fid].name} уже разговаривает`); this.end(false); }
       else if(o.t === 'hang'){ this.end(true); }
       else if(o.t === 'offer' && s.role === 'in' && !s.pc) await this.gotOffer(o.sdp);
+      else if(o.t === 'offer' && s.role === 'in' && s.answer) wire(fid, s.answer);   // our answer got lost: send it again
       else if(o.t === 'answer' && s.pc && !s.pc.remoteDescription){ await s.pc.setRemoteDescription({type:'answer', sdp:o.sdp}); for(const c of s.q) s.pc.addIceCandidate(c).catch(() => {}); s.q = []; }
       else if(o.t === 'ice'){ if(s.pc && s.pc.remoteDescription) s.pc.addIceCandidate(o.c).catch(() => {}); else s.q.push(o.c); }
       else if(o.t === 'cam'){ s.peer = o; this.render(); }
