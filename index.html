@@ -8938,13 +8938,14 @@ function audioCtx(){ AC = AC || new (window.AudioContext || window.webkitAudioCo
 for(const ev_ of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev_, () => { if(AC && AC.state !== 'running' && AC.state !== 'closed') try { AC.resume(); } catch(_){} }, {capture:true, passive:true});
 document.addEventListener('visibilitychange', () => { if(!document.hidden && AC && AC.state !== 'running') try { AC.resume(); } catch(_){} });
 
-// ---------- background music: «Щедрик» (folk carol, arranged by M. Leontovych, 1916, public domain), played quietly by a small synth ----------
+// ---------- background music: «Щедрик» (folk carol, arranged by M. Leontovych, 1916, public domain): a small synth plays it, a voice sings the words ----------
 const MUSIC = (() => {
   const NOTE = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
-  const midi = n => 12*(+n.slice(-1) + 1) + NOTE[n[0]] + (n[1] === 'b' ? -1 : n[1] === '#' ? 1 : 0);
+  const midi = n => 12*(+n.slice(-1) + 1) + NOTE[n[0]] + (n[1] === 'b' ? -1 : n[1] === '#' ? 1 : 0) - 5;     // written in G minor, played in D minor
   const hz = m => 440*Math.pow(2, (m - 69)/12);
-  // 3/4, G minor. The bell motif «Щед-рик, щед-рик» (B♭ A B♭ G) over a bass that walks down G F E♭ D.
-  // Every line of the words is two bars of the motif (8 syllables, 8 notes); a little choir sings them
+  // 3/4, G minor (sounds in D minor). The bell motif «Щед-рик, щед-рик» (B♭ A B♭ G) over a bass that walks down G F E♭ D.
+  // Every line of the words is two bars of the motif (8 syllables, 8 notes). A voice sings them
+  // (sfx/shchedryk.m4a: made with the Ukrainian system voice, every word on its note, timed to the beat)
   // and the words run along the top of the screen like karaoke. In the middle the bells play a falling run.
   const LYR = ['Щед-рик, щед-рик, щед-рі-воч-ка,', 'при-ле-ті-ла лас-ті-воч-ка,', 'ста-ла со-бі ще-бе-та-ти,', 'гос-по-да-ря вик-ли-ка-ти:',
     '«Вий-ди, вий-ди, гос-по-да-рю,', 'по-ди-ви-ся на ко-ша-ру,', 'там о-веч-ки по-ко-ти-лись,', 'а яг-нич-ки на-ро-ди-лись.',
@@ -8955,7 +8956,7 @@ const MUSIC = (() => {
   const RUN = 'G4:.5 G4:.5 G4:.5 F4:.5 Eb4:.5 D4:.5 F4:.5 F4:.5 F4:.5 Eb4:.5 D4:.5 C4:.5 Eb4:.5 Eb4:.5 Eb4:.5 D4:.5 C4:.5 Bb3:.5 D4:.5 C4:.5 Bb3:.5 A3:.5 G3:1';
   const FORM = [[0, 'L'], [1, 'L'], [2, 'L'], [3, 'L'], [4, 'H'], [5, 'H'], [6, 'H'], [7, 'H'], [-1, 'R'], [8, 'L'], [9, 'L'], [10, 'L'], [11, 'L'], [12, 'L'], [13, 'L']];
   const BAR = 3, CHORDS = 'Gm Gm/F Eb D '.repeat(8).trim();
-  const ROOT = {'Gm':43, 'Gm/F':41, 'Eb':39, 'D':38}, TRIAD = {'Gm':[62, 67, 70], 'Gm/F':[62, 65, 70], 'Eb':[63, 67, 70], 'D':[62, 66, 69]};
+  const ROOT = {'Gm':38, 'Gm/F':36, 'Eb':34, 'D':33}, TRIAD = {'Gm':[57, 62, 65], 'Gm/F':[57, 60, 65], 'Eb':[58, 62, 65], 'D':[57, 61, 64]};
   const EV = [], LINES = []; let b = 0;
   for(const [li, kind] of FORM){
     if(kind === 'R'){ for(const tok of RUN.split(' ')){ const [n, d] = tok.split(':'); EV.push({b, k:'m', m:midi(n), d:+d}); b += +d; } continue; }
@@ -8991,41 +8992,8 @@ const MUSIC = (() => {
       let g = peak, x0 = 0, y = 0;
       for(let k = 0; k < n; k++){ const x = Math.random()*2 - 1; y = .35*(y + x - x0); x0 = x; d[k0 + k] += y*g; g *= fall; }
     };
-    // a sung syllable: one period of the vowel is built from harmonics shaped by the vowel's formants,
-    // then read over and over with a little vibrato; a hiss or a tap in front stands for the consonant
-    const FORM_V = {a:[[850, 1200, 2800]], o:[[500, 850, 2800]], u:[[350, 700, 2700]], e:[[550, 1800, 2700]], y:[[450, 1700, 2600]], i:[[320, 2300, 3000]]};
-    const VOW = {'а':'a', 'я':'a', 'о':'o', 'у':'u', 'ю':'u', 'е':'e', 'є':'e', 'и':'y', 'і':'i', 'ї':'i'};
-    const TBL = {};
-    const table = (v, f) => { const key = v + Math.round(f/20); if(TBL[key]) return TBL[key];
-      const F = FORM_V[v][0], T = new Float32Array(1024); let pk = 0;
-      for(let h = 1; h*f < 5000; h++){ const x = h*f;
-        const a = (Math.exp(-(((x - F[0])/130)**2)) + .6*Math.exp(-(((x - F[1])/170)**2)) + .25*Math.exp(-(((x - F[2])/250)**2)) + .04)/Math.sqrt(h);
-        for(let i = 0; i < 1024; i++) T[i] += a*Math.sin(6.283185307*h*i/1024); }
-      for(let i = 0; i < 1024; i++) pk = Math.max(pk, Math.abs(T[i])); for(let i = 0; i < 1024; i++) T[i] /= pk;
-      return TBL[key] = T; };
-    const sing = (t, f, sy, peak, len, det) => {
-      const low = sy.toLowerCase(), vi = [...low].findIndex(ch => VOW[ch]), v = vi >= 0 ? VOW[low[vi]] : 'a', T = table(v, f);
-      const k0 = Math.round(t*RATE), n = Math.min(Math.round(len*RATE), d.length - k0), A = Math.round(.035*RATE), Rl = Math.round(.06*RATE);
-      let ph = Math.random();
-      for(let k = 0; k < n; k++){
-        const vib = 1 + det + .006*Math.min(1, k/(.25*RATE))*Math.sin(6.283185307*5.4*k/RATE);
-        ph += f*vib/RATE; ph -= Math.floor(ph);
-        const env = k < A ? k/A : k > n - Rl ? (n - k)/Rl : 1;
-        d[k0 + k] += T[(ph*1024) | 0]*peak*env;
-      }
-      const c = low.replace(/[^а-яіїєґ]/g, '')[0] || '';
-      if('сшщчцжзхф'.includes(c)) jingleN(t - .05, .07, peak*.55, true);       // a hiss: с, ш, щ…
-      else if('ткпдбгґ'.includes(c)) jingleN(t - .012, .014, peak*.9, false); // a tap: т, к, п…
-    };
-    const jingleN = (t, dur, peak, hiss) => {
-      const k0 = Math.max(0, Math.round(t*RATE)), n = Math.min(Math.round(dur*RATE), d.length - k0);
-      let x0 = 0, y = 0;
-      for(let k = 0; k < n; k++){ const x = Math.random()*2 - 1; y = hiss ? .3*(y + x - x0) : .6*(y + x - x0); x0 = x; d[k0 + k] += y*peak*Math.sin(Math.PI*k/n); }
-    };
     for(const e of EV){ const t = e.b*BEAT;
-      if(e.k === 'm' && e.sy){ const f = hz(e.m + 12), len = e.d*BEAT*.97;
-        sing(t, f, e.sy, .2, len, 0); sing(t, f/2, e.sy, .11, len, .002);
-        voice(t, f, true, .05, Math.max(.3, len) + .2); }
+      if(e.k === 'm' && e.sy){ const f = hz(e.m + 12), len = Math.max(.3, e.d*BEAT*1.1) + .2; voice(t, f, true, .08, len); voice(t, f*2, false, .02, len*.5); }
       else if(e.k === 'm'){ const f = hz(e.m + 12), len = Math.max(.3, e.d*BEAT*1.1) + .2; voice(t, f, true, .16, len); voice(t, f*2, false, .04, len*.5); }
       else if(e.k === 'b') voice(t, hz(e.m + 12), true, .16, .4);
       else if(e.k === 'c') for(const m of e.c) voice(t, hz(m), false, .035, .28);
@@ -9091,7 +9059,20 @@ const MUSIC = (() => {
     const o = wout, s_ = wsrc; wout = null; wsrc = null; if(!o) return;
     o.gain.setTargetAtTime(0, ac.currentTime, .6); setTimeout(() => { try { s_.stop(); } catch(e){} o.disconnect(); }, 3500);
   }
-  let ducked = false, T0 = 0, lyrOn = false, lyrKey = '';
+  let ducked = false, T0 = 0, lyrOn = false, lyrKey = '', vbuf = null, vsrc = null, vg = null, vload = false;
+  function loadVoice(){
+    if(vload) return; vload = true;
+    fetch('sfx/shchedryk.m4a').then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+      .then(a => new Promise((ok, no) => (ac || audioCtx()).decodeAudioData(a, ok, no)))
+      .then(b => { vbuf = b; vOn(); }).catch(() => { vload = false; });
+  }
+  function vOn(){
+    if(!vbuf || !src || vsrc || !out) return;
+    const L = LEN*BEAT, now = ac.currentTime + .05;
+    vg = ac.createGain(); vg.gain.value = .62; vg.connect(out);
+    vsrc = ac.createBufferSource(); vsrc.buffer = vbuf; vsrc.loop = true; vsrc.loopStart = 0; vsrc.loopEnd = Math.min(L, vbuf.duration); vsrc.connect(vg);
+    vsrc.start(now, (((now - T0) % L) + L) % L);
+  }
   // the words along the top of the screen, a syllable lights up when it is sung
   function lyrLoop(){
     if(lyrOn) return; lyrOn = true;
@@ -9116,11 +9097,11 @@ const MUSIC = (() => {
     ac = audioCtx();
     out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); out.gain.setTargetAtTime(vol(), ac.currentTime, .4);
     src = ac.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(out); T0 = ac.currentTime + .05; src.start(T0);
-    lyrLoop();
+    lyrLoop(); if(vbuf) vOn(); else loadVoice();
   }
   function off(){
-    const o = out, s_ = src; out = null; src = null; if(!o) return;
-    o.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { try { s_.stop(); } catch(e){} o.disconnect(); }, 900);
+    const o = out, s_ = src, v_ = vsrc; out = null; src = null; vsrc = null; if(!o) return;
+    o.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { try { s_.stop(); } catch(e){} try { v_ && v_.stop(); } catch(e){} o.disconnect(); }, 900);
   }
   function sync(){
     const all = armed && S.sound && S.music && +S.mvol > 0 && !document.hidden, want = all && mode === 'peace', ww = all && mode === 'war';
@@ -9139,7 +9120,7 @@ const MUSIC = (() => {
   // quiet for a moment (the death screen), then back
   const duck = v => { ducked = !!v; for(const o of [out, wout]) if(o) o.gain.setTargetAtTime(vol(), ac.currentTime, v ? .25 : 1.2); if(!v && src) lyrLoop(); };
   const setMode = m => { if(m === mode) return; mode = m; sync(); };
-  return {sync, duck, setMode, lyrLoop, get mode(){ return mode; }, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length, lines:LINES.length};
+  return {sync, duck, setMode, lyrLoop, get voice(){ return vbuf ? +vbuf.duration.toFixed(3) + (vsrc ? ' on' : ' off') : 'none'; }, get mode(){ return mode; }, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length, lines:LINES.length};
 })();
 function voiceSend(){
   const n = VOICE.acc.length; if(!n) return;
