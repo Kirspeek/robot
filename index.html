@@ -1089,6 +1089,7 @@ nav{gap:12px}
       <label class="set"><span class="top">Резкость <output id="oSharp"></output></span><input type="range" id="sSharp" min="1" max="3" step="0.25"></label>
       <label class="chk">Звук <input type="checkbox" id="sSound"></label>
       <label class="chk">Музыка: Щедрик <input type="checkbox" id="sMusic"></label>
+      <label class="chk">Слова песни на экране <input type="checkbox" id="sLyr"></label>
       <label class="set"><span class="top">Громкость музыки <output id="oMvol"></output></span><input type="range" id="sMvol" min="0" max="1" step="0.05"></label>
       <label class="set"><span class="top">Шапка на моём персонаже <small>(купить — в «Магазине»)</small></span><select id="sHat" class="sel">
         <option value="none">Без шапки</option></select></label>
@@ -1297,7 +1298,7 @@ const rr = (a, b) => a + rnd()*(b - a);
 const HALF_PI = Math.PI/2;
 
 // ---------- settings (saved in the browser) ----------
-const DEF = {sens:1, fov:70, shadows:true, hq:true, sound:true, sharp:TOUCH ? 1.25 : 1.25, fp:false, hat:'none', pet:'none', rhat:true, snow:true, daynight:true, music:true, mvol:.5};
+const DEF = {sens:1, fov:70, shadows:true, hq:true, sound:true, sharp:TOUCH ? 1.25 : 1.25, fp:false, hat:'none', pet:'none', rhat:true, snow:true, daynight:true, music:true, mvol:.5, lyrics:true};
 const S = {...DEF};
 // graphics presets, picked by pictures on the first start (see openQuality at the end)
 const QUALS = [
@@ -8238,7 +8239,7 @@ $('bSettings').onclick = () => { sfx('ui'); syncSettings(); showPanel('pSettings
 document.querySelectorAll('.back').forEach(b => b.onclick = () => { sfx('ui'); showPanel('pMain'); });
 function syncSettings(){
   $('sSens').value = S.sens; $('oSens').textContent = (+S.sens).toFixed(1); $('sFov').value = S.fov; $('oFov').textContent = S.fov + '°';
-  $('sMusic').checked = !!S.music; $('sMvol').value = S.mvol; $('oMvol').textContent = Math.round(S.mvol*100) + '%'; $('sMvol').disabled = !S.music;
+  $('sMusic').checked = !!S.music; $('sLyr').checked = S.lyrics !== false; $('sMvol').value = S.mvol; $('oMvol').textContent = Math.round(S.mvol*100) + '%'; $('sMvol').disabled = !S.music;
   { const sel = $('sHat'); sel.textContent = ''; for(const h of [{id:'none', name:'Без шапки'}, ...HAT_SHOP.filter(h => hatOwned(h.id))]) sel.append(Object.assign(document.createElement('option'), {value:h.id, textContent:h.name})); }
   $('sHat').value = hatOwned(S.hat) && HAT_STYLES[S.hat] ? S.hat : 'none'; $('sRhat').checked = !!S.rhat; $('sSnow').checked = !!S.snow; $('sDayNight').checked = S.daynight !== false;
   $('sFp').checked = !!S.fp; $('sShadows').checked = S.shadows; $('sHq').checked = S.hq; $('sSound').checked = S.sound;
@@ -8260,6 +8261,7 @@ $('sHq').onchange = e => { S.hq = e.target.checked; S.q = 'custom'; S.lowres = f
 $('sSharp').oninput = e => { S.sharp = +e.target.value; S.q = 'custom'; S.lowres = false; applySettings(); };
 $('sSound').onchange = e => { S.sound = e.target.checked; applySettings(); MUSIC.sync(); };
 $('sMusic').onchange = e => { S.music = e.target.checked; applySettings(); MUSIC.sync(); };
+$('sLyr').onchange = e => { S.lyrics = e.target.checked; applySettings(); MUSIC.lyrLoop(); };
 $('sMvol').oninput = e => { S.mvol = +e.target.value; applySettings(); MUSIC.sync(); };
 $('sHat').onchange = e => { S.hat = e.target.value; applySettings(); applyHats(); sfx('ui'); };
 $('sRhat').onchange = e => { S.rhat = e.target.checked; applySettings(); applyHats(); };
@@ -8941,15 +8943,26 @@ const MUSIC = (() => {
   const NOTE = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
   const midi = n => 12*(+n.slice(-1) + 1) + NOTE[n[0]] + (n[1] === 'b' ? -1 : n[1] === '#' ? 1 : 0);
   const hz = m => 440*Math.pow(2, (m - 69)/12);
-  // 3/4, G minor. The bell motif «Щед-рик, щед-рик» (B♭ A B♭ G) over a bass that walks down G F E♭ D,
-  // then the same motif a third higher, then the falling run, and the motif again
-  const LOW = 'Bb3:1 A3:.5 Bb3:.5 G3:1 ', HIGH = 'D4:1 C4:.5 D4:.5 Bb3:1 ';
-  const RUN = 'G4:.5 G4:.5 G4:.5 F4:.5 Eb4:.5 D4:.5 F4:.5 F4:.5 F4:.5 Eb4:.5 D4:.5 C4:.5 Eb4:.5 Eb4:.5 Eb4:.5 D4:.5 C4:.5 Bb3:.5 D4:.5 C4:.5 Bb3:.5 A3:.5 G3:1 ';
-  const SONG = LOW.repeat(8) + HIGH.repeat(4) + RUN + LOW.repeat(4);
-  const BAR = 3, CHORDS = 'Gm Gm/F Eb D '.repeat(5).trim();
+  // 3/4, G minor. The bell motif «Щед-рик, щед-рик» (B♭ A B♭ G) over a bass that walks down G F E♭ D.
+  // Every line of the words is two bars of the motif (8 syllables, 8 notes); a little choir sings them
+  // and the words run along the top of the screen like karaoke. In the middle the bells play a falling run.
+  const LYR = ['Щед-рик, щед-рик, щед-рі-воч-ка,', 'при-ле-ті-ла лас-ті-воч-ка,', 'ста-ла со-бі ще-бе-та-ти,', 'гос-по-да-ря вик-ли-ка-ти:',
+    '«Вий-ди, вий-ди, гос-по-да-рю,', 'по-ди-ви-ся на ко-ша-ру,', 'там о-веч-ки по-ко-ти-лись,', 'а яг-нич-ки на-ро-ди-лись.',
+    'В_те-бе то-вар весь хо-ро-ший,', 'бу-деш ма-ти мір-ку гро-шей,', 'хоч не гро-ші, то по-ло-ва,', 'в_те-бе жін-ка чор-но-бро-ва».',
+    'Щед-рик, щед-рик, щед-рі-воч-ка,', 'при-ле-ті-ла лас-ті-воч-ка.'];
+  const SYL = LYR.map(l => l.split(' ').map(w => w.split('-')));          // line -> words -> syllables
+  const LOWM = ['Bb3', 'A3', 'Bb3', 'G3'], HIGHM = ['D4', 'C4', 'D4', 'Bb3'], MD = [1, .5, .5, 1];
+  const RUN = 'G4:.5 G4:.5 G4:.5 F4:.5 Eb4:.5 D4:.5 F4:.5 F4:.5 F4:.5 Eb4:.5 D4:.5 C4:.5 Eb4:.5 Eb4:.5 Eb4:.5 D4:.5 C4:.5 Bb3:.5 D4:.5 C4:.5 Bb3:.5 A3:.5 G3:1';
+  const FORM = [[0, 'L'], [1, 'L'], [2, 'L'], [3, 'L'], [4, 'H'], [5, 'H'], [6, 'H'], [7, 'H'], [-1, 'R'], [8, 'L'], [9, 'L'], [10, 'L'], [11, 'L'], [12, 'L'], [13, 'L']];
+  const BAR = 3, CHORDS = 'Gm Gm/F Eb D '.repeat(8).trim();
   const ROOT = {'Gm':43, 'Gm/F':41, 'Eb':39, 'D':38}, TRIAD = {'Gm':[62, 67, 70], 'Gm/F':[62, 65, 70], 'Eb':[63, 67, 70], 'D':[62, 66, 69]};
-  const EV = []; let b = 0;
-  for(const tok of SONG.trim().split(/\s+/)){ const [n, d] = tok.split(':'); EV.push({b, k:'m', m:midi(n), d:+d}); b += +d; }
+  const EV = [], LINES = []; let b = 0;
+  for(const [li, kind] of FORM){
+    if(kind === 'R'){ for(const tok of RUN.split(' ')){ const [n, d] = tok.split(':'); EV.push({b, k:'m', m:midi(n), d:+d}); b += +d; } continue; }
+    const flat = SYL[li].flat(), mot = kind === 'H' ? HIGHM : LOWM, at = [];
+    flat.forEach((sy, i) => { at.push(b); EV.push({b, k:'m', m:midi(mot[i % 4]), d:MD[i % 4], sy}); b += MD[i % 4]; });
+    LINES.push({li, b0:at[0], b1:b, at});
+  }
   const LEN = b;
   CHORDS.split(' ').forEach((c, bar) => { const b0 = bar*BAR;
     EV.push({b:b0, k:'b', m:ROOT[c]}, {b:b0 + 1.5, k:'b', m:ROOT[c] + 7}, {b:b0 + 1, k:'c', c:TRIAD[c]}, {b:b0 + 2, k:'c', c:TRIAD[c]});
@@ -8978,8 +8991,42 @@ const MUSIC = (() => {
       let g = peak, x0 = 0, y = 0;
       for(let k = 0; k < n; k++){ const x = Math.random()*2 - 1; y = .35*(y + x - x0); x0 = x; d[k0 + k] += y*g; g *= fall; }
     };
+    // a sung syllable: one period of the vowel is built from harmonics shaped by the vowel's formants,
+    // then read over and over with a little vibrato; a hiss or a tap in front stands for the consonant
+    const FORM_V = {a:[[850, 1200, 2800]], o:[[500, 850, 2800]], u:[[350, 700, 2700]], e:[[550, 1800, 2700]], y:[[450, 1700, 2600]], i:[[320, 2300, 3000]]};
+    const VOW = {'а':'a', 'я':'a', 'о':'o', 'у':'u', 'ю':'u', 'е':'e', 'є':'e', 'и':'y', 'і':'i', 'ї':'i'};
+    const TBL = {};
+    const table = (v, f) => { const key = v + Math.round(f/20); if(TBL[key]) return TBL[key];
+      const F = FORM_V[v][0], T = new Float32Array(1024); let pk = 0;
+      for(let h = 1; h*f < 5000; h++){ const x = h*f;
+        const a = (Math.exp(-(((x - F[0])/130)**2)) + .6*Math.exp(-(((x - F[1])/170)**2)) + .25*Math.exp(-(((x - F[2])/250)**2)) + .04)/Math.sqrt(h);
+        for(let i = 0; i < 1024; i++) T[i] += a*Math.sin(6.283185307*h*i/1024); }
+      for(let i = 0; i < 1024; i++) pk = Math.max(pk, Math.abs(T[i])); for(let i = 0; i < 1024; i++) T[i] /= pk;
+      return TBL[key] = T; };
+    const sing = (t, f, sy, peak, len, det) => {
+      const low = sy.toLowerCase(), vi = [...low].findIndex(ch => VOW[ch]), v = vi >= 0 ? VOW[low[vi]] : 'a', T = table(v, f);
+      const k0 = Math.round(t*RATE), n = Math.min(Math.round(len*RATE), d.length - k0), A = Math.round(.035*RATE), Rl = Math.round(.06*RATE);
+      let ph = Math.random();
+      for(let k = 0; k < n; k++){
+        const vib = 1 + det + .006*Math.min(1, k/(.25*RATE))*Math.sin(6.283185307*5.4*k/RATE);
+        ph += f*vib/RATE; ph -= Math.floor(ph);
+        const env = k < A ? k/A : k > n - Rl ? (n - k)/Rl : 1;
+        d[k0 + k] += T[(ph*1024) | 0]*peak*env;
+      }
+      const c = low.replace(/[^а-яіїєґ]/g, '')[0] || '';
+      if('сшщчцжзхф'.includes(c)) jingleN(t - .05, .07, peak*.55, true);       // a hiss: с, ш, щ…
+      else if('ткпдбгґ'.includes(c)) jingleN(t - .012, .014, peak*.9, false); // a tap: т, к, п…
+    };
+    const jingleN = (t, dur, peak, hiss) => {
+      const k0 = Math.max(0, Math.round(t*RATE)), n = Math.min(Math.round(dur*RATE), d.length - k0);
+      let x0 = 0, y = 0;
+      for(let k = 0; k < n; k++){ const x = Math.random()*2 - 1; y = hiss ? .3*(y + x - x0) : .6*(y + x - x0); x0 = x; d[k0 + k] += y*peak*Math.sin(Math.PI*k/n); }
+    };
     for(const e of EV){ const t = e.b*BEAT;
-      if(e.k === 'm'){ const f = hz(e.m + 12), len = Math.max(.3, e.d*BEAT*1.1) + .2; voice(t, f, true, .16, len); voice(t, f*2, false, .04, len*.5); }
+      if(e.k === 'm' && e.sy){ const f = hz(e.m + 12), len = e.d*BEAT*.97;
+        sing(t, f, e.sy, .2, len, 0); sing(t, f/2, e.sy, .11, len, .002);
+        voice(t, f, true, .05, Math.max(.3, len) + .2); }
+      else if(e.k === 'm'){ const f = hz(e.m + 12), len = Math.max(.3, e.d*BEAT*1.1) + .2; voice(t, f, true, .16, len); voice(t, f*2, false, .04, len*.5); }
       else if(e.k === 'b') voice(t, hz(e.m + 12), true, .16, .4);
       else if(e.k === 'c') for(const m of e.c) voice(t, hz(m), false, .035, .28);
       else jingle(t, .09*e.a); }
@@ -9044,12 +9091,32 @@ const MUSIC = (() => {
     const o = wout, s_ = wsrc; wout = null; wsrc = null; if(!o) return;
     o.gain.setTargetAtTime(0, ac.currentTime, .6); setTimeout(() => { try { s_.stop(); } catch(e){} o.disconnect(); }, 3500);
   }
-  let ducked = false;
+  let ducked = false, T0 = 0, lyrOn = false, lyrKey = '';
+  // the words along the top of the screen, a syllable lights up when it is sung
+  function lyrLoop(){
+    if(lyrOn) return; lyrOn = true;
+    const el = document.getElementById('songLyr');
+    const step = () => {
+      if(!src || ducked || S.lyrics === false){ el.classList.remove('on'); lyrKey = ''; lyrOn = false; return; }
+      const beat = (((ac.currentTime - T0)/BEAT) % LEN + LEN) % LEN;
+      let L = null; for(const x of LINES) if(beat >= x.b0 - .75 && beat < x.b1 + .25) L = x;
+      if(!L){ el.classList.remove('on'); lyrKey = ''; }
+      else {
+        if(lyrKey !== L.li + ''){ lyrKey = L.li + ''; let i = 0;
+          el.innerHTML = SYL[L.li].map(w => '<span class="w">' + w.map(sy => '<i data-i="' + (i++) + '">' + sy.replace(/[<&]/g, '').replace('_', ' ') + '</i>').join('') + '</span>').join(' '); }
+        el.querySelectorAll('i').forEach(x => x.classList.toggle('lit', beat >= L.at[+x.dataset.i] - .05));
+        el.classList.add('on');
+      }
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   const vol = () => ducked ? 0 : .9*(+S.mvol || 0);
   function on(){
     ac = audioCtx();
     out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); out.gain.setTargetAtTime(vol(), ac.currentTime, .4);
-    src = ac.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(out); src.start(ac.currentTime + .05);
+    src = ac.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(out); T0 = ac.currentTime + .05; src.start(T0);
+    lyrLoop();
   }
   function off(){
     const o = out, s_ = src; out = null; src = null; if(!o) return;
@@ -9070,9 +9137,9 @@ const MUSIC = (() => {
   addEventListener('pointerdown', arm, true); addEventListener('keydown', arm, true);
   document.addEventListener('visibilitychange', sync);
   // quiet for a moment (the death screen), then back
-  const duck = v => { ducked = !!v; for(const o of [out, wout]) if(o) o.gain.setTargetAtTime(vol(), ac.currentTime, v ? .25 : 1.2); };
+  const duck = v => { ducked = !!v; for(const o of [out, wout]) if(o) o.gain.setTargetAtTime(vol(), ac.currentTime, v ? .25 : 1.2); if(!v && src) lyrLoop(); };
   const setMode = m => { if(m === mode) return; mode = m; sync(); };
-  return {sync, duck, setMode, get mode(){ return mode; }, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length};
+  return {sync, duck, setMode, lyrLoop, get mode(){ return mode; }, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length, lines:LINES.length};
 })();
 function voiceSend(){
   const n = VOICE.acc.length; if(!n) return;
@@ -12326,5 +12393,15 @@ requestAnimationFrame(frame);
   window.__chatAd = () => { localStorage.removeItem(KEY); const r = Math.random; Math.random = () => 0; show(); Math.random = r; };
 })();
 </script>
+<div id="songLyr" aria-hidden="true"></div>
+<style>
+#songLyr{position:fixed;left:50%;top:calc(54px + env(safe-area-inset-top));transform:translate(-50%,-6px);z-index:40;pointer-events:none;max-width:min(92vw,640px);text-align:center;
+  padding:7px 16px;border-radius:16px;background:rgba(10,16,30,.42);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:rgba(255,255,255,.55);
+  font:700 clamp(15px,2.3vw,21px)/1.3 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.2px;opacity:0;transition:opacity .5s,transform .5s;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+#songLyr.on{opacity:1;transform:translate(-50%,0)}
+#songLyr .w{white-space:nowrap}
+#songLyr i{font-style:normal;transition:color .15s}
+#songLyr i.lit{color:#ffe08a}
+</style>
 </body>
 </html>
