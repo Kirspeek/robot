@@ -1088,7 +1088,7 @@ nav{gap:12px}
       <label class="chk">Высокое разрешение <input type="checkbox" id="sHq"></label>
       <label class="set"><span class="top">Резкость <output id="oSharp"></output></span><input type="range" id="sSharp" min="1" max="3" step="0.25"></label>
       <label class="chk">Звук <input type="checkbox" id="sSound"></label>
-      <label class="chk">Музыка: Jingle Bells <input type="checkbox" id="sMusic"></label>
+      <label class="chk">Музыка: Щедрик <input type="checkbox" id="sMusic"></label>
       <label class="set"><span class="top">Громкость музыки <output id="oMvol"></output></span><input type="range" id="sMvol" min="0" max="1" step="0.05"></label>
       <label class="set"><span class="top">Шапка на моём персонаже <small>(купить — в «Магазине»)</small></span><select id="sHat" class="sel">
         <option value="none">Без шапки</option></select></label>
@@ -8936,25 +8936,26 @@ function audioCtx(){ AC = AC || new (window.AudioContext || window.webkitAudioCo
 for(const ev_ of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev_, () => { if(AC && AC.state !== 'running' && AC.state !== 'closed') try { AC.resume(); } catch(_){} }, {capture:true, passive:true});
 document.addEventListener('visibilitychange', () => { if(!document.hidden && AC && AC.state !== 'running') try { AC.resume(); } catch(_){} });
 
-// ---------- background music: «Jingle Bells» (J. Pierpont, 1857, public domain), played quietly by a small synth ----------
+// ---------- background music: «Щедрик» (folk carol, arranged by M. Leontovych, 1916, public domain), played quietly by a small synth ----------
 const MUSIC = (() => {
   const NOTE = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
-  const midi = n => 12*(+n.slice(-1) + 1) + NOTE[n[0]];
+  const midi = n => 12*(+n.slice(-1) + 1) + NOTE[n[0]] + (n[1] === 'b' ? -1 : n[1] === '#' ? 1 : 0);
   const hz = m => 440*Math.pow(2, (m - 69)/12);
-  const VERSE = 'G3:1 E4:1 D4:1 C4:1 G3:3 G3:.5 G3:.5 G3:1 E4:1 D4:1 C4:1 A3:4 A3:1 F4:1 E4:1 D4:1 B3:4 G4:1 G4:1 F4:1 D4:1 E4:4 ' +
-                'G3:1 E4:1 D4:1 C4:1 G3:4 G3:1 E4:1 D4:1 C4:1 A3:3 A3:1 A3:1 F4:1 E4:1 D4:1 G4:1 G4:1 G4:1 G4:1 A4:1 G4:1 F4:1 D4:1 C4:2 G4:2';
-  const CHORUS = 'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:.5 E4:4 F4:1 F4:1 F4:1.5 F4:.5 F4:1 E4:1 E4:1 E4:.5 E4:.5 E4:1 D4:1 D4:1 E4:1 D4:2 G4:2 ' +
-                 'E4:1 E4:1 E4:2 E4:1 E4:1 E4:2 E4:1 G4:1 C4:1.5 D4:.5 E4:4 F4:1 F4:1 F4:1 F4:1 F4:1 E4:1 E4:1 E4:.5 E4:.5 G4:1 G4:1 F4:1 D4:1 C4:4';
-  const CHORDS = 'C C C F F G G C C C C F F G G C ' + 'C C C C F C D G C C C C F C G C';
-  const ROOT = {C:36, D:38, F:41, G:43}, TRIAD = {C:[60, 64, 67], D:[62, 66, 69], F:[60, 65, 69], G:[59, 62, 67]};
+  // 3/4, G minor. The bell motif «Щед-рик, щед-рик» (B♭ A B♭ G) over a bass that walks down G F E♭ D,
+  // then the same motif a third higher, then the falling run, and the motif again
+  const LOW = 'Bb3:1 A3:.5 Bb3:.5 G3:1 ', HIGH = 'D4:1 C4:.5 D4:.5 Bb3:1 ';
+  const RUN = 'G4:.5 G4:.5 G4:.5 F4:.5 Eb4:.5 D4:.5 F4:.5 F4:.5 F4:.5 Eb4:.5 D4:.5 C4:.5 Eb4:.5 Eb4:.5 Eb4:.5 D4:.5 C4:.5 Bb3:.5 D4:.5 C4:.5 Bb3:.5 A3:.5 G3:1 ';
+  const SONG = LOW.repeat(8) + HIGH.repeat(4) + RUN + LOW.repeat(4);
+  const BAR = 3, CHORDS = 'Gm Gm/F Eb D '.repeat(5).trim();
+  const ROOT = {'Gm':43, 'Gm/F':41, 'Eb':39, 'D':38}, TRIAD = {'Gm':[62, 67, 70], 'Gm/F':[62, 65, 70], 'Eb':[63, 67, 70], 'D':[62, 66, 69]};
   const EV = []; let b = 0;
-  for(const tok of (VERSE + ' ' + CHORUS).split(/\s+/)){ const [n, d] = tok.split(':'); EV.push({b, k:'m', m:midi(n), d:+d}); b += +d; }
+  for(const tok of SONG.trim().split(/\s+/)){ const [n, d] = tok.split(':'); EV.push({b, k:'m', m:midi(n), d:+d}); b += +d; }
   const LEN = b;
-  CHORDS.split(' ').forEach((c, bar) => { const b0 = bar*4;
-    EV.push({b:b0, k:'b', m:ROOT[c]}, {b:b0 + 2, k:'b', m:ROOT[c] + 7}, {b:b0 + 1, k:'c', c:TRIAD[c]}, {b:b0 + 3, k:'c', c:TRIAD[c]});
-    for(let h = 0; h < 8; h++) EV.push({b:b0 + h/2, k:'j', a:h % 2 ? .5 : 1}); });
+  CHORDS.split(' ').forEach((c, bar) => { const b0 = bar*BAR;
+    EV.push({b:b0, k:'b', m:ROOT[c]}, {b:b0 + 1.5, k:'b', m:ROOT[c] + 7}, {b:b0 + 1, k:'c', c:TRIAD[c]}, {b:b0 + 2, k:'c', c:TRIAD[c]});
+    for(let h = 0; h < 6; h++) EV.push({b:b0 + h/2, k:'j', a:h === 0 ? 1 : h % 2 ? .35 : .6}); });
   EV.sort((x, y) => x.b - y.b);
-  const BEAT = 60/132, RATE = 22050;
+  const BEAT = 60/150, RATE = 22050;
   // the whole song is rendered once into a sound buffer and then loops on the audio thread by itself:
   // a busy game frame can no longer delay or drop notes. Melody and bass are an octave higher than written,
   // so phone speakers (which hardly play low notes) still carry them.
