@@ -1089,7 +1089,8 @@ nav{gap:12px}
       <label class="set"><span class="top">Резкость <output id="oSharp"></output></span><input type="range" id="sSharp" min="1" max="3" step="0.25"></label>
       <label class="chk">Звук <input type="checkbox" id="sSound"></label>
       <label class="chk">Музыка: Щедрик <input type="checkbox" id="sMusic"></label>
-      <label class="chk">Слова песни на экране <input type="checkbox" id="sLyr"></label>
+      <label class="chk">Показывать, кто поёт <input type="checkbox" id="sLyr"></label>
+      <small class="credit" style="display:block;opacity:.6;font-size:11px;line-height:1.35;margin:-2px 0 8px">«Щедрик» (обр. М. Леонтовича) — Державний заслужений Закарпатський народний хор, кер. М. Кречко, 1969. Запис: ЦДАЕА України, Wikimedia Commons, ліцензія CC BY 4.0.</small>
       <label class="set"><span class="top">Громкость музыки <output id="oMvol"></output></span><input type="range" id="sMvol" min="0" max="1" step="0.05"></label>
       <label class="set"><span class="top">Шапка на моём персонаже <small>(купить — в «Магазине»)</small></span><select id="sHat" class="sel">
         <option value="none">Без шапки</option></select></label>
@@ -8261,7 +8262,7 @@ $('sHq').onchange = e => { S.hq = e.target.checked; S.q = 'custom'; S.lowres = f
 $('sSharp').oninput = e => { S.sharp = +e.target.value; S.q = 'custom'; S.lowres = false; applySettings(); };
 $('sSound').onchange = e => { S.sound = e.target.checked; applySettings(); MUSIC.sync(); };
 $('sMusic').onchange = e => { S.music = e.target.checked; applySettings(); MUSIC.sync(); };
-$('sLyr').onchange = e => { S.lyrics = e.target.checked; applySettings(); MUSIC.lyrLoop(); };
+$('sLyr').onchange = e => { S.lyrics = e.target.checked; applySettings(); MUSIC.caption(); };
 $('sMvol').oninput = e => { S.mvol = +e.target.value; applySettings(); MUSIC.sync(); };
 $('sHat').onchange = e => { S.hat = e.target.value; applySettings(); applyHats(); sfx('ui'); };
 $('sRhat').onchange = e => { S.rhat = e.target.checked; applySettings(); applyHats(); };
@@ -8938,7 +8939,7 @@ function audioCtx(){ AC = AC || new (window.AudioContext || window.webkitAudioCo
 for(const ev_ of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev_, () => { if(AC && AC.state !== 'running' && AC.state !== 'closed') try { AC.resume(); } catch(_){} }, {capture:true, passive:true});
 document.addEventListener('visibilitychange', () => { if(!document.hidden && AC && AC.state !== 'running') try { AC.resume(); } catch(_){} });
 
-// ---------- background music: «Щедрик» (folk carol, arranged by M. Leontovych, 1916, public domain): a small synth plays it, a voice sings the words ----------
+// ---------- background music: «Щедрик» (folk carol, arranged by M. Leontovych, 1916): a real choir recording, with a small synth as a fallback ----------
 const MUSIC = (() => {
   const NOTE = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
   const midi = n => 12*(+n.slice(-1) + 1) + NOTE[n[0]] + (n[1] === 'b' ? -1 : n[1] === '#' ? 1 : 0) - 5;     // written in G minor, played in D minor
@@ -9059,55 +9060,40 @@ const MUSIC = (() => {
     const o = wout, s_ = wsrc; wout = null; wsrc = null; if(!o) return;
     o.gain.setTargetAtTime(0, ac.currentTime, .6); setTimeout(() => { try { s_.stop(); } catch(e){} o.disconnect(); }, 3500);
   }
-  let ducked = false, T0 = 0, lyrOn = false, lyrKey = '', vbuf = null, vsrc = null, vg = null, vload = false;
-  function loadVoice(){
-    if(vload) return; vload = true;
-    fetch('sfx/shchedryk.m4a').then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+  // the real recording: «Щедрик», Державний заслужений Закарпатський народний хор, кер. М. Кречко, 1969
+  // (ЦДАЕА України, Wikimedia Commons, CC BY 4.0). The little synth above only plays if the file cannot be loaded.
+  const REC_URL = 'sfx/shchedryk-1969.m4a', REC_CREDIT = '🎵 «Щедрик» — Закарпатський народний хор, 1969';
+  let ducked = false, rbuf = null, rload = false, rfail = false, capT = 0;
+  function loadRec(){
+    if(rload) return; rload = true;
+    fetch(REC_URL).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
       .then(a => new Promise((ok, no) => (ac || audioCtx()).decodeAudioData(a, ok, no)))
-      .then(b => { vbuf = b; vOn(); }).catch(() => { vload = false; });
+      .then(b => { rbuf = b; sync(); }).catch(() => { rfail = true; sync(); });
   }
-  function vOn(){
-    if(!vbuf || !src || vsrc || !out) return;
-    const L = LEN*BEAT, now = ac.currentTime + .05;
-    vg = ac.createGain(); vg.gain.value = .62; vg.connect(out);
-    vsrc = ac.createBufferSource(); vsrc.buffer = vbuf; vsrc.loop = true; vsrc.loopStart = 0; vsrc.loopEnd = Math.min(L, vbuf.duration); vsrc.connect(vg);
-    vsrc.start(now, (((now - T0) % L) + L) % L);
-  }
-  // the words along the top of the screen, a syllable lights up when it is sung
-  function lyrLoop(){
-    if(lyrOn) return; lyrOn = true;
+  // who sings: shown for a few seconds each time the song starts again
+  function caption(){
+    clearTimeout(capT);
     const el = document.getElementById('songLyr');
-    const step = () => {
-      if(!src || ducked || S.lyrics === false){ el.classList.remove('on'); lyrKey = ''; lyrOn = false; return; }
-      const beat = (((ac.currentTime - T0)/BEAT) % LEN + LEN) % LEN;
-      let L = null; for(const x of LINES) if(beat >= x.b0 - .75 && beat < x.b1 + .25) L = x;
-      if(!L){ el.classList.remove('on'); lyrKey = ''; }
-      else {
-        if(lyrKey !== L.li + ''){ lyrKey = L.li + ''; let i = 0;
-          el.innerHTML = SYL[L.li].map(w => '<span class="w">' + w.map(sy => '<i data-i="' + (i++) + '">' + sy.replace(/[<&]/g, '').replace('_', ' ') + '</i>').join('') + '</span>').join(' '); }
-        el.querySelectorAll('i').forEach(x => x.classList.toggle('lit', beat >= L.at[+x.dataset.i] - .05));
-        el.classList.add('on');
-      }
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
+    if(!src || ducked || S.lyrics === false || !rbuf){ el.classList.remove('on'); return; }
+    el.textContent = REC_CREDIT; el.classList.add('on');
+    capT = setTimeout(() => { el.classList.remove('on'); capT = setTimeout(caption, Math.max(5, rbuf.duration - 7)*1000); }, 7000);
   }
   const vol = () => ducked ? 0 : .9*(+S.mvol || 0);
   function on(){
     ac = audioCtx();
     out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); out.gain.setTargetAtTime(vol(), ac.currentTime, .4);
-    src = ac.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(out); T0 = ac.currentTime + .05; src.start(T0);
-    lyrLoop(); if(vbuf) vOn(); else loadVoice();
+    src = ac.createBufferSource(); src.buffer = rbuf || buf; src.loop = true; src.connect(out); src.start(ac.currentTime + .05);
+    caption();
   }
   function off(){
-    const o = out, s_ = src, v_ = vsrc; out = null; src = null; vsrc = null; if(!o) return;
-    o.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { try { s_.stop(); } catch(e){} try { v_ && v_.stop(); } catch(e){} o.disconnect(); }, 900);
+    const o = out, s_ = src; out = null; src = null; caption(); if(!o) return;
+    o.gain.setTargetAtTime(0, ac.currentTime, .15); setTimeout(() => { try { s_.stop(); } catch(e){} o.disconnect(); }, 900);
   }
   function sync(){
     const all = armed && S.sound && S.music && +S.mvol > 0 && !document.hidden, want = all && mode === 'peace', ww = all && mode === 'war';
-    if(want && !buf) render();
+    if(want && !rbuf && !buf){ if(rfail) render(); else loadRec(); }
     if(ww && !wbuf) renderWar();
-    if(want && !src) on(); else if(!want && src) off();
+    if(want && !src && (rbuf || buf)) on(); else if(!want && src) off();
     else if(want && out) out.gain.setTargetAtTime(vol(), ac.currentTime, .1);
     if(ww && !wsrc) won(); else if(!ww && wsrc) woff();
     else if(ww && wout) wout.gain.setTargetAtTime(vol(), ac.currentTime, .1);
@@ -9118,9 +9104,9 @@ const MUSIC = (() => {
   addEventListener('pointerdown', arm, true); addEventListener('keydown', arm, true);
   document.addEventListener('visibilitychange', sync);
   // quiet for a moment (the death screen), then back
-  const duck = v => { ducked = !!v; for(const o of [out, wout]) if(o) o.gain.setTargetAtTime(vol(), ac.currentTime, v ? .25 : 1.2); if(!v && src) lyrLoop(); };
+  const duck = v => { ducked = !!v; for(const o of [out, wout]) if(o) o.gain.setTargetAtTime(vol(), ac.currentTime, v ? .25 : 1.2); caption(); };
   const setMode = m => { if(m === mode) return; mode = m; sync(); };
-  return {sync, duck, setMode, lyrLoop, get voice(){ return vbuf ? +vbuf.duration.toFixed(3) + (vsrc ? ' on' : ' off') : 'none'; }, get mode(){ return mode; }, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length, lines:LINES.length};
+  return {sync, duck, setMode, caption, get rec(){ return rbuf ? +rbuf.duration.toFixed(2) : rfail ? 'failed' : 'none'; }, get mode(){ return mode; }, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length, lines:LINES.length};
 })();
 function voiceSend(){
   const n = VOICE.acc.length; if(!n) return;
