@@ -1071,6 +1071,9 @@ nav{gap:12px}
         <kbd>ЛКМ</kbd><span>поставить (тратит ресурсы); держите и ведите прицелом — ровный ряд на одной высоте. Стоя на башне, стройте прямо со своего этажа</span>
         <kbd>ПКМ / X</kbd><span>разобрать (половина ресурсов назад)</span>
         <kbd>F</kbd><span>починить стену под прицелом</span>
+        <span class="sep">Лопата и мешок (K)</span>
+        <kbd>ЛКМ</kbd><span>копнуть горсть земли в мешок (в мешке 40 горстей); держите — копать подряд</span>
+        <kbd>ПКМ / F</kbd><span>насыпать ком земли (5 горстей): поперёк взгляда, в одно место — выше. Земляной вал держит роботов и пули</span>
         <span class="sep">Шахед (F у станции)</span>
         <kbd>W / S</kbd><span>газ: быстрее / медленнее — медленно легче пролететь в щель</span>
         <kbd>F / Q</kbd><span>сальто назад</span>
@@ -1294,7 +1297,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-25c';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-25d';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1887,6 +1890,32 @@ const WT = [
   WT.push({name:'Лестница', L:4, H:3, T:4, hp:380, cost:30, icon:'flight', kind:'flight', cell:true, geo:mergeParts(p),
     mat:new THREE.MeshStandardMaterial({map:TEX.wood, vertexColors:true, roughness:.8, metalness:.1})});
 }
+// ---- an earth bank: lumps of earth poured out of the sack. Never two alike: a few lumpy shapes, picked by the spot
+const EARTH = (() => {
+  const geos = [], H = .75, L = 1.6, T = 1.2;
+  const hash = (x, y, z) => { const v = Math.sin(x*12.9898 + y*78.233 + z*37.719)*43758.5453; return v - Math.floor(v); };
+  for(let k = 0; k < 6; k++){
+    const g = new THREE.SphereGeometry(1, 22, 14), p = g.attributes.position, col = [];
+    for(let i = 0; i < p.count; i++){
+      let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const n = .92 + .1*Math.sin(x*3.7 + k*1.9)*Math.cos(z*3.1 - k*1.3) + .05*Math.sin(y*5 + x*2 + k) + .035*hash(Math.round(x*12) + k*7, Math.round(y*12), Math.round(z*12));
+      x *= n; z *= n; y *= n;
+      y = y < 0 ? y*.08 : Math.pow(y, .8)*(1 + .15*Math.sin(x*3 + k*2));          // flat underneath, a rounded heap on top
+      p.setXYZ(i, x*L*.62, y*H*1.05, z*T*.62);
+      const c = new THREE.Color(0x6b5038).multiplyScalar(.72 + .45*hash(Math.round(x*9) + k, Math.round(y*9), Math.round(z*9)) + y*.15);
+      if(hash(Math.round(x*23), Math.round(y*23) + k, Math.round(z*23)) > .9) c.setHex(0x8f8574);        // a stone in the earth
+      col.push(c.r, c.g, c.b);
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); geos.push(g);
+  }
+  const tex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7a5e44'; g.fillRect(0, 0, w, h);
+    for(let i = 0; i < 60; i++){ g.fillStyle = `rgba(${rnd() < .5 ? '50,36,24' : '140,112,84'},${rr(.2, .45)})`; g.beginPath(); g.ellipse(rnd()*w, rnd()*h, rr(3, 14), rr(2, 8), rnd()*3, 0, 7); g.fill(); }
+    speckle(g, w, h, 5000, ['rgba(35,25,16,.5)', 'rgba(160,135,100,.4)', 'rgba(90,70,50,.5)'], 2); });
+  const mat = new THREE.MeshStandardMaterial({map:tex, vertexColors:true, roughness:1, metalness:0});
+  return {geos, mat, hash, H, L, T};
+})();
+WT.push({name:'Насыпь', L:EARTH.L, H:EARTH.H, T:EARTH.T, hp:240, cost:0, icon:'bags', kind:'earth', geo:EARTH.geos[0], mat:EARTH.mat});
+const EARTH_T = WT.length - 1;
 // ---- New Year: every wall wears a cap of snow and a garland of lights on both sides (concrete, metal and the door
 // also a wreath); a column gets the garland wound round it. Two sets of bulbs twinkle in turn (WXMAS.tick)
 const WXMAS = (() => {
@@ -5443,6 +5472,7 @@ function keyAction(code){
   const e = {code};
   if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|KeyK|Digit\d|Minus|Equal)$/.test(e.code)) return;
   if(SH_FPV && (e.code === 'KeyF' || e.code === 'KeyX' || e.code === 'KeyQ')){ shahedTrick(e.code === 'KeyX' ? 'spin' : 'flip'); return; }
+  if(DIGM && !build && e.code === 'KeyF'){ SHOVEL.pour(); return; }
   if(e.code === 'KeyB'){ setBuild(!build); }
   else if(e.code === 'KeyR'){ if(build){ rot = ['stairs', 'ramp', 'flight'].includes(WT[sel].kind) ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
   else if(/^(Digit[0-9]|Minus|Equal)$/.test(e.code)){ const i = e.code === 'Equal' ? 11 : e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : +e.code[5] - 1; if(i < BAR_ORDER.length){ sel = BAR_ORDER[i]; if(!build) setBuild(true); renderBar(); sfx('tick'); } }
@@ -5488,6 +5518,7 @@ document.addEventListener('mousedown', e => {
   if(NET.hub && e.button === 0){ const q = aimedPeer(); if(q){ peerCard(q); return; } }
   if(e.button === 0){ if(build){ BHOLD.on = true; BHOLD.last = ''; BHOLD.lk = null; placeWall(); } else firing = true; }
   if(e.button === 2 && build) removeAim();
+  if(e.button === 2 && DIGM && !build) SHOVEL.pour();
 });
 document.addEventListener('mouseup', e => { if(e.button === 0){ firing = false; BHOLD.on = false; } });
 document.addEventListener('contextmenu', e => e.preventDefault());
@@ -5637,6 +5668,7 @@ if(TOUCH){
     let use = '', fix = '', scrap = '', fixB = '', scrapB = '';
     if(state === 'play' && P.dead <= 0 && !build){
       if(SH_FPV){ use = 'Взорвать'; fix = 'трюк'; fixB = 'Сальто'; scrap = 'трюк'; scrapB = 'Вертушка'; }
+      else if(DIGM){ fix = 'мешок ' + SHOVEL.bag + '/' + SHOVEL.MAX; fixB = 'Насыпать'; }
       else if(P.repair) use = 'Отмена';
       else if(DRIVE) use = 'Выйти';
       else if(PILOT) use = 'Вылезти';
@@ -5814,7 +5846,8 @@ function addWall(t, x, y, z, r, hp){
     const lid = new THREE.Mesh(HATCH_LID.geo, HATCH_LID.mat); lid.castShadow = lid.receiveShadow = true; pivot.add(lid);
     lid.userData.built = b; rayTargets.push(lid); b.parts.push(lid); b.pivot = pivot;
   } else if(!w.wire) COLS.push(col);                            // wire is not solid: you walk into it and it slows you
-  WXMAS.dress(t, m);
+  if(w.kind === 'earth'){ const h = EARTH.hash(x, y, z); m.geometry = EARTH.geos[(h*6) | 0]; m.rotation.y += (h - .5)*.5; m.scale.set(.9 + h*.25, .9 + EARTH.hash(z, x, y)*.25, .9 + EARTH.hash(y, z, x)*.2); }
+  else WXMAS.dress(t, m);
   b.id = ++WALL_ID; m.userData.built = b; built.push(b); rayTargets.push(m); if(b.hp < b.max) tintWall(b); return b;
 }
 function dropWall(b){
@@ -6002,8 +6035,9 @@ function updateGhost(){
       else { const a = null, w = nearWreck(), h = w ? null : nearHatch(), n = w || h ? null : nearSlot();
         t = h ? (h.open ? 'E — закрыть люк' + (onLadder(P.pos) ? ' · вперёд или пробел — лезть' : '') : 'E — открыть люк') : a ? `E — залезть в робота: ${tname(a.T)}` : w ? (allies.length >= ALLY_MAX ? `${tname(w.T)}: починить нельзя — союзников уже ${allies.length}, это предел` : `F — починить: ${tname(w.T)} (⚙ ${repairCost(w)}) — потом в него можно залезть`) : n ? (n.dyn ? `E — надеть костюм: ${CHARS[n.i].name}` : `E — пересесть: ${CHARS[n.i].name}`) : ''; }
     }
-    if(DIGM){ digShowAim(); if(!P.repair) t = DIG.why || 'ЛКМ — копать · держать — подряд · K — к оружию'; }
-    else if(DIG.box) DIG.box.visible = false;
+    if(DIGM){ SHOVEL.show(); if(!P.repair) t = SHOVEL.why || `Мешок: ${SHOVEL.bag}/${SHOVEL.MAX} · ЛКМ — копнуть · ПКМ или F — насыпать`; }
+    else SHOVEL.hide();
+    if(DIG.box) DIG.box.visible = false;
     if(TOUCH && !P.repair && !DIGM) t = '';     // on a phone the yellow buttons say it
     if($('tip').textContent !== t) $('tip').textContent = t;
     return;
@@ -6098,11 +6132,14 @@ function setDig(on){
   if(on && (NET.hub || DRIVE || PILOT || P.dead > 0)) return;
   setBuild(false); DIGM = on; firing = false; aimWall = null;
   if(on){ $('mode').classList.add('build'); $('modeName').textContent = 'КОПАТЬ';
-    $('hint').innerHTML = '<kbd>ЛКМ</kbd> копать · держать — копать подряд<br><kbd>K</kbd> к оружию · <kbd>B</kbd> строить (колонны — <kbd>=</kbd>)'; }
+    $('hint').innerHTML = '<kbd>ЛКМ</kbd> копнуть горсть в мешок · держать — подряд<br><kbd>ПКМ</kbd> / <kbd>F</kbd> насыпать землю (5 горстей) · <kbd>K</kbd> к оружию'; }
   else if(DIG.box) DIG.box.visible = false;
   sfx('tick'); touchLabels();
 }
 function digAction(hold){
+  return SHOVEL.dig(hold);
+}
+function digActionOld(hold){
   if(DIG.cd > 0 || P.dead > 0 || DRIVE || NET.hub) return;
   const err = m => { if(!hold || time - (DIG.errT || 0) > 1.5){ DIG.errT = time; toast(m, true); sfx('err'); } DIG.cd = .3; };
   const a = digAim();
@@ -6224,7 +6261,141 @@ function digBury(){
   P.pos.y = digFloor(P.pos.x, P.pos.z, 99); P.vel.set(0, 0, 0); heroGroup.position.copy(P.pos);
   damagePlayer(45); toast('Вас завалило землёй!', true);
 }
+// ---------- the shovel and the sack: each stroke takes a small handful of earth into the sack, leaving a little pit in the
+// ground (pits next to each other run into one); from the sack the earth is poured out as lumpy banks that stop robots and bullets ----------
+const SHOVEL = (() => {
+  const MAX = 40, COST = 5, REACH = 5.5, pits = [], PIT_MAX = 160;
+  const S_ = {bag:Math.min(MAX, +store.get(KEY + '.bag') || 0), why:'', cd:0, MAX};
+  // a pit: dark earth in the middle, a rim of thrown-out earth round it, fading into the trodden snow
+  const pitGeo = (() => {
+    const N = 18, pos = [0, .03, 0], col = [.17, .12, .08], idx = [];
+    const rings = [[.55, .035, [.27, .2, .13]], [1, .06, [.42, .32, .22]], [1.35, .02, [.7, .66, .6]]];
+    for(const [r, y, c] of rings) for(let i = 0; i < N; i++){ const a = i/N*Math.PI*2, w = 1 + .16*Math.sin(a*3 + r*5) + .08*Math.cos(a*5); pos.push(Math.cos(a)*r*w, y, Math.sin(a)*r*w); col.push(...c); }
+    for(let i = 0; i < N; i++){ const n = (i + 1) % N; idx.push(0, 1 + n, 1 + i);
+      for(let k = 0; k < 2; k++){ const a = 1 + k*N, b = 1 + (k + 1)*N; idx.push(a + i, a + n, b + n, a + i, b + n, b + i); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals(); return g;
+  })();
+  const pitMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:1, metalness:0, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2});
+  pitMat.defines = {NOSNOW:'', NODIG:''};
+  function addPit(x, z, s, save){
+    let p = pits.find(q => Math.hypot(q.x - x, q.z - z) < q.s*.55);
+    if(p){ p.s = Math.min(1.9, p.s + s*.18); p.n++; }
+    else { const m = new THREE.Mesh(pitGeo, pitMat); m.rotation.y = rnd()*6.28; m.receiveShadow = true; m.renderOrder = 1; scene.add(m);
+      p = {x, z, s, n:1, m}; pits.push(p); if(pits.length > PIT_MAX){ const o = pits.shift(); scene.remove(o.m); } }
+    p.m.position.set(p.x + WOX, .005 + (pits.indexOf(p) % 7)*.0015, p.z + WOZ); p.m.scale.set(p.s, 1 + Math.min(p.n, 6)*.15, p.s);
+    if(save) savePits();
+  }
+  let pitT = 0;
+  const savePits = () => { if(NET.on) return; clearTimeout(pitT); pitT = setTimeout(() => store.set(KEY + '.pits', pits.map(p => [+p.x.toFixed(2), +p.z.toFixed(2), +p.s.toFixed(2)])), 400); };
+  const saveBag = () => store.set(KEY + '.bag', S_.bag);
+  { const l = store.get(KEY + '.pits'); if(Array.isArray(l)) for(const [x, z, s] of l.slice(-PIT_MAX)) if(isFinite(x) && isFinite(z) && isFinite(s)) addPit(x, z, s, false); }
+
+  // where the crosshair meets the world: the ground, a bank of earth, or something else
+  const ray = new THREE.Raycaster(), V = new THREE.Vector3();
+  function look(){
+    ray.setFromCamera(CENTER, camera); ray.near = 0; ray.far = rig.camDist + 9;
+    for(const h of ray.intersectObjects(rayTargets, false)){
+      const hb = h.object.userData.built;
+      if(hb && WT[hb.t].kind === 'column') continue;
+      const n = h.face ? V.copy(h.face.normal).transformDirection(h.object.matrixWorld).clone() : new THREE.Vector3(0, 1, 0);
+      const p = h.point.clone(); p.x -= WOX; p.z -= WOZ;
+      return {p, n, b:hb || null, ground:!hb && !h.object.userData.dig && p.y > -.12 && p.y < .2};
+    }
+    return null;
+  }
+  const far = p => Math.hypot(p.x - P.pos.x, p.z - P.pos.z) > Math.max(REACH, rig.h*1.6) || Math.abs(p.y - P.pos.y) > 3.5;
+  function digWhyAt(h){
+    if(!h) return 'Наведите лопату на землю';
+    if(far(h.p)) return 'Слишком далеко: подойдите ближе';
+    if(h.b && WT[h.b.t].kind !== 'earth') return 'Это не земля';
+    if(!h.b && !h.ground) return 'Наведите лопату на землю';
+    if(S_.bag >= MAX) return 'Мешок полон: насыпьте землю (ПКМ или F)';
+    if(!h.b && (inBox(h.p, HQ) || inBox(h.p, BHQ))) return 'У штаба не копают';
+    return '';
+  }
+  const inBox = (p, B) => B && p.x > B.x0 && p.x < B.x1 && p.z > B.z0 && p.z < B.z1;
+  // where a lump would go: across the look like a wall; on top of the lump it lands on, so pouring in one spot builds up
+  function pourAt(h){
+    if(!h) return {why:'Наведите на землю, куда насыпать'};
+    const cd = camera.getWorldDirection(AIM_DIR), r = Math.abs(cd.x) > Math.abs(cd.z) ? 1 : 0;
+    const q = h.p.clone(); if(h.n.y < .5) q.addScaledVector(h.n, .55);
+    { const dx = q.x - P.pos.x, dz = q.z - P.pos.z, d = Math.hypot(dx, dz), want = P.r + 1.05; if(d < want){ const l = Math.hypot(cd.x, cd.z) || 1; q.x = P.pos.x + cd.x/l*want; q.z = P.pos.z + cd.z/l*want; } }     // not on your own feet
+    const x = Math.round(q.x*2)/2, z = Math.round(q.z*2)/2;
+    if(far(q)) return {why:'Слишком далеко: подойдите ближе'};
+    if(S_.bag < COST) return {why:`В мешке мало земли: ${S_.bag} из ${COST}. Копайте (ЛКМ)`};
+    const f = footprint(EARTH_T, x, z, r), core = {x0:f.x0 + .3, x1:f.x1 - .3, z0:f.z0 + .3, z1:f.z1 - .3};
+    let y = 0;
+    for(let pass = 0; pass < 6; pass++){
+      let moved = false;
+      for(const b of built){ if(WT[b.t].wire || b.dead) continue;
+        if(b.col.y0 < y + EARTH.H - .05 && b.col.y1 > y + .05 && overlap2(core, b.col)){
+          if(WT[b.t].kind !== 'earth' && b.col.y1 > q.y + .5) return {x, y, z, r, why:'Мешает постройка'};
+          y = b.col.y1; moved = true; }
+      }
+      if(!moved) break;
+    }
+    if(y > 1.6) return {x, y, z, r, why:'Выше не насыпать: земля осыпается'};
+    for(const c of COLS){ if(c.built || c.item) continue; if(c.y0 < y + EARTH.H && c.y1 > y + .05 && overlap2(core, c)) return {x, y, z, r, why:'Мешает здание'}; }
+    if(P.pos.y < y + EARTH.H && P.pos.y + P.h > y){ const cx = clamp(P.pos.x, f.x0, f.x1), cz = clamp(P.pos.z, f.z0, f.z1); if(Math.hypot(P.pos.x - cx, P.pos.z - cz) < P.r - .05) return {x, y, z, r, why:'Вы стоите на этом месте'}; }
+    return {x, y, z, r, why:''};
+  }
+  // the marker of the next stroke and the shape of the next lump
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.32, .42, 24).rotateX(-HALF_PI), new THREE.MeshBasicMaterial({color:0xffd27a, transparent:true, opacity:.8, depthTest:false}));
+  ring.renderOrder = 4; ring.visible = false; scene.add(ring);
+  const gMat = new THREE.MeshBasicMaterial({color:0x7dff6a, transparent:true, opacity:.28, depthWrite:false});
+  const ghost = new THREE.Mesh(EARTH.geos[0], gMat); ghost.visible = false; ghost.renderOrder = 3; scene.add(ghost);
+  // the sack on the back: it fills out as the earth goes in
+  const sackGeo = (() => { const g = new THREE.SphereGeometry(1, 12, 9), p = g.attributes.position;
+    for(let i = 0; i < p.count; i++){ const y = p.getY(i); p.setXYZ(i, p.getX(i)*(1 - Math.max(0, y)*.35), y < 0 ? y*.8 : y*1.2, p.getZ(i)*.75*(1 - Math.max(0, y)*.35)); }
+    g.computeVertexNormals(); return g; })();
+  const sack = new THREE.Mesh(sackGeo, new THREE.MeshStandardMaterial({color:0x9c8458, roughness:1})); sack.castShadow = true; heroGroup.add(sack);
+  const tie = new THREE.Mesh(new THREE.CylinderGeometry(.05, .09, .12, 8), new THREE.MeshStandardMaterial({color:0x5a4a32, roughness:1})); tie.position.y = 1.15; sack.add(tie);
+  function sackPose(){
+    const R = rig, k = S_.bag/MAX, on = S_.bag > 0 && !(S.fp && !DRIVE) && !DRIVE && !PILOT && !!R;
+    sack.visible = on; if(!on) return;
+    const s = R.h*(.07 + .06*k);
+    sack.scale.set(s, s*(.8 + .3*k), s); sack.position.set(R.h*.05, R.h*.5, -(R.r || .45)*.75 - s*.5); sack.rotation.set(-.15, 0, .1);
+  }
+  function dig(hold){
+    if(S_.cd > 0 || P.dead > 0 || DRIVE || NET.hub) return;
+    const h = look(), why = digWhyAt(h);
+    if(why){ if(!hold || time - (S_.errT || 0) > 1.5){ S_.errT = time; toast(why, true); sfx('err'); } S_.cd = .3; return; }
+    S_.cd = .42; P.place = 1; P.dig = 1;
+    const p = h.p;
+    if(h.b){     // digging into a bank takes it apart, a lump at a time (some earth is lost)
+      const b = h.b; S_.bag = Math.min(MAX, S_.bag + COST - 1);
+      if(NET.guest) netSend({t:'unbuild', id:b.id}); else { dropWall(b); collapse(); saveWalls(); }
+    } else { S_.bag++; addPit(p.x, p.z, .5, true); }
+    saveBag();
+    emit(PUFF, p.x, p.y + .2, p.z, 4, 0x6b5440, 1.2, .7, -0.4, .4); emit(SPARK, p.x, p.y + .15, p.z, 12, 0x5a4532, 3.2, .55);
+    sfxAt('stomp', p); if(S_.bag === MAX) toast('Мешок полон! Насыпьте землю: ПКМ или F');
+    touchCtxKick();
+  }
+  function pour(){
+    if(S_.cd > 0 || P.dead > 0 || DRIVE || NET.hub) return;
+    const a = pourAt(look());
+    if(a.why){ toast(a.why, true); sfx('err'); S_.cd = .25; return; }
+    S_.cd = .5; P.place = 1; S_.bag -= COST; saveBag();
+    if(NET.guest) netSend({t:'place', a:[EARTH_T, a.x, a.y, a.z, a.r]});
+    else { addWall(EARTH_T, a.x, a.y, a.z, a.r); saveWalls(); }
+    emit(PUFF, a.x, a.y + .4, a.z, 10, 0x7a6248, 2, 1, -0.3, .6); emit(SPARK, a.x, a.y + .7, a.z, 18, 0x5a4532, 3, .6);
+    sfxAt('place', {x:a.x, z:a.z}); touchCtxKick();
+  }
+  const touchCtxKick = () => { try { touchCtx(); } catch(e){} };
+  function show(){
+    const h = look(); S_.why = '';
+    const dw = digWhyAt(h), pa = S_.bag >= COST ? pourAt(h) : null;
+    ring.visible = !!h && !dw; if(ring.visible) ring.position.set(h.p.x + WOX, h.p.y + .03, h.p.z + WOZ);
+    ghost.visible = !!pa && pa.x !== undefined; if(ghost.visible){ ghost.position.set(pa.x + WOX, pa.y + .01, pa.z + WOZ); ghost.rotation.y = pa.r ? HALF_PI : 0; gMat.color.setHex(pa.why ? 0xff4a3a : 0x7dff6a); }
+    if(dw && (!pa || pa.why)) S_.why = `Мешок: ${S_.bag}/${MAX} · ` + (pa && pa.why && S_.bag >= COST ? pa.why : dw);
+  }
+  function hide(){ ring.visible = ghost.visible = false; }
+  function tick(dt){ S_.cd = Math.max(0, S_.cd - dt); sackPose(); }
+  return Object.assign(S_, {dig, pour, show, hide, tick, pits});
+})();
 function digTick(dt){
+  SHOVEL.tick(dt);
   if(DIG.dirty) digBuild();
   DIG.cd = Math.max(0, DIG.cd - dt); P.dig = Math.max(0, (P.dig || 0) - dt*2.6);
   if(DIGM && (DRIVE || PILOT || P.dead > 0 || NET.hub || build)){ if(build) DIGM = false; else setDig(false); }
