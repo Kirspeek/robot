@@ -956,6 +956,17 @@ body.tod-night .rmenu{background:#262c55;color:#e4e7f8}
 body.tod-night .worldbar{background:rgba(150,170,110,.16);color:#dfe6cf;border-color:rgba(200,220,160,.12)}
 body.tod-night .worldbar small{color:#cdbf7a}
 body.tod-dusk .worldbar{background:rgba(240,235,215,.55)}
+
+.nban{position:fixed;left:50%;top:10px;z-index:9999;display:flex;gap:10px;align-items:center;max-width:min(420px,94vw);width:max-content;padding:10px 16px 10px 12px;border-radius:18px;background:var(--surf2,#fff);color:var(--tx,#222);box-shadow:0 10px 34px rgba(0,0,0,.22);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);transform:translate(-50%,-140%);transition:transform .35s cubic-bezier(.2,.9,.3,1.2);cursor:pointer}
+.nban.on{transform:translate(-50%,0)}
+.nban .nbi{font-size:26px;line-height:1}
+.nban b{display:block;font-size:14px}.nban small{display:block;font-size:13px;opacity:.8;max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.tod-night .nban{background:#2b3160;color:#e4e7f8}
+.nask{margin:6px 10px 8px;padding:12px 14px;border-radius:16px;background:var(--surf2,#fff);color:var(--tx,#222);box-shadow:0 4px 18px rgba(0,0,0,.08)}
+.nask b{display:block;font-size:15px}.nask small{display:block;opacity:.75;margin:3px 0 8px;font-size:13px}
+.nask button{border:0;border-radius:12px;padding:7px 14px;margin-right:6px;font:inherit;font-weight:700;cursor:pointer;background:var(--acc,#7c5cff);color:#fff}
+.nask .nno{background:transparent;color:inherit;opacity:.7}
+body.tod-night .nask{background:#2b3160;color:#e4e7f8}
 </style>
 </head>
 <body>
@@ -1589,11 +1600,58 @@ async function gotMsg(fid, o, fromMailbox){
   syncSoon(fid);
 }
 function preview(m){ return m.kind === 'text' ? m.text : m.kind === 'sticker' ? '🎨 Стикер' : m.kind === 'voice' ? '🎤 Голосовое' : m.kind === 'gif' ? '🎞 Гифка' : m.kind === 'scene' ? '🎞 Гифка' : m.kind === 'image' ? '🖼 Фото' : ''; }
+// ---- notifications: a new message in a chat that is not open. In the app — a card slides down from the top (tap — open the chat);
+// the app in the background — a system notification (through the service worker: phones allow only that kind); always —
+// the number of unread in the tab's title and on the app's icon
+let NREG = null;
+if('serviceWorker' in navigator) navigator.serviceWorker.ready.then(r => { NREG = r; }).catch(() => {});
+function notifyText(f, m){
+  const g = isGrp(f.id) ? GR[f.id] : null;
+  const who = g && m.from ? ((g.members && g.members[m.from] && g.members[m.from].name) || (FR[m.from] && FR[m.from].name) || '') : '';
+  return {title:g ? (g.chan ? '📢 ' : '👥 ') + g.name : f.name, body:(who ? who + ': ' : '') + String(preview(m) || '').slice(0, 140)};
+}
 function notify(f, m){
-  ping();
-  if(document.hidden && 'Notification' in window && Notification.permission === 'granted'){
-    try { new Notification(f.name, {body:preview(m), icon:'icon.svg', tag:f.id}); } catch(e){}
+  ping(); try { if(navigator.vibrate) navigator.vibrate(70); } catch(e){}
+  const {title, body} = notifyText(f, m);
+  if(!document.hidden) nBanner(f.id, title, body);
+  else if('Notification' in window && Notification.permission === 'granted'){
+    const opt = {body, icon:'icon-192.png', badge:'icon-192.png', tag:f.id, renotify:true, data:{id:f.id}};
+    const plain = () => { try { const n = new Notification(title, opt); n.onclick = () => { window.focus(); openChat(f.id); n.close(); }; } catch(e){} };
+    if(NREG) NREG.showNotification(title, opt).catch(plain); else plain();
   }
+  nBadge();
+}
+let NBT = 0;
+function nBanner(id, title, body){
+  let el = $('#nban');
+  if(!el){ el = document.createElement('div'); el.id = 'nban'; el.className = 'nban'; el.innerHTML = '<span class="nbi">💬</span><div><b></b><small></small></div>'; document.body.appendChild(el);
+    el.onclick = () => { el.classList.remove('on'); if(el.dataset.id) openChat(el.dataset.id); };
+    let y0 = null; el.addEventListener('touchstart', e => { y0 = e.touches[0].clientY; }, {passive:true});
+    el.addEventListener('touchmove', e => { if(y0 !== null && e.touches[0].clientY < y0 - 25){ el.classList.remove('on'); y0 = null; } }, {passive:true}); }
+  el.dataset.id = id; el.querySelector('b').textContent = title; el.querySelector('small').textContent = body;
+  const it = isGrp(id) ? GR[id] : FR[id]; el.querySelector('.nbi').textContent = it && it.ava && !it.img ? it.ava : isGrp(id) ? '👥' : '💬';
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  clearTimeout(NBT); NBT = setTimeout(() => el.classList.remove('on'), 4500);
+}
+function nBadge(){
+  let n = 0; for(const id in FR) n += FR[id].unread || 0; for(const id in GR) if(!isWorld(id)) n += GR[id].unread || 0;
+  const t = (n ? `(${n > 99 ? '99+' : n}) ` : '') + 'Братский чат'; if(document.title !== t) document.title = t;
+  try { if(navigator.setAppBadge){ if(n) navigator.setAppBadge(n).catch(() => {}); else navigator.clearAppBadge().catch(() => {}); } } catch(e){}
+}
+// the card «turn notifications on» at the top of the list, until it is answered
+function nAsk(){
+  const list = $('#list'); if(!list || $('#nask')) return;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), alone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let html = '';
+  if('Notification' in window){
+    if(Notification.permission === 'default' && !LS.get('nask.no')) html = '<b>🔔 Включи уведомления</b><small>Узнаешь, когда тебе написали, даже если чат свёрнут</small><div><button class="nyes">Включить</button><button class="nno">Не сейчас</button></div>';
+    else if(Notification.permission === 'denied' && !LS.get('nask.den')) html = '<b>🔕 Уведомления выключены</b><small>Разреши их в настройках браузера: значок 🔒 слева от адреса → Уведомления → Разрешить</small><div><button class="nno">Понятно</button></div>';
+  } else if(ios && !alone && !LS.get('nask.ios')) html = '<b>🔔 Уведомления на iPhone</b><small>Нажми «Поделиться» → «На экран Домой» и открывай чат с иконки — тогда придут уведомления</small><div><button class="nno">Понятно</button></div>';
+  if(!html) return;
+  const el = document.createElement('div'); el.id = 'nask'; el.className = 'nask'; el.innerHTML = html; list.parentNode.insertBefore(el, list);
+  const yes = el.querySelector('.nyes');
+  if(yes) yes.onclick = () => Notification.requestPermission().then(p => { el.remove(); if(p === 'granted'){ toast('🔔 Уведомления включены'); if(NREG) NREG.showNotification('Братский чат', {body:'Так будут приходить новые сообщения', icon:'icon-192.png', tag:'hello'}).catch(() => {}); } else nAsk(); }).catch(() => el.remove());
+  el.querySelector('.nno').onclick = () => { el.remove(); LS.set('Notification' in window ? (Notification.permission === 'denied' ? 'nask.den' : 'nask.no') : 'nask.ios', 1); };
 }
 
 // ============================================================ sending
@@ -1643,6 +1701,7 @@ const myLink = () => location.origin + location.pathname + '?add=' + ME.id + '&n
 // ============================================================ UI: list, chat
 function renderProfile(){ $('#profileBtn').innerHTML = `${avaHTML(ME)}<span>Профиль</span>`; $('#profileBtn').title = ME.name + ' · ' + myCode(); }
 function renderList(){
+  nBadge();
   const ids = [...Object.keys(FR), ...Object.keys(GR).map(g => 'g:' + g)].filter(searchMatch).sort((a, b) => (SEARCH.q ? 0 : isWorld(b) - isWorld(a)) || lastTs(b) - lastTs(a));
   const extra = searchExtra();
   if(!ids.length && !extra){ $('#list').innerHTML = SEARCH.q ? `<div class="empty">Ничего не нашлось 🤷</div>` : `<div class="empty">Пока нет друзей.<br>Нажми ＋ наверху и скажи другу свой ID.</div>`; return; }
@@ -2372,7 +2431,10 @@ async function boot(){
   if(window.mqtt) connect(); else toast('Не загрузился модуль связи. Проверьте интернет');
   setNet();
   // ask once for notifications, on the first tap anywhere
-  if('Notification' in window && Notification.permission === 'default') addEventListener('pointerdown', () => Notification.requestPermission().catch(() => {}), {once:true});
+  nAsk();
+  // a tap on a system notification: the service worker asks this page to open that chat
+  if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const d = e.data || {}; if(d.t === 'open' && d.id && (FR[d.id] || GR[d.id])) openChat(d.id); });
+  { const oid = q.get('open'); if(oid && (FR[oid] || GR[oid])) openChat(oid); }
   // a new day may start while the app is open
   let d0 = today(); setInterval(() => { if(today() !== d0){ d0 = today(); renderList(); if(CUR){ renderHead(); applyFx(); } } }, 60000);
 }
