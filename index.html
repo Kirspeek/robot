@@ -1290,7 +1290,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-25a';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-25b';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -11012,6 +11012,89 @@ function arTick(dt){
   }
   arDraw(dt); arZones(dt); arHudTick();
 }
+// ---------- dance party: stand still for 30 s and the whole world dances; move and it stops at once ----------
+const DANCE = (() => {
+  const WAIT = 30, list = [], inst = [], ax = new THREE.Vector3(), box = new THREE.Box3(), sz = new THREE.Vector3(),
+    M = new THREE.Matrix4(), T1 = new THREE.Matrix4(), T2 = new THREE.Matrix4(), q = new THREE.Quaternion(), E = new THREE.Euler(),
+    v0 = new THREE.Vector3(), s0 = new THREE.Vector3(), anc = new THREE.Vector3(), OUT = new THREE.Matrix4();
+  let on = false, idle = performance.now(), amp = 0, t = 0, poked = false;
+  const can = () => state === 'play' && P.dead <= 0 && !NET.on && !AR.on && !DRIVE && !PILOT && !VID.open;
+  // the dance move of one thing: sway around its bottom centre, squash and stretch, small ones hop
+  function move(px, py, pz, h, w, ph, a, out){
+    const k = 1/Math.sqrt(Math.max(1, h/2.5)), small = h < 2.6 && w < 3;
+    E.set(.07*a*Math.cos(ph*.5 + 1)*k, small ? .35*a*Math.sin(ph) : .05*a*Math.sin(ph*.5)*k, .13*a*Math.sin(ph)*k);
+    const sy = 1 + .07*a*Math.sin(ph*2), sx = 1/Math.sqrt(sy);
+    q.setFromEuler(E); v0.set(0, small ? .22*a*Math.max(0, Math.sin(ph*2)) : 0, 0); s0.set(sx, sy, sx);
+    M.compose(v0, q, s0);
+    T1.makeTranslation(px, py, pz); T2.makeTranslation(-px, -py, -pz);
+    return out.multiplyMatrices(T1, M).multiply(T2);
+  }
+  function start(){
+    on = true; amp = 0; list.length = inst.length = 0;
+    const skip = new Set(); for(const u of enemies.concat(allies)) skip.add(u.g);
+    for(const o of scene.children){
+      if(skip.has(o) || o.isLight || o.isPoints || o.isLine || o.isSprite || o === sky || !o.visible) continue;
+      let mine = false, verts = 0; o.traverse(c => { if(c === camera || (rig && c === rig.root)) mine = true; if(c.geometry) verts++; });
+      if(mine || !verts) continue;
+      if(o.isInstancedMesh){
+        if(o.instanceMatrix.usage !== THREE.StaticDrawUsage || o.count > 4000) continue;
+        if(!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        const gb = o.geometry.boundingBox, base = o.instanceMatrix.array.slice(), piv = [];
+        for(let i = 0; i < o.count; i++){ M.fromArray(base, i*16); v0.set((gb.min.x + gb.max.x)/2, gb.min.y, (gb.min.z + gb.max.z)/2).applyMatrix4(M);
+          box.copy(gb).applyMatrix4(M).getSize(sz); piv.push(v0.x, v0.y, v0.z, sz.y, Math.max(sz.x, sz.z)); }
+        inst.push({o, base, piv}); continue;
+      }
+      box.setFromObject(o); if(box.isEmpty()) continue; box.getSize(sz);
+      if(sz.y < .25 || Math.max(sz.x, sz.z) > 200) continue;     // ground, roads, the sky: they stay put
+      list.push({o, auto:o.matrixAutoUpdate, base:o.matrix.clone(), px:(box.min.x + box.max.x)/2, py:box.min.y, pz:(box.min.z + box.max.z)/2, h:sz.y, w:Math.max(sz.x, sz.z)});
+    }
+    for(const d of list) d.o.matrixAutoUpdate = false;
+    toast('💃 Усі танцюють! Рухнись — і все зупиниться');
+  }
+  function stop(){
+    if(!on) return; on = false;
+    for(const d of list){ d.o.matrix.copy(d.base); d.o.matrixAutoUpdate = d.auto; d.o.matrixWorldNeedsUpdate = true; }
+    for(const d of inst){ d.o.instanceMatrix.array.set(d.base); d.o.instanceMatrix.needsUpdate = true; }
+    list.length = inst.length = 0;
+    for(const u of enemies.concat(allies)) if(u.R && u.R.root){ u.R.root.position.y = 0; u.R.root.rotation.set(0, 0, 0); }
+  }
+  // a robot (or the player) dances: arms up and waving, knees bouncing, the body swaying
+  function pose(R, ph, a){
+    if(!R) return;
+    if(R.update) R.update(R, ph*1.6, a, 0);
+    else {
+      for(const L of R.legs){ const b = Math.max(0, Math.sin(ph + (L.s > 0 ? 0 : Math.PI))); L.hip.rotation.x = -.45*b*a; L.knee.rotation.x = .9*b*a; if(L.foot) L.foot.rotation.x = -.45*b*a; }
+      for(const A of R.arms){ A.sh.rotation.x = -2.5*a + .45*a*Math.sin(ph*2 + A.s); A.sh.rotation.z = A.s*(.25 + .35*Math.sin(ph))*a; A.el.rotation.x = -.35*a; }
+      if(R.rifle) R.rifle.visible = false;
+    }
+    if(R.root){ R.root.position.y = Math.abs(Math.sin(ph))*R.h*.05*a; R.root.rotation.set(0, .25*Math.sin(ph*.5)*a, .16*Math.sin(ph)*a); }
+  }
+  function poke(){ poked = true; }
+  for(const ev of ['keydown', 'mousedown', 'touchstart', 'wheel']) addEventListener(ev, poke, {passive:true, capture:true});
+  return {
+    get on(){ return on; },
+    poke, stop,
+    tick(dt){
+      let still = can() && !poked && !(JOY.on && JOY.m > .15);
+      if(still) for(const k in keys) if(keys[k]){ still = false; break; }
+      poked = false;
+      const now = performance.now();
+      if(!still){ idle = now; if(on) stop(); return; }
+      if(!on && now - idle >= WAIT*1000) start();
+      if(!on) return;
+      t += dt; amp = Math.min(1, amp + dt*1.2);
+      const lv = MUSIC.level ? MUSIC.level() : 0, a = amp*(.85 + Math.min(1, lv*6)*.35), w = Math.PI*2*1.05;
+      for(const d of list){ move(d.px, d.py, d.pz, d.h, d.w, t*w + d.px*.13 + d.pz*.09, a, d.o.matrix).multiply(d.base); d.o.matrixWorldNeedsUpdate = true; }
+      for(const d of inst){ const arr = d.o.instanceMatrix.array, p = d.piv;
+        for(let i = 0; i < d.o.count; i++){ const j = i*5; move(p[j], p[j + 1], p[j + 2], p[j + 3], p[j + 4], t*w + p[j]*.13 + p[j + 2]*.09, a, OUT).multiply(M.fromArray(d.base, i*16)).toArray(arr, i*16); }
+        d.o.instanceMatrix.needsUpdate = true; }
+      let n = 0;
+      for(const u of enemies.concat(allies)){ if(u.dead) continue; const ph = t*w + (n++)*.8;
+        pose(u.R, ph, amp); if(u.g){ u.g.rotation.y = u.face + Math.sin(ph*.5)*.7*amp; } }
+      pose(rig, t*w, amp);
+    }
+  };
+})();
 let SKIP = false;
 function frame(now){
   const dt = clamp((now - last)/1000, 0, 0.05); last = now; time += dt;   // never backwards: the first frame's stamp can be older than the page clock
@@ -11020,14 +11103,14 @@ function frame(now){
   if(NET.hub){}
   else if(AR.on) arTick(dt);
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); updateDrone(dt); }
-  else if(state === 'play' || NET.host){ updateGame(dt); updateEnemies(dt); updateAllies(dt); updateWrecks(dt); updateDrone(dt); }
-  if(!NET.hub && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
+  else if(state === 'play' || NET.host){ updateGame(dt); if(!DANCE.on){ updateEnemies(dt); updateAllies(dt); } updateWrecks(dt); updateDrone(dt); }
+  if(!NET.hub && !DANCE.on && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
   updateWorld(dt); warTick(dt); xmasTick(dt); digTick(dt); settleTick(dt); petTick(dt); worldTick(dt); dnTick(dt); wskTick(dt); a4Tick(dt);
   updateCamera(dt);
   if(SHAKE > 0){ camera.position.x += rr(-1, 1)*SHAKE*.22; camera.position.y += rr(-1, 1)*SHAKE*.18; camera.position.z += rr(-1, 1)*SHAKE*.22; SHAKE = Math.max(0, SHAKE - dt*2.8); }
-  updateGhost();
+  updateGhost(); DANCE.tick(dt);
   updateFx(dt); updateBars();
   if(state === 'play') updateHud();
   const focus = started ? P.pos : tgt.set(0, 0, 0);
