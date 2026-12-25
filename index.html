@@ -1132,6 +1132,12 @@ nav{gap:12px}
       <div class="set adm"><span class="top">Код</span>
         <div class="crnew"><input class="txt" id="admCode" type="text" inputmode="text" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Код" placeholder="Введите код, например А4"><button class="btn" id="bAdm" type="button">Ввести</button></div>
         <div class="crnew" id="admWave" hidden><input class="txt" id="admN" type="number" inputmode="numeric" min="1" max="500" value="10" aria-label="Номер волны"><button class="btn" id="bAdmGo" type="button">Начать волну</button></div>
+        <div class="crnew" id="crPanel" hidden style="flex-wrap:wrap;gap:6px">
+          <button class="btn" id="crMoney" type="button">💰 +10 000 гривен</button>
+          <button class="btn" id="crGod" type="button">❤️ Бессмертие: выкл</button>
+          <button class="btn" id="crRes" type="button">◆ Полный запас в игре</button>
+        </div>
+        <p class="note" id="crHint" hidden>Режим создателя. Всё здесь меняется только у вас — чужие игроки это не трогает.</p>
       </div>
       <div class="row"><button class="btn" id="bDefaults">По умолчанию</button><button class="btn back">Назад</button></div>
     </section>
@@ -1319,7 +1325,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-25e';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-25f';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -7373,7 +7379,7 @@ function damageAlly(a, d){
   if(a.hp <= 0){ toast(`${tname(a.T)} выведен из строя. Его можно починить снова`, true); makeWreck(a); }
 }
 function damagePlayer(d, quiet){
-  if(P.dead > 0 || state !== 'play' || CR || (AR.on && AR.safe > 0)) return;
+  if(P.dead > 0 || state !== 'play' || CR || GOD || (AR.on && AR.safe > 0)) return;
   if(AR.on) AR.hurtT = 0;
   d *= kupArmorK();     // body armour, helmet and the armoured cab from the kiosk
   P.hp -= d; if(!quiet) P.hurt = Math.min(1, P.hurt + d/P.maxHp*3 + .15);
@@ -8516,6 +8522,28 @@ async function admOk(code){
 }
 function admUI(){ $('admWave').hidden = !store.get('forpost.admin'); }
 admUI();
+// ---------- the creator mode (code 123 in the settings): powers over your OWN game only — money, resources, no dying.
+// It never reaches other players' accounts; it is kept on this device.
+let GOD = !!store.get('forpost.god');
+function crUI(){
+  const on = !!store.get('forpost.creator');
+  $('crPanel').hidden = !on; $('crHint').hidden = !on;
+  $('crGod').textContent = '❤️ Бессмертие: ' + (GOD ? 'вкл' : 'выкл');
+}
+function creatorOn(){
+  store.set('forpost.creator', 1); store.set('forpost.admin', 1);
+  admUI(); crUI(); sfx('ui');
+  banner('Режим создателя открыт', 'Внизу настроек: деньги, бессмертие, запас в игре и выбор волны. Меняется только у вас.');
+  toast('Код принят. Что можно: 💰 гривны · ❤️ бессмертие · ◆ запас в игре · 🌊 любая волна — всё только у себя');
+}
+crUI();
+$('crMoney').onclick = () => { ECO.mc += 10000; ecoSave(); sfx('tick'); toast('💰 +10 000 гривен. Теперь: ' + fmtMc(ECO.mc)); };
+$('crGod').onclick = () => { GOD = !GOD; store.set('forpost.god', GOD ? 1 : 0); crUI(); sfx('tick'); toast(GOD ? '❤️ Бессмертие включено: вас не убьют' : 'Бессмертие выключено'); };
+$('crRes').onclick = () => {
+  if(NET.on || NET.joining || NET.hub){ sfx('err'); toast('Запас можно пополнить только в игре одному', true); return; }
+  if(state !== 'play'){ sfx('err'); toast('Сначала зайдите в игру («Играть»)', true); return; }
+  G.res += 100000; G.parts += 10000; sfx('tick'); toast('◆ Полный запас: стройте и улучшайте сколько хотите');
+};
 // one field for every code: the administrator's code, and the game's codes (А4 and the others, see codeTry)
 $('bAdm').onclick = async () => {
   const v = $('admCode').value; const ok = await admOk(v); $('admCode').value = '';
@@ -12385,6 +12413,7 @@ function a4Tick(dt){
 const CODES = {'d44ab7456ac52b903c438a0d49d3f8b27b6e9d0a0da7a69c1624c3dcdc483960':'admin', 'ec5ae6d529e3846d92561137d74abc3098650d9915d30d0ce3df2d415a6d0760':'suit', '810422384df285807347ebacfae7010629324e7edbebe2b147d2a63f73d26a16':'a4', 'c973269bc877f09f41078831e9a93b42867108205286a9777a83a795c5119f66':'a4', '7244d142ab42a76128a64bbd436ec85c9eeb99726f8f91b8c5d4cb26f8b5f204':'a4', 'de10021989fbf6220fde8c940a687223a3e4f89414a7e66486947f6377f52f8b':'a4'};
 async function codeTry(raw){
   const v = String(raw ?? '').trim(); if(!v) return;
+  if(v === '123'){ creatorOn(); return; }
   // the same code in Latin or Cyrillic letters, big or small, with or without spaces
   const LAT = {'А':'A', 'В':'B', 'Е':'E', 'К':'K', 'М':'M', 'Н':'H', 'О':'O', 'Р':'P', 'С':'C', 'Т':'T', 'Х':'X', 'У':'Y'};
   const norm = v.replace(/\s+/g, '').toUpperCase().replace(/[АВЕКМНОРСТХУ]/g, c => LAT[c]);
