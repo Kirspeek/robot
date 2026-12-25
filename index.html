@@ -1068,9 +1068,13 @@ nav{gap:12px}
         <kbd>1 – 5</kbd><span>бетон, металл, доски, мешки, проволока</span>
         <kbd>6 – 9</kbd><span>бронедверь (сама открывается перед своими), пол, ступени, лестница</span>
         <kbd>R</kbd><span>повернуть на 90° (стена сама встаёт поперёк взгляда, ступени — от вас вверх)</span>
-        <kbd>ЛКМ</kbd><span>поставить (тратит ресурсы); держите и ведите прицелом — стены встанут рядом</span>
+        <kbd>ЛКМ</kbd><span>поставить (тратит ресурсы); держите и ведите прицелом — ровный ряд на одной высоте. Стоя на башне, стройте прямо со своего этажа</span>
         <kbd>ПКМ / X</kbd><span>разобрать (половина ресурсов назад)</span>
         <kbd>F</kbd><span>починить стену под прицелом</span>
+        <span class="sep">Шахед (F у станции)</span>
+        <kbd>W / S</kbd><span>газ: быстрее / медленнее — медленно легче пролететь в щель</span>
+        <kbd>F / Q</kbd><span>сальто назад</span>
+        <kbd>X</kbd><span>вертушка</span>
         <span class="sep">Прочее</span>
         <kbd>F</kbd><span>у подбитого робота — починить за запчасти ⚙, он станет союзником</span>
         <kbd>Esc</kbd><span>меню и пауза</span>
@@ -1290,7 +1294,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-25b';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-25c';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -5438,6 +5442,7 @@ function keyAction(code){
   if(NET.hub && /^(KeyB|KeyT|KeyQ|KeyG|KeyR|KeyX|KeyF|KeyK|Digit\d|Minus|Equal)$/.test(code)) return;     // the lobby: just walking and talking
   const e = {code};
   if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|KeyK|Digit\d|Minus|Equal)$/.test(e.code)) return;
+  if(SH_FPV && (e.code === 'KeyF' || e.code === 'KeyX' || e.code === 'KeyQ')){ shahedTrick(e.code === 'KeyX' ? 'spin' : 'flip'); return; }
   if(e.code === 'KeyB'){ setBuild(!build); }
   else if(e.code === 'KeyR'){ if(build){ rot = ['stairs', 'ramp', 'flight'].includes(WT[sel].kind) ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
   else if(/^(Digit[0-9]|Minus|Equal)$/.test(e.code)){ const i = e.code === 'Equal' ? 11 : e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : +e.code[5] - 1; if(i < BAR_ORDER.length){ sel = BAR_ORDER[i]; if(!build) setBuild(true); renderBar(); sfx('tick'); } }
@@ -5481,7 +5486,7 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('mousedown', e => {
   if(state !== 'play' || !locked) return;
   if(NET.hub && e.button === 0){ const q = aimedPeer(); if(q){ peerCard(q); return; } }
-  if(e.button === 0){ if(build){ BHOLD.on = true; BHOLD.last = ''; placeWall(); } else firing = true; }
+  if(e.button === 0){ if(build){ BHOLD.on = true; BHOLD.last = ''; BHOLD.lk = null; placeWall(); } else firing = true; }
   if(e.button === 2 && build) removeAim();
 });
 document.addEventListener('mouseup', e => { if(e.button === 0){ firing = false; BHOLD.on = false; } });
@@ -5573,7 +5578,7 @@ if(TOUCH){
     else if(a === 'ShiftLeft') TPED.down = true;
     else if(a === 'ArrowLeft') TPED.left = true;
     else if(a === 'ArrowRight') TPED.right = true;
-    else if(a === 'fire'){ if(build){ BHOLD.on = true; BHOLD.last = ''; placeWall(); } else if(P.dead <= 0) firing = true; LOOK.set(t.identifier, [t.clientX, t.clientY]); }   // dragging the fire button also turns the camera
+    else if(a === 'fire'){ if(build){ BHOLD.on = true; BHOLD.last = ''; BHOLD.lk = null; placeWall(); } else if(P.dead <= 0) firing = true; LOOK.set(t.identifier, [t.clientX, t.clientY]); }   // dragging the fire button also turns the camera
     else if(a === 'menu') openMenu();
     else if(a === 'chat') openChat();
     else if(a === 'mic'){ if(VOICE.latch){ micToggle(); b.dataset.done = 1; } else { b.dataset.done = ''; VOICE.pressT = performance.now(); voiceStart(); } }
@@ -5631,7 +5636,7 @@ if(TOUCH){
   touchCtx = () => {
     let use = '', fix = '', scrap = '', fixB = '', scrapB = '';
     if(state === 'play' && P.dead <= 0 && !build){
-      if(SH_FPV) use = 'Взорвать';
+      if(SH_FPV){ use = 'Взорвать'; fix = 'трюк'; fixB = 'Сальто'; scrap = 'трюк'; scrapB = 'Вертушка'; }
       else if(P.repair) use = 'Отмена';
       else if(DRIVE) use = 'Выйти';
       else if(PILOT) use = 'Вылезти';
@@ -5757,7 +5762,7 @@ let aim = null;            // where the next wall would go
 let aimWall = null;        // the built wall under the crosshair
 const AIM_DIR = new THREE.Vector3();
 // hold the button and sweep: a wall goes up at every new free spot under the crosshair
-const BHOLD = {on:false, last:'', t:0};
+const BHOLD = {on:false, last:'', t:0, lk:null};
 
 function footprint(t, x, z, r){ const L = WT[t].L/2, T = WT[t].T/2; return r ? {x0:x - T, x1:x + T, z0:z - L, z1:z + L} : {x0:x - L, x1:x + L, z0:z - T, z1:z + T}; }
 // overlap of two built walls' footprints, ignoring the ends where walls meet at grid corners
@@ -5848,18 +5853,31 @@ function computeAim(){
   const p = hit.point.clone();
   if(n.y < 0.5 && !aimWall) p.addScaledVector(n, 0.3);
   const t = sel, w = WT[t], cd = camera.getWorldDirection(AIM_DIR);
+  // up on a tower and looking down past its edge: aim at your own floor's height, not at the ground far below
+  const LV = BHOLD.on && BHOLD.lk && BHOLD.lk.t === t ? BHOLD.lk.y : P.onGround && p.y < P.pos.y - .5 ? P.pos.y : null;
+  if(LV !== null && cd.y < -.05 && !(aimWall && aimWall.col.y1 > LV + .3)){ const k = (LV + .05 - camera.position.y)/cd.y; if(k > 0){ p.set(camera.position.x + cd.x*k, LV + .05, camera.position.z + cd.z*k); } }
   const autoR = w.cell ? (Math.round(Math.atan2(cd.x, cd.z)/HALF_PI) + 4) & 3 : Math.abs(cd.x) > Math.abs(cd.z) ? 1 : 0;
-  const r = w.cell ? (autoR + rot) & 3 : (autoR ^ rot) & 1;
+  // holding the button: the whole row keeps the first piece's turn, line and height — straight walls, flat floors
+  const LK = BHOLD.on && BHOLD.lk && BHOLD.lk.t === t ? BHOLD.lk : null;
+  const r = LK ? LK.r : w.cell ? (autoR + rot) & 3 : (autoR ^ rot) & 1;
   let x, z;
   if(w.cell){ x = Math.floor(p.x/4)*4 + 2; z = Math.floor(p.z/4)*4 + 2; }
   else if(w.kind === 'column'){ x = Math.round(p.x/4)*4; z = Math.round(p.z/4)*4; }
   else if(r === 0){ x = Math.floor(p.x/4)*4 + 2; z = Math.round(p.z/4)*4; }
   else { x = Math.round(p.x/4)*4; z = Math.floor(p.z/4)*4 + 2; }
+  if(LK && !w.cell && w.kind !== 'column'){ if(r === 0) z = LK.z; else x = LK.x; }
   const f = w.cell ? {x0:x - 2, x1:x + 2, z0:z - 2, z1:z + 2} : footprint(t, x, z, r);
   // stand on the highest piece below the aimed point (aim at a wall to stack on top of it, or to lay a floor on the walls)
   let y = digBase(p);
   // a floor, stairs or hatch aimed at the ground stays on the ground; aimed at a wall it goes on top of it
   if(!((w.cell || w.kind === 'column') && !aimWall && p.y < y + 0.5)) for(const b of built) if(!WT[b.t].wire && b.y <= p.y + 0.35 && b.col.y1 > y && touches(b, t, f, r, true)) y = b.col.y1;
+  // the level to build on: the row's height while holding, otherwise the floor you stand on (up on a tower, looking down past
+  // its edge, the piece goes next to you at your height, not down on the ground); only where something there holds it up
+  const L = LV;
+  if(L !== null && Math.abs(L - y) > .05){
+    if(Math.abs(L - digBase(p)) < .05) y = L;
+    else for(const b of built){ if(WT[b.t].wire) continue; if((Math.abs(b.col.y1 - L) < .4 || Math.abs(b.y - L) < .05) && overlap2(grow(f, .15), b.col)){ y = Math.abs(b.y - L) < .05 ? b.y : b.col.y1; break; } }
+  }
   let why = '';
   const top = y + w.H;
   if(Math.hypot(x - P.pos.x, z - P.pos.z) > Math.max(CR ? 40 : 16, rig.h*3.5)) why = 'Слишком далеко';
@@ -5880,6 +5898,7 @@ function placeWall(quiet){
   if(!aim){ if(!quiet){ toast('Наведите прицел на землю', true); sfx('err'); } return; }
   if(aim.why){ if(!quiet){ toast(aim.why, true); sfx('err'); } return; }
   BHOLD.last = [aim.t, aim.x, aim.y, aim.z, aim.r].join(); BHOLD.t = performance.now();
+  if(BHOLD.on && !BHOLD.lk) BHOLD.lk = {t:aim.t, r:aim.r, x:aim.x, y:aim.y, z:aim.z};
   qAdd('build');
   if(NET.guest){ netSend({t:'place', a:[aim.t, aim.x, aim.y, aim.z, aim.r]}); sfx('place'); P.place = 1; return; }
   addWall(aim.t, aim.x, aim.y, aim.z, aim.r); G.res -= WT[aim.t].cost; saveWalls(); saveGame(); sfx('place'); P.place = 1;
@@ -8067,7 +8086,7 @@ function shahedUse(i, man){
 function shahedTake(d){
   SH_FPV = d; d.man = true; SHAHED.sy = yaw; SHAHED.sp = pitch;
   yaw = Math.atan2(-d.v.x, -d.v.z); pitch = -Math.atan2(d.v.y, Math.hypot(d.v.x, d.v.z));
-  toast(TOUCH ? 'Вы ведёте шахед: водите пальцем по экрану — руль, «Взорвать» или огонь — подорвать' : 'Вы ведёте шахед: мышь — руль, ЛКМ или E — подорвать');
+  toast(TOUCH ? 'Шахед: палец — руль, джойстик — газ, «Сальто» и «Вертушка» — трюки' : 'Шахед: мышь — руль, W/S — газ, F — сальто назад, X — вертушка, ЛКМ — взорвать');
 }
 function shahedRelease(){
   if(!SH_FPV) return; SH_FPV = null;
@@ -8159,9 +8178,12 @@ function shahedTick(dt){
     if(!d.tgt || d.tgt.dead || enemies.indexOf(d.tgt) < 0) d.tgt = shahedTarget();
     const boost = d.t < (d.man ? .5 : 1.1); d.boost = boost;
     if(boost){ _shd.copy(v).normalize(); v.addScaledVector(_shd, 15*dt); }
+    else if(d.man && d.trick){ trickStep(d, dt); }
     else if(d.man){
       if(d === SH_FPV) d.steer.set(-Math.sin(yaw)*Math.cos(pitch), -Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch));
-      _shd.copy(d.steer).normalize().multiplyScalar(30); v.lerp(_shd, Math.min(1, dt*3));
+      if(d === SH_FPV){ const th = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + (JOY.on && JOY.m > .15 ? -JOY.y : 0);
+        const cur = d.spd || 30; d.spd = cur + (clamp(30 + th*(th > 0 ? 14 : 17), 12, 44) - cur)*Math.min(1, dt*2.5); }
+      _shd.copy(d.steer).normalize().multiplyScalar(d.spd || 30); v.lerp(_shd, Math.min(1, dt*(d.spd < 22 ? 4.5 : 3)));
     }
     else if(d.tgt){
       const e = d.tgt, tx = e.p.x, tz = e.p.z, ty = e.R.h*.5, hd = Math.hypot(tx - p.x, tz - p.z);
@@ -8169,18 +8191,64 @@ function shahedTick(dt){
       _shd.set(tx - p.x, (dive ? ty : 20) - p.y, tz - p.z); if(!dive) _shd.y = clamp(_shd.y, -hd*.3, hd*.5);
       _shd.normalize().multiplyScalar(spd); v.lerp(_shd, Math.min(1, dt*(dive ? 4 : 2.2)));
     } else { v.y -= 9.8*dt; }
-    p.addScaledVector(v, dt);
-    d.g.position.set(p.x + WOX, p.y, p.z + WOZ); shahedPose(d.g, v); d.g.prop.rotation.z += dt*60; d.g.fire.visible = boost;
+    let crash = false;
+    if(d.man && d.t > (d.man ? .6 : 1.5)){     // small steps, so a thin wall is never skipped over and a narrow gap is judged fairly
+      const n = Math.max(1, Math.ceil(v.length()*dt/.4));
+      for(let k = 0; k < n && !crash; k++){ p.addScaledVector(v, dt/n); crash = shBlocked(p.x, p.y, p.z); }
+    } else p.addScaledVector(v, dt);
+    d.g.position.set(p.x + WOX, p.y, p.z + WOZ); if(d.trick) d.g.quaternion.copy(d.trick.q); else shahedPose(d.g, v); d.g.prop.rotation.z += dt*60; d.g.fire.visible = boost;
+    if(d === SH_FPV && !crash) gapCheck(d, dt);
     if(rnd() < dt*(boost ? 60 : 18)) emit(PUFF, p.x, p.y, p.z, 1, boost ? 0xe8e2d6 : 0x9a968e, .4, boost ? 1.4 : .8, -0.15, .3);
     const arm = d.man ? .6 : 1.5;
     let hit = d.det || d.t > (d.man ? 45 : 30) || (p.y <= .3 && d.t > arm);
-    if(!hit && d.man && d.t > arm) for(const c of COLS){ if(c.item || passable(c)) continue; if(p.x > c.x0 && p.x < c.x1 && p.z > c.z0 && p.z < c.z1 && p.y > c.y0 && p.y < c.y1){ hit = true; break; } }
+    if(crash) hit = true;
     if(!hit && d.man) d.tgt = null;
     if(!hit && d.tgt){ const e = d.tgt; if(Math.hypot(e.p.x - p.x, e.p.z - p.z) < e.R.r + 1.2 && p.y < e.R.h + 1) hit = true; }
     if(!hit && d.t > arm) for(const e of enemies){ if(!e.dead && Math.hypot(e.p.x - p.x, e.p.z - p.z) < e.R.r + .6 && p.y < e.R.h){ hit = true; break; } }
     if(!hit) continue;
     shahedBoom(d); SHD.splice(i, 1);
   }
+}
+function shBlocked(x, y, z){
+  for(const c of COLS){ if(c.item || passable(c)) continue; if(x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1 && y > c.y0 && y < c.y1) return true; }
+  return false;
+}
+// tricks: «сальто» — a full loop backwards (nose up, over the top upside down, and out the same way), «вертушка» — two fast barrel rolls
+const _tq = new THREE.Quaternion(), _tax = new THREE.Vector3(), _tup = new THREE.Vector3();
+function shahedTrick(k){
+  const d = SH_FPV; if(!d || d.trick || d.t < .5 || NET.guest) return;
+  const dir = d.v.clone().normalize(), ax = new THREE.Vector3().crossVectors(dir, _tup.set(0, 1, 0));
+  if(ax.lengthSq() < 1e-4) ax.set(1, 0, 0); ax.normalize();
+  shahedPose(d.g, d.v);
+  d.trick = {k, t:0, dur:k === 'flip' ? 1.25 : .8, d0:dir, ax, q0:d.g.quaternion.clone(), q:d.g.quaternion.clone(), dir:dir.clone(), up:new THREE.Vector3(0, 1, 0), spd:Math.max(24, d.v.length())};
+  if(d.trick.k === 'flip'){ const up0 = new THREE.Vector3().crossVectors(ax, dir).normalize(); d.trick.up0 = up0; d.trick.up.copy(up0); }
+  sfx('tick'); TRICKS.n++;
+}
+const TRICKS = {n:0, gap:0, inGap:0};
+function trickStep(d, dt){
+  const T = d.trick; T.t += dt; const k = Math.min(1, T.t/T.dur), e = k < .5 ? 2*k*k : 1 - Math.pow(-2*k + 2, 2)/2;
+  if(T.k === 'flip'){
+    // nose up and over: a turn around the right-hand axis
+    _tq.setFromAxisAngle(T.ax, e*Math.PI*2);
+    T.dir.copy(T.d0).applyQuaternion(_tq); T.up.copy(T.up0).applyQuaternion(_tq);
+    T.q.copy(_tq).multiply(T.q0);
+    d.v.copy(T.dir).multiplyScalar(T.spd);
+  } else {
+    _tax.copy(T.d0); _tq.setFromAxisAngle(_tax, e*Math.PI*4);
+    T.q.copy(_tq).multiply(T.q0);
+    d.v.copy(T.d0).multiplyScalar(T.spd*1.1);
+  }
+  if(k >= 1){ d.trick = null; toast(T.k === 'flip' ? 'Сальто назад! 🔥' : 'Вертушка! 🌀'); sfx('ui'); }
+}
+// flying through a narrow gap: walls close on both sides (or above and below) — a cheer when it comes out the other side
+function gapCheck(d, dt){
+  const p = d.p, v = d.v, l = Math.hypot(v.x, v.z) || 1, sx = -v.z/l, sz = v.x/l;
+  const near = (dx, dy, dz) => { for(let r = .5; r <= 2.3; r += .45) if(shBlocked(p.x + dx*r, p.y + dy*r, p.z + dz*r)) return true; return false; };
+  const side = near(sx, 0, sz) && near(-sx, 0, -sz);
+  const vert = near(0, 1, 0) && (p.y < 2.3 || near(0, -1, 0));
+  if(side || vert){ TRICKS.inGap += dt; return; }
+  if(TRICKS.inGap > 0){ TRICKS.gap++; toast(TRICKS.inGap > .25 ? 'Сквозь узкий тоннель! 🔥🔥' : 'Сквозь щель! 🔥'); sfx('ui'); SHAKE = Math.min(1, SHAKE + .15); }
+  TRICKS.inGap = 0;
 }
 function shahedClear(){ shahedRelease(); for(const d of SHD) scene.remove(d.g); SHD.length = 0; for(const c of CRATERS){ scene.remove(c.m); c.m.material.dispose(); } CRATERS.length = 0; shahedRefill(); }
 // the guest sees the drones and the stations as the host has them
@@ -9963,6 +10031,13 @@ function updateCamera(dt){
     camera.position.set(0, 46, 115); camera.lookAt(0, 4, 0);
     return;
   }
+  if(SH_FPV && SH_FPV.g && SH_FPV.trick && SH_FPV.trick.k === 'flip'){
+    heroGroup.visible = !DRIVE; const g = SH_FPV.g.position, T = SH_FPV.trick;
+    camera.up.copy(T.up); camera.position.copy(g).addScaledVector(T.dir, -5.5).addScaledVector(T.up, 1.3);
+    _cr.copy(g).addScaledVector(T.dir, 12); camera.lookAt(_cr);
+    return;
+  }
+  camera.up.set(0, 1, 0);
   if(SH_FPV && SH_FPV.g){
     heroGroup.visible = !DRIVE; const g = SH_FPV.g.position;
     camWant.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
