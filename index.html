@@ -373,6 +373,26 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .dmlog{min-height:200px;max-height:min(40vh,360px)}
 .msg{justify-self:start;max-width:85%;background:rgba(255,255,255,.07);border-radius:10px 10px 10px 2px;padding:6px 10px;display:grid;gap:2px}
 .msg.me{justify-self:end;background:rgba(217,185,62,.18);border-radius:10px 10px 2px 10px}
+.dmlog,.qclog{display:grid;gap:6px;align-content:start;overflow-y:auto}
+.msg{padding:7px 11px 5px;font-size:14px;line-height:1.35;word-break:break-word;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.msg.me{background:linear-gradient(180deg,rgba(226,192,70,.34),rgba(217,185,62,.22))}
+.msg.big{background:none;box-shadow:none;font-size:34px;padding:0 4px}
+.msg .tick{font-weight:700;color:var(--muted)}.msg .tick.read{color:#6fd0ff}
+.dmday{justify-self:center;font:600 11px var(--f-mono);color:var(--muted);background:rgba(255,255,255,.06);border-radius:999px;padding:2px 10px;margin:4px 0}
+.dmtyping{font-size:12px;color:var(--muted);font-style:italic;padding-left:4px}
+.dmnone{justify-self:center;text-align:center}
+.qc{position:fixed;right:16px;bottom:104px;z-index:60;width:min(360px,92vw);height:min(440px,62vh);display:grid;grid-template-rows:auto 1fr auto auto;gap:8px;padding:12px;border-radius:18px;background:rgba(22,24,20,.93);border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 50px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:var(--fg)}
+.qc[hidden]{display:none}
+.qchead{display:flex;gap:8px;align-items:center}
+.qcwho{flex:1;min-width:0;background:rgba(255,255,255,.08);color:inherit;border:0;border-radius:10px;padding:7px 8px;font:600 14px var(--f-ui,inherit)}
+.qcx{background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer;padding:4px 8px}
+.qclog{padding-right:2px}
+.qcquick{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
+.qcq{flex:none;border:0;border-radius:999px;background:rgba(255,255,255,.09);color:inherit;padding:4px 10px;font-size:14px;cursor:pointer}
+.qcrow{display:flex;gap:6px;align-items:stretch}.qc .qcin{flex:1 1 auto;width:auto;min-width:0;margin:0}.qc .qcsend{flex:0 0 auto;width:auto;min-width:0;padding:0 16px;justify-content:center}
+.qcpop{position:fixed;right:16px;top:86px;z-index:61;max-width:min(330px,88vw);display:grid;gap:2px;padding:10px 14px;border-radius:14px;background:rgba(22,24,20,.92);border-left:4px solid var(--acc,#d9b93e);box-shadow:0 10px 30px rgba(0,0,0,.45);color:var(--fg);cursor:pointer;transform:translateX(120%);transition:transform .35s cubic-bezier(.2,.9,.3,1.15)}
+.qcpop.on{transform:none}
+.qcpop span{font-size:14px;word-break:break-word}.qcpop small{font:500 11px var(--f-mono);color:var(--muted)}
 .msg small{font:500 10px var(--f-mono);color:var(--muted);justify-self:end}
 #bRec{justify-content:center}
 #bRec.rec{background:var(--bad);border-color:var(--bad);color:#fff}
@@ -837,6 +857,7 @@ nav{gap:12px}
     <div class="more" id="tMoreBox" hidden>
       <button class="tb" data-a="KeyQ"><b>Дрон</b></button>
       <button class="tb" data-a="KeyG"><b>Союзники</b></button>
+      <button class="tb" data-a="KeyN"><b>💬 Чат</b><small>написать другу</small></button>
       <button class="tb" data-a="KeyV"><b>Вид</b><small>1-е / 3-е лицо</small></button>
       <button class="tb" data-a="KeyT"><b>Волна</b><small>сейчас</small></button>
       <button class="tb" data-a="KeyJ"><b>Їсти</b><small id="tFoodN">—</small></button>
@@ -1080,6 +1101,7 @@ nav{gap:12px}
         <kbd>X</kbd><span>вертушка</span>
         <span class="sep">Прочее</span>
         <kbd>F</kbd><span>у подбитого робота — починить за запчасти ⚙, он станет союзником</span>
+        <kbd>N</kbd><span>чат с другом прямо в игре (Enter — отправить, Esc — назад к игре)</span>
         <kbd>Esc</kbd><span>меню и пауза</span>
       </div>
       <button class="btn back">Назад</button>
@@ -1297,7 +1319,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-25d';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-25e';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -5504,6 +5526,7 @@ function keyAction(code){
   else if(e.code === 'KeyI'){ $('inv').classList.toggle('min'); sfx('tick'); }
   else if(e.code === 'KeyV') setView(!S.fp);
   else if(e.code === 'KeyY'){ const q = aimedPeer(); if(q) peerCard(q); }
+  else if(e.code === 'KeyN' && !NET.hub){ QC.open(QC.last && FR.unread[QC.last] ? QC.last : ''); }
 }
 addEventListener('keyup', e => { keys[e.code] = false; if(e.code === 'KeyC' && !VOICE.latch) voiceStop(); });
 addEventListener('blur', () => { for(const k in keys) keys[k] = false; });
@@ -11654,6 +11677,7 @@ $('bFriends').onclick = () => { sfx('ui'); showPanel('pFriends'); renderFriends(
 $('bFind').onclick = () => { sfx('ui'); $('allQ').value = ''; renderAll(); showPanel('pAll'); if(!TOUCH) setTimeout(() => $('allQ').focus(), 50); };     // find a friend: straight to the nickname search
 $('bDmSend').onclick = () => sendText();
 $('dmIn').addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Enter') sendText(); });
+$('dmIn').addEventListener('input', () => dmTyping(FR.open));
 $('bCall').onclick = () => { sfx('ui'); callStart(FR.open); };
 $('bInvite').onclick = () => { sfx('ui'); inviteFriend(FR.open); };
 $('bUnfriend').onclick = () => { if(confirm('Удалить ' + frName(FR.open) + ' из друзей?')) removeFriend(FR.open); };
@@ -11715,7 +11739,7 @@ async function unseal(pub, iv, c){
 }
 
 // ---- what this device keeps: friends, requests, chats
-const FR = {friends:store.get('forpost.friends') || {}, inc:store.get('forpost.freqIn') || {}, out:store.get('forpost.freqOut') || {}, unread:store.get('forpost.unread') || {}, open:'', parts:new Map()};
+const FR = {typing:new Map(), friends:store.get('forpost.friends') || {}, inc:store.get('forpost.freqIn') || {}, out:store.get('forpost.freqOut') || {}, unread:store.get('forpost.unread') || {}, open:'', parts:new Map()};
 const frSave = () => { store.set('forpost.friends', FR.friends); store.set('forpost.freqIn', FR.inc); store.set('forpost.freqOut', FR.out); store.set('forpost.unread', FR.unread); };
 const chatOf = d => store.get('forpost.chat.' + d) || [];
 function chatPush(d, m){
@@ -11773,7 +11797,9 @@ function dmHandle(d, pub, m){
     case 'unf': if(FR.friends[d]){ delete FR.friends[d]; frSave(); renderFriends(); } break;
     case 'ct': if(FR.friends[d]){ FR.friends[d].tg = tgNorm(m.tg); FR.friends[d].vb = vbNorm(m.vb); FR.friends[d].ph = phNorm(m.ph); frSave(); renderFriends(); } break;
     case 'nt': if(FR.friends[d]){ FR.friends[d].nt = typeof m.topic === 'string' ? m.topic.slice(0, 48) : ''; frSave(); } break;
-    case 'msg': if(!FR.friends[d]) break; chatPush(d, {me:false, t:'msg', x:String(m.x || '').slice(0, 1000), ts:m.ts}); notifyMsg(d, String(m.x || '')); break;
+    case 'seen': if(FR.friends[d]){ FR.friends[d].seen = Math.max(FR.friends[d].seen || 0, +m.upto || 0); frSave(); renderChat(); QC.render(); } break;
+    case 'typ': if(FR.friends[d]){ FR.typing.set(d, Date.now()); renderChat(); QC.render(); setTimeout(() => { renderChat(); QC.render(); }, 4200); } break;
+    case 'msg': if(!FR.friends[d]) break; FR.typing.delete(d); chatPush(d, {me:false, t:'msg', x:String(m.x || '').slice(0, 1000), ts:m.ts}); notifyMsg(d, String(m.x || '')); break;
     case 'voice': {
       if(!FR.friends[d]) break;
       let v = FR.parts.get(m.vid); if(!v){ v = {n:m.np, got:[], ts:m.ts, len:m.len}; FR.parts.set(m.vid, v); }
@@ -11790,9 +11816,10 @@ function dmHandle(d, pub, m){
 }
 function notifyMsg(d, text){
   localNotify('💬 ' + frName(d), 'Новое сообщение');
+  if(QC.isOpen(d)){ QC.render(); sfx('tick'); return; }
   if(FR.open === d && !$('pFriends').hidden){ renderChat(); return; }
   FR.unread[d] = (FR.unread[d] || 0) + 1; frSave();
-  toast(`💬 ${frName(d)}: ${text.slice(0, 60)}`); sfx('tick'); renderFriends();
+  QC.pop(d, text); sfx('tick'); renderFriends();
 }
 function addFriend(d, n, k){ FR.friends[d] = {...(FR.friends[d] || {}), n, k, since:Date.now()}; delete FR.inc[d]; delete FR.out[d]; frSave(); renderFriends(); setTimeout(() => { pushShare(d); ctShare(d); }, 500); }
 async function askFriend(d){
@@ -11802,10 +11829,11 @@ async function askFriend(d){
 function acceptFriend(d){ const r = FR.inc[d]; if(!r) return; addFriend(d, r.n, r.k); dmSend(d, {t:'facc', n:myName()}); sfx('ui'); }
 function declineFriend(d){ if(!FR.inc[d]) return; dmSend(d, {t:'fno'}); delete FR.inc[d]; frSave(); renderFriends(); }
 function removeFriend(d){ if(!FR.friends[d]) return; dmSend(d, {t:'unf'}); delete FR.friends[d]; frSave(); if(FR.open === d) FR.open = ''; renderFriends(); toast('Удалён из друзей'); }
-async function sendText(){
-  const d = FR.open, inp = $('dmIn'), x = inp.value.trim().slice(0, 1000);
+async function sendText(d = FR.open, inp = $('dmIn'), text){
+  const x = String(text !== undefined ? text : inp.value).trim().slice(0, 1000);
   if(!d || !x) return;
-  if(await dmSend(d, {t:'msg', x})){ inp.value = ''; chatPush(d, {me:true, t:'msg', x, ts:Date.now()}); renderChat(); sfx('tick');
+  if(text === undefined) inp.value = '';
+  if(await dmSend(d, {t:'msg', x})){ chatPush(d, {me:true, t:'msg', x, ts:Date.now()}); renderChat(); QC.render(); sfx('tick');
     if(!whereIs(d).on) pushTo(d, '💬 Новое сообщение', `${myName()} написал вам в «Робот против людей»`, `${location.origin}${location.pathname}?chat=${DEV}`); }
 }
 
@@ -12193,19 +12221,94 @@ function renderChat(){
   if(tg) $('bTg').href = 'https://t.me/' + tg;
   if(vb) $('bVb').href = 'viber://chat?number=' + encodeURIComponent(vb);
   if(!w.on && !nt && (tg || vb || ph)) $('dmReach').textContent = '⚠ Друг не в игре и без уведомлений — свяжитесь с ним через ' + [ph && 'телефон или СМС', tg && 'Telegram', vb && 'Viber'].filter(Boolean).join(' или ') + ' кнопкой ниже.';
-  const log = $('dmLog'); log.textContent = '';
-  for(const m of chatOf(d)){
-    const el = document.createElement('div'); el.className = 'msg' + (m.me ? ' me' : '');
+  bubbles($('dmLog'), d);
+  if(!$('pFriends').hidden && !document.hidden) dmSeen(d);
+}
+// ---- the messages as a messenger shows them: bubbles, the day above each new day, the time, ✓ sent and ✓✓ read,
+// «печатает…» while the friend types. Used by the friends panel and by the mini chat over the game
+function bubbles(log, d, limit = 150){
+  const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  log.textContent = '';
+  const seen = (FR.friends[d] || {}).seen || 0, all = chatOf(d), list = all.slice(-limit);
+  if(!list.length){ const p = document.createElement('p'); p.className = 'note dmnone'; p.textContent = 'Сообщений пока нет — напишите первым 👋'; log.appendChild(p); }
+  let day = '';
+  const dayName = ts => { const a = new Date(ts), n = new Date(), y = new Date(Date.now() - 864e5);
+    return a.toDateString() === n.toDateString() ? 'Сегодня' : a.toDateString() === y.toDateString() ? 'Вчера' : a.toLocaleDateString(I18N.locale, {day:'numeric', month:'long'}); };
+  for(const m of list){
+    const dn = dayName(m.ts); if(dn !== day){ day = dn; const sep = document.createElement('div'); sep.className = 'dmday'; sep.textContent = dn; log.appendChild(sep); }
+    const el = document.createElement('div'); el.className = 'msg' + (m.me ? ' me' : '') + (m.t === 'msg' && /^(\p{Extended_Pictographic}|\uFE0F|\u200D){1,8}$/u.test(m.x || '') ? ' big' : '');
     if(m.t === 'voice'){
       const b = document.createElement('button'); b.className = 'mini vplay'; b.textContent = m.d ? `▶ Голосовое · ${m.len || '?'} с` : '🎙 голосовое (устарело)';
       if(m.d) b.onclick = () => { try { if(FR.playing) FR.playing.stop(); } catch(e){} playMu(b64d(m.d)); };
       el.appendChild(b);
     } else { const x = document.createElement('span'); x.translate = false; x.textContent = m.x; el.appendChild(x); }
-    const t = document.createElement('small'); t.textContent = new Date(m.ts).toLocaleString(I18N.locale, {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}); el.appendChild(t);
-    log.appendChild(el);
+    const t = document.createElement('small'); t.textContent = new Date(m.ts).toLocaleTimeString(I18N.locale, {hour:'2-digit', minute:'2-digit'});
+    if(m.me){ const r = document.createElement('b'); r.className = 'tick' + (m.ts <= seen ? ' read' : ''); r.textContent = m.ts <= seen ? ' ✓✓' : ' ✓'; r.title = m.ts <= seen ? 'Прочитано' : 'Отправлено'; t.appendChild(r); }
+    el.appendChild(t); log.appendChild(el);
   }
-  log.scrollTop = log.scrollHeight;
+  if(Date.now() - (FR.typing.get(d) || 0) < 4000){ const ty = document.createElement('div'); ty.className = 'dmtyping'; ty.textContent = frName(d) + ' печатает…'; log.appendChild(ty); }
+  if(atEnd || log.dataset.d !== d) log.scrollTop = log.scrollHeight;
+  log.dataset.d = d;
 }
+// the friend learns what was read and that a reply is being typed (only while both are on: these are not kept for later)
+const dmCan = d => !!(((FR.friends[d] || {}).k || userOf(d).k) && anyUp(SITE.cs) && KEYS.pub && whereIs(d).on);
+function dmSeen(d){
+  const last = chatOf(d).filter(m => !m.me).pop(); if(!last) return;
+  const f = FR.friends[d]; if(!f || (f.seenSent || 0) >= last.ts || !dmCan(d)) return;
+  f.seenSent = last.ts; frSave(); dmSend(d, {t:'seen', upto:last.ts}, false);
+}
+const TYP = new Map();
+function dmTyping(d){ if(!d || Date.now() - (TYP.get(d) || 0) < 3000 || !dmCan(d)) return; TYP.set(d, Date.now()); dmSend(d, {t:'typ'}, false); }
+// ---- the mini chat over the game: a message comes in while playing — a card at the top says who and what; N (or a tap
+// on the card) opens a small chat right over the game, Enter sends, Esc goes back to playing. N opens it any time
+const QC = (() => {
+  let d = '', box = null, popT = 0;
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if(cls) e.className = cls; if(txt !== undefined) e.textContent = txt; return e; };
+  function make(){
+    box = el('div', 'qc'); box.hidden = true;
+    const head = el('div', 'qchead'), who = el('select', 'qcwho'), x = el('button', 'qcx', '✕');
+    who.setAttribute('aria-label', 'Кому писать'); x.title = 'Закрыть (Esc)';
+    head.append(who, x);
+    const log = el('div', 'qclog'), quick = el('div', 'qcquick'), row = el('div', 'qcrow'), inp = el('input', 'txt qcin'), send = el('button', 'btn primary qcsend', '➤');
+    inp.maxLength = 1000; inp.placeholder = 'Сообщение…'; inp.autocomplete = 'off';
+    for(const e of ['👍', '😂', '❤️', '🔥', '😮', '👋', 'Го играть!', 'Помоги!']){ const b = el('button', 'qcq', e); b.onclick = () => { sendText(d, inp, e); inp.focus(); }; quick.appendChild(b); }
+    row.append(inp, send); box.append(head, log, quick, row);
+    document.body.appendChild(box);
+    x.onclick = close; send.onclick = () => { sendText(d, inp); inp.focus(); };
+    who.onchange = () => { d = who.value; delete FR.unread[d]; frSave(); render(); renderFriends(); inp.focus(); };
+    inp.addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Enter'){ sendText(d, inp); } else if(e.key === 'Escape'){ e.preventDefault(); close(); } });
+    inp.addEventListener('keyup', e => e.stopPropagation());
+    inp.addEventListener('input', () => dmTyping(d));
+    box.qs = {who, log, inp};
+  }
+  function friendsSorted(){ return Object.keys(FR.friends).sort((a, b) => (FR.unread[b] || 0) - (FR.unread[a] || 0) || ((chatOf(b).slice(-1)[0] || {}).ts || 0) - ((chatOf(a).slice(-1)[0] || {}).ts || 0)); }
+  function open(to){
+    const list = friendsSorted();
+    if(!list.length){ toast('Друзей пока нет: Меню → «Друзья и чаты» → «Найти игроков»', true); return; }
+    if(!box) make();
+    d = to && FR.friends[to] ? to : (d && FR.friends[d] ? d : list[0]);
+    delete FR.unread[d]; frSave(); renderFriends();
+    const w = box.qs.who; w.textContent = '';
+    for(const f of list){ const o = document.createElement('option'); o.value = f; o.textContent = '💬 ' + frName(f) + (FR.unread[f] ? ` (${FR.unread[f]})` : '') + (whereIs(f).on ? ' · в сети' : ''); w.appendChild(o); }
+    w.value = d;
+    for(const k in keys) keys[k] = false; firing = false;
+    if(document.pointerLockElement) document.exitPointerLock();
+    box.hidden = false; hidePop(); render(); setTimeout(() => box.qs.inp.focus(), 30);
+  }
+  function close(){ if(!box || box.hidden) return; box.hidden = true; box.qs.inp.blur(); if(state === 'play') try { lock(); } catch(e){} }
+  function render(){ if(!box || box.hidden || !d) return; bubbles(box.qs.log, d, 40); dmSeen(d); }
+  // the card about a new message
+  let pop = null;
+  function pop_(from, text){
+    if(!pop){ pop = el('div', 'qcpop'); pop.onclick = () => open(pop.dataset.d); document.body.appendChild(pop); }
+    pop.dataset.d = from; pop.textContent = '';
+    pop.append(el('b', '', '💬 ' + frName(from)), el('span', '', text.slice(0, 90)), el('small', '', TOUCH ? 'нажмите — ответить' : 'N — ответить'));
+    pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on'); QC.last = from;
+    clearTimeout(popT); popT = setTimeout(hidePop, 7000);
+  }
+  function hidePop(){ if(pop) pop.classList.remove('on'); }
+  return {open, close, render, pop:pop_, last:'', isOpen:x => !!box && !box.hidden && d === x && !document.hidden, get shown(){ return !!box && !box.hidden; }};
+})();
 
 // ---------- A4: after the code, «Играть» offers three maps; each brings its own creature instead of the 10th wave's Colossus.
 // Beat all three and the A4 skins are yours ----------

@@ -1,6 +1,6 @@
 // Робот против людей: keeps the game on the device, so single play works without internet.
 // The page itself is fetched fresh when there is a connection (to get updates) and taken from the cache when there is not.
-const CACHE = 'robot-v66';
+const CACHE = 'robot-v67';
 const CORE = ['./', 'index.html', 'i18n.js', 'lang/uk.js', 'manifest.webmanifest', 'vendor/three.min.js', 'vendor/peerjs.min.js', 'vendor/mqtt.min.js',
   'img/death.jpg', 'img/menu-bg.jpg', 'img/menu-gear.png', 'img/menu-bg@2x.jpg', 'img/menu-gear@2x.png', 'img/menu-robot.webp', 'img/menu-soldier.webp', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
