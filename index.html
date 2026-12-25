@@ -661,13 +661,17 @@ h1{margin:0;font-size:clamp(42px,5.2vw,64px);line-height:.9;color:transparent;
 h1 span{display:block;font-size:.6em;line-height:1.1;letter-spacing:.07em;margin-top:2px;
   background:linear-gradient(180deg,#ffe58a 0%,#d9b93e 60%,#b8962a 100%);-webkit-background-clip:text;background-clip:text}
 .lede{margin:0;font-size:14px;line-height:1.5}
-/* ---------- menu: a still red-and-blue picture (a soldier against a robot); only the gear turns ---------- */
+/* ---------- menu: a red-and-blue picture (a soldier against a robot): the gear turns, the two dance to the song ---------- */
 .menuart{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#1d4fc4}
 .ma-stage{position:absolute;left:50%;top:50%;width:max(100vw,177.78vh);aspect-ratio:16/9;transform:translate(-50%,-50%)}
 .ma-stage img{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 /* the gear sits exactly where it was painted: 1045,24 and 212 px across on the 1280×720 picture */
 .ma-stage .ma-gear{left:81.6406%;top:3.3333%;width:16.5625%;height:29.4444%;animation:maSpin 18s linear infinite}
 @keyframes maSpin{to{transform:rotate(360deg)}}
+/* the soldier and the robot are cut out of the picture and dance to the song (the dance loop after MUSIC) */
+.ma-stage .ma-fig{position:absolute;transform-origin:50% 112%;will-change:transform}
+.ma-glow{position:absolute;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);opacity:0;mix-blend-mode:screen;
+  background:radial-gradient(closest-side,rgba(255,236,120,.95),rgba(255,200,40,.45) 45%,rgba(255,190,30,0))}
 @media (prefers-reduced-motion:reduce){.ma-stage .ma-gear{animation:none}}
 .menu.paused .menuart{display:none}
 .menu:not(.paused){background:none}
@@ -966,7 +970,7 @@ nav{gap:12px}
 </div>
 <div class="menu" id="menu">
   <div class="menuart" aria-hidden="true">
-    <div class="ma-stage"><img src="img/menu.jpg" srcset="img/menu.jpg 1280w, img/menu@2x.jpg 2560w" sizes="(max-aspect-ratio:16/9) 178vh, 100vw" alt="" width="1280" height="720"><img class="ma-gear" src="img/menu-gear.png" srcset="img/menu-gear.png 212w, img/menu-gear@2x.png 424w" sizes="(max-aspect-ratio:16/9) 30vh, 17vw" alt="" width="212" height="212"></div>
+    <div class="ma-stage"><img src="img/menu-bg.jpg" srcset="img/menu-bg.jpg 1280w, img/menu-bg@2x.jpg 2560w" sizes="(max-aspect-ratio:16/9) 178vh, 100vw" alt="" width="1280" height="720"><div class="ma-fig ma-soldier" style="left:15%;top:38.4722%;width:47.2656%;height:61.25%"><img src="img/menu-soldier.webp" alt=""></div><div class="ma-fig ma-robot" style="left:53.9062%;top:14.6528%;width:44.1016%;height:85.0694%"><img src="img/menu-robot.webp" alt=""><i class="ma-glow" style="left:50.2%;top:7.2%;width:17%"></i><i class="ma-glow" style="left:38%;top:43.2%;width:22%"></i><i class="ma-glow" style="left:63.1%;top:43.4%;width:22%"></i></div><img class="ma-gear" src="img/menu-gear.png" srcset="img/menu-gear.png 212w, img/menu-gear@2x.png 424w" sizes="(max-aspect-ratio:16/9) 30vh, 17vw" alt="" width="212" height="212"></div>
   </div>
   <div class="garland" id="garland" aria-hidden="true"></div>
   <div class="corner">
@@ -1062,10 +1066,9 @@ nav{gap:12px}
         <span class="sep">Строительство</span>
         <kbd>B</kbd><span>строительство / оружие</span>
         <kbd>1 – 5</kbd><span>бетон, металл, доски, мешки, проволока</span>
-        <kbd>6 – 9</kbd><span>бронедверь (сама открывается перед своими), пол, ступени, люк</span>
-        <kbd>E</kbd><span>у люка — открыть / закрыть; под открытым люком «вперёд» или пробел — лезть по лестнице</span>
-        <kbd>R</kbd><span>повернуть на 90°</span>
-        <kbd>ЛКМ</kbd><span>поставить (тратит ресурсы)</span>
+        <kbd>6 – 9</kbd><span>бронедверь (сама открывается перед своими), пол, ступени, лестница</span>
+        <kbd>R</kbd><span>повернуть на 90° (стена сама встаёт поперёк взгляда, ступени — от вас вверх)</span>
+        <kbd>ЛКМ</kbd><span>поставить (тратит ресурсы); держите и ведите прицелом — стены встанут рядом</span>
         <kbd>ПКМ / X</kbd><span>разобрать (половина ресурсов назад)</span>
         <kbd>F</kbd><span>починить стену под прицелом</span>
         <span class="sep">Прочее</span>
@@ -1287,7 +1290,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-24a';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-25a';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1866,6 +1869,66 @@ const WT = [
       mat:new THREE.MeshStandardMaterial({map:TEX.concrete, vertexColors:true, roughness:.88})}
   );
 }
+// a flat staircase: a thin flight of 8 steps on two stringers with handrails, open underneath (you can walk under its high end).
+// It is added at the end of the list, so bases saved before keep their numbers; the hatch stays in the list for old bases
+// but is no longer offered (BAR_ORDER below).
+{
+  const L = Math.hypot(4, 3), th = Math.atan2(3, 4), wood = 0xc89b62, frame = 0x4a4f48, p = [];
+  for(let i = 0; i < 8; i++) p.push([part(new THREE.BoxGeometry(3.6, .09, .58), 0, (i + 1)*.375 - .045, -2 + i*.5 + .27), shade(wood, i % 2 ? .92 : 1.04)]);
+  for(const x of [-1.86, 1.86]){
+    p.push([part(new THREE.BoxGeometry(.12, .3, L), x, 1.5 - .14, 0, -th), frame]);                           // stringers
+    p.push([part(new THREE.BoxGeometry(.06, .06, L), x, 1.5 + .85, 0, -th), frame]);                          // handrail
+    for(const k of [-1.7, -.6, .5, 1.6]){ const yy = 1.5 + k*3/4; p.push([part(new THREE.BoxGeometry(.05, .9, .05), x, yy + .43, k), frame]); }
+  }
+  WT.push({name:'Лестница', L:4, H:3, T:4, hp:380, cost:30, icon:'flight', kind:'flight', cell:true, geo:mergeParts(p),
+    mat:new THREE.MeshStandardMaterial({map:TEX.wood, vertexColors:true, roughness:.8, metalness:.1})});
+}
+// ---- New Year: every wall wears a cap of snow and a garland of lights on both sides (concrete, metal and the door
+// also a wreath); a column gets the garland wound round it. Two sets of bulbs twinkle in turn (WXMAS.tick)
+const WXMAS = (() => {
+  const deco = new THREE.MeshStandardMaterial({vertexColors:true, roughness:.9});
+  const bulbA = new THREE.MeshBasicMaterial({vertexColors:true}), bulbB = new THREE.MeshBasicMaterial({vertexColors:true});
+  const COLS4 = [0xff3b3b, 0xffd23a, 0x39e36a, 0x3aa0ff], cache = {};
+  const snow = 0xf4f8ff, cord = 0x1f3a22;
+  function build(t){
+    const w = WT[t], L = w.L, H = w.H, T = w.T, d = [], A = [], B = [];
+    let k = 0;
+    const bulb = (x, y, z) => { (k % 2 ? B : A).push([part(new THREE.SphereGeometry(.055, 6, 4), x, y, z), COLS4[k % 4]]); k++; };
+    const line = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+      const g = new THREE.BoxGeometry(.018, .018, len); g.lookAt(new THREE.Vector3(dx, dy, dz)); d.push([part(g, (a[0] + b[0])/2, (a[1] + b[1])/2, (a[2] + b[2])/2), cord]); };
+    if(w.kind === 'column'){
+      let prev = null;
+      for(let i = 0; i <= 22; i++){ const u = i/22, a = u*Math.PI*2*2.5, p = [Math.sin(a)*.27, .35 + u*2.3, Math.cos(a)*.27]; if(prev) line(prev, p); bulb(...p); prev = p; }
+      d.push([part(new THREE.BoxGeometry(.74, .08, .74), 0, H + .04, 0), snow], [part(new THREE.SphereGeometry(.28, 8, 5), 0, H + .06, 0, 0, 0, 0, 1, .3, 1), snow]);
+    } else {
+      const wire = !!w.wire, spans = Math.max(1, Math.round(L)), faces = wire ? [0] : [-1, 1];
+      for(const f of faces){ const z = f*(T/2 + .045); let prev = null;
+        for(let sp = 0; sp < spans; sp++) for(let j = 0; j < 4; j++){ const u = j/4, x = -L/2 + (sp + u)*L/spans + .12, y = H - .07 - .17*Math.sin(Math.PI*u), p = [x, y, z];
+          if(prev) line(prev, p); bulb(x, y - .05, z); prev = p; } }
+      if(!wire){
+        d.push([part(new THREE.BoxGeometry(L + .06, .09, T + .1), 0, H + .045, 0), snow]);
+        for(let i = 0; i < 4; i++) d.push([part(new THREE.SphereGeometry(.42, 8, 5), -L/2 + .5 + i*(L - 1)/3, H + .07, 0, 0, i, 0, 1.1, .22, Math.min(1, T*1.4)), snow]);
+      }
+      if(w.icon === 'concrete' || w.icon === 'metal' || w.kind === 'door') for(const f of [-1, 1]){
+        const z = f*(T/2 + .06), y = w.kind === 'door' ? 2.75 : 1.75;
+        d.push([part(new THREE.TorusGeometry(.3, .09, 6, 16), 0, y, z), 0x1d6b33]);
+        for(let i = 0; i < 6; i++){ const a = i/6*Math.PI*2; d.push([part(new THREE.SphereGeometry(.04, 5, 3), Math.cos(a)*.3, y + Math.sin(a)*.3, z + f*.07), 0xd8232a]); }
+        d.push([part(new THREE.BoxGeometry(.22, .14, .05), -.1, y - .32, z + f*.06, 0, 0, .5), 0xd8232a], [part(new THREE.BoxGeometry(.22, .14, .05), .1, y - .32, z + f*.06, 0, 0, -.5), 0xd8232a]);
+      }
+    }
+    return cache[t] = {d:d.length ? mergeParts(d) : null, a:A.length ? mergeParts(A) : null, b:B.length ? mergeParts(B) : null};
+  }
+  // walls only: floors, stairs, the ramp and the turret stay as they are
+  const dress = (t, m) => {
+    const w = WT[t]; if(w.cell) return;
+    const c = cache[t] || build(t);
+    for(const [g, mat] of [[c.d, deco], [c.a, bulbA], [c.b, bulbB]]) if(g){ const o = new THREE.Mesh(g, mat); o.castShadow = false; o.receiveShadow = mat === deco; m.add(o); }
+  };
+  const tick = t => { const k = .5 + .5*Math.sin(t*2.6); bulbA.color.setScalar(.35 + .65*k); bulbB.color.setScalar(1 - .65*k); };
+  return {dress, tick};
+})();
+// what the build bar offers, in this order (keys 1–9, 0, −, =)
+const BAR_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 12, 9, 10, 11];
 // the turret's swivelling head with two barrels (the barrels point along +z)
 const TURRET = {range:28, dmg:13, rate:3.2, head:{geo:(() => { const d = 0x3a3e3b, g = 0x5d6b55;
   return mergeParts([[part(new THREE.BoxGeometry(.9, .55, 1), 0, 0, 0), g], [part(new THREE.BoxGeometry(.95, .08, 1.05), 0, .3, 0), d],
@@ -5376,8 +5439,8 @@ function keyAction(code){
   const e = {code};
   if(DRIVE && /^(KeyB|KeyR|KeyX|KeyF|KeyK|Digit\d|Minus|Equal)$/.test(e.code)) return;
   if(e.code === 'KeyB'){ setBuild(!build); }
-  else if(e.code === 'KeyR'){ if(build){ rot = WT[sel].kind === 'stairs' || WT[sel].kind === 'ramp' ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
-  else if(/^(Digit[0-9]|Minus|Equal)$/.test(e.code)){ const i = e.code === 'Equal' ? 11 : e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : +e.code[5] - 1; if(i < WT.length){ sel = i; if(!build) setBuild(true); renderBar(); sfx('tick'); } }
+  else if(e.code === 'KeyR'){ if(build){ rot = ['stairs', 'ramp', 'flight'].includes(WT[sel].kind) ? (rot + 1) & 3 : (rot & 1) ^ 1; sfx('tick'); } else startReload(); }
+  else if(/^(Digit[0-9]|Minus|Equal)$/.test(e.code)){ const i = e.code === 'Equal' ? 11 : e.code === 'Minus' ? 10 : e.code === 'Digit0' ? 9 : +e.code[5] - 1; if(i < BAR_ORDER.length){ sel = BAR_ORDER[i]; if(!build) setBuild(true); renderBar(); sfx('tick'); } }
   else if(e.code === 'KeyX' && build) removeAim();
   else if(e.code === 'KeyX' && P.dead <= 0 && !SH_FPV && !DRIVE && nearStation() >= 0) shahedFix(nearStation());
   else if(e.code === 'KeyX' && P.dead <= 0 && !PILOT && !P.repair && !DRIVE){ const w = nearWreck(); if(w) startScrap(w); }
@@ -5418,10 +5481,10 @@ document.addEventListener('mousemove', e => {
 document.addEventListener('mousedown', e => {
   if(state !== 'play' || !locked) return;
   if(NET.hub && e.button === 0){ const q = aimedPeer(); if(q){ peerCard(q); return; } }
-  if(e.button === 0){ if(build) placeWall(); else firing = true; }
+  if(e.button === 0){ if(build){ BHOLD.on = true; BHOLD.last = ''; placeWall(); } else firing = true; }
   if(e.button === 2 && build) removeAim();
 });
-document.addEventListener('mouseup', e => { if(e.button === 0) firing = false; });
+document.addEventListener('mouseup', e => { if(e.button === 0){ firing = false; BHOLD.on = false; } });
 document.addEventListener('contextmenu', e => e.preventDefault());
 // the wheel scrolls the list under the cursor; when that list is at its end (or there is none), the whole menu.
 // In the game, with the mouse captured, it zooms the camera.
@@ -5487,7 +5550,7 @@ if(TOUCH){
     LOOK.delete(id);
     const b = hold.get(id);
     if(b){ hold.delete(id); b.classList.remove('down');
-      if(b.dataset.a === 'fire'){ firing = false; TPED.gas = false; }
+      if(b.dataset.a === 'fire'){ firing = false; TPED.gas = false; BHOLD.on = false; }
       if(b.dataset.a === 'Space'){ keys.Space = false; TPED.brake = false; }
       if(b.dataset.a === 'ShiftLeft') TPED.down = false;
       if(b.dataset.a === 'ArrowLeft') TPED.left = false;
@@ -5510,7 +5573,7 @@ if(TOUCH){
     else if(a === 'ShiftLeft') TPED.down = true;
     else if(a === 'ArrowLeft') TPED.left = true;
     else if(a === 'ArrowRight') TPED.right = true;
-    else if(a === 'fire'){ if(build) placeWall(); else if(P.dead <= 0) firing = true; LOOK.set(t.identifier, [t.clientX, t.clientY]); }   // dragging the fire button also turns the camera
+    else if(a === 'fire'){ if(build){ BHOLD.on = true; BHOLD.last = ''; placeWall(); } else if(P.dead <= 0) firing = true; LOOK.set(t.identifier, [t.clientX, t.clientY]); }   // dragging the fire button also turns the camera
     else if(a === 'menu') openMenu();
     else if(a === 'chat') openChat();
     else if(a === 'mic'){ if(VOICE.latch){ micToggle(); b.dataset.done = 1; } else { b.dataset.done = ''; VOICE.pressT = performance.now(); voiceStart(); } }
@@ -5561,7 +5624,7 @@ if(TOUCH){
   // wall type: tap a slot in the bottom bar (shown while building)
   $('bar').addEventListener('touchstart', e => {
     const sl = e.target.closest('.slot'); if(!sl || state !== 'play') return;
-    e.preventDefault(); sel = [...$('bar').children].indexOf(sl); if(!build) setBuild(true); renderBar(); sfx('tick');
+    e.preventDefault(); sel = BAR_ORDER[[...$('bar').children].indexOf(sl)]; if(!build) setBuild(true); renderBar(); sfx('tick');
   }, {passive:false});
   // the yellow buttons appear only when there is something to do: get into a robot, repair it, swap characters
   let ctxKey = '';
@@ -5692,6 +5755,9 @@ const ghost = new THREE.Mesh(WT[0].geo, ghostMat); ghost.visible = false; ghost.
 const raycaster = new THREE.Raycaster(), CENTER = new THREE.Vector2(0, 0);
 let aim = null;            // where the next wall would go
 let aimWall = null;        // the built wall under the crosshair
+const AIM_DIR = new THREE.Vector3();
+// hold the button and sweep: a wall goes up at every new free spot under the crosshair
+const BHOLD = {on:false, last:'', t:0};
 
 function footprint(t, x, z, r){ const L = WT[t].L/2, T = WT[t].T/2; return r ? {x0:x - T, x1:x + T, z0:z - L, z1:z + L} : {x0:x - L, x1:x + L, z0:z - T, z1:z + T}; }
 // overlap of two built walls' footprints, ignoring the ends where walls meet at grid corners
@@ -5723,6 +5789,8 @@ function addWall(t, x, y, z, r, hp){
   const addC = c => { Object.assign(c, {built:true, wall:b}); COLS.push(c); b.extra.push(c); return c; };
   if(w.kind === 'stairs'){
     for(let i = 0; i < 8; i++) addC(cellBox(x, z, r, -1.9, 1.9, -2 + i*0.5, 2, y + i*0.375, y + (i + 1)*0.375));
+  } else if(w.kind === 'flight'){
+    for(let i = 0; i < 8; i++) addC(cellBox(x, z, r, -1.9, 1.9, -2 + i*0.5, -2 + (i + 1)*0.5, y + (i + 1)*0.375 - .3, y + (i + 1)*0.375));
   } else if(w.kind === 'ramp'){
     for(let i = 0; i < 8; i++) addC(cellBox(x, z, r, -1.9, 1.9, -2 + i*0.5, 2, y + i*RAMP_H/8, y + (i + 1)*RAMP_H/8)).ramp = b;
   } else if(w.kind === 'turret'){
@@ -5741,6 +5809,7 @@ function addWall(t, x, y, z, r, hp){
     const lid = new THREE.Mesh(HATCH_LID.geo, HATCH_LID.mat); lid.castShadow = lid.receiveShadow = true; pivot.add(lid);
     lid.userData.built = b; rayTargets.push(lid); b.parts.push(lid); b.pivot = pivot;
   } else if(!w.wire) COLS.push(col);                            // wire is not solid: you walk into it and it slows you
+  WXMAS.dress(t, m);
   b.id = ++WALL_ID; m.userData.built = b; built.push(b); rayTargets.push(m); if(b.hp < b.max) tintWall(b); return b;
 }
 function dropWall(b){
@@ -5778,7 +5847,9 @@ function computeAim(){
   const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 1, 0);
   const p = hit.point.clone();
   if(n.y < 0.5 && !aimWall) p.addScaledVector(n, 0.3);
-  const t = sel, w = WT[t], r = w.cell ? rot & 3 : rot & 1;
+  const t = sel, w = WT[t], cd = camera.getWorldDirection(AIM_DIR);
+  const autoR = w.cell ? (Math.round(Math.atan2(cd.x, cd.z)/HALF_PI) + 4) & 3 : Math.abs(cd.x) > Math.abs(cd.z) ? 1 : 0;
+  const r = w.cell ? (autoR + rot) & 3 : (autoR ^ rot) & 1;
   let x, z;
   if(w.cell){ x = Math.floor(p.x/4)*4 + 2; z = Math.floor(p.z/4)*4 + 2; }
   else if(w.kind === 'column'){ x = Math.round(p.x/4)*4; z = Math.round(p.z/4)*4; }
@@ -5805,9 +5876,10 @@ function computeAim(){
   }
   aim = {t, x, y, z, r, why};
 }
-function placeWall(){
-  if(!aim){ toast('Наведите прицел на землю', true); sfx('err'); return; }
-  if(aim.why){ toast(aim.why, true); sfx('err'); return; }
+function placeWall(quiet){
+  if(!aim){ if(!quiet){ toast('Наведите прицел на землю', true); sfx('err'); } return; }
+  if(aim.why){ if(!quiet){ toast(aim.why, true); sfx('err'); } return; }
+  BHOLD.last = [aim.t, aim.x, aim.y, aim.z, aim.r].join(); BHOLD.t = performance.now();
   qAdd('build');
   if(NET.guest){ netSend({t:'place', a:[aim.t, aim.x, aim.y, aim.z, aim.r]}); sfx('place'); P.place = 1; return; }
   addWall(aim.t, aim.x, aim.y, aim.z, aim.r); G.res -= WT[aim.t].cost; saveWalls(); saveGame(); sfx('place'); P.place = 1;
@@ -5918,6 +5990,7 @@ function updateGhost(){
     return;
   }
   computeAim(); digShowAim();
+  if(BHOLD.on && aim && !aim.why && !DIGM && performance.now() - BHOLD.t > 140 && [aim.t, aim.x, aim.y, aim.z, aim.r].join() !== BHOLD.last) placeWall(true);
   if(aim){
     ghost.visible = true; ghost.geometry = WT[aim.t].geo; ghost.position.set(aim.x, aim.y + 0.005, aim.z); ghost.rotation.y = WT[aim.t].cell ? aim.r*HALF_PI : (aim.r ? HALF_PI : 0);
     ghostMat.color.setHex(aim.why ? 0xff4a3a : 0x7dff6a);
@@ -6694,6 +6767,7 @@ function itemRemote(m, from){
 }
 
 function updateFx(dt){
+  WXMAS.tick(performance.now()/1000);
   stepParticles(SPARK, dt); stepParticles(PUFF, dt); stepParticles(SNOWP, dt); FOOT.update(dt); TYRE.update(dt); RING.update(dt); SKID.update(dt); updateDebris(dt); updateItems(dt); SNOWF.update(dt, camera.position); foodFx(dt);
   for(const t of TRACERS) if(t.life > 0){ t.life -= dt; t.l.material.opacity = Math.max(0, t.life/0.09); }
   boomLight.intensity = Math.max(0, boomLight.intensity - dt*8);
@@ -7688,16 +7762,18 @@ const ICONS = {
   column:'<path d="M20 6h16v4H20zM20 28h16v4H20z" fill="#b9b6ad" stroke="#77746c" stroke-width="1"/><path d="M23 10h10v18H23z" fill="#e2dfd6" stroke="#8a877e" stroke-width="1"/><path d="M26 11v16M30 11v16" stroke="#b5b2a8" stroke-width="1"/>',
   floor:'<path d="M4 20 28 10 52 20 28 30Z" fill="#cfcdc5" stroke="#8a877e" stroke-width="1.2"/><path d="M4 20v4l24 10 24-10v-4L28 30Z" fill="#9a978e"/>',
   stairs:'<path d="M6 31h44V7h-9v6h-9v6h-9v6h-9v6z" fill="#d1cec5" stroke="#8a877e" stroke-width="1.2"/>',
+  flight:'<path d="M6 31 48 7" stroke="#4a4f48" stroke-width="2.4"/><path d="M8 25h7M15 21h7M22 17h7M29 13h7M36 9h7" stroke="#c89b62" stroke-width="3.2" stroke-linecap="round"/><path d="M6 23 46 0" stroke="#4a4f48" stroke-width="1.2"/>',
   ramp:'<path d="M4 31 50 11v20z" fill="#b9b6ad" stroke="#6e7570" stroke-width="1.2"/><path d="M12 27.5 50 11M20 24 50 11" stroke="#d9b13a" stroke-width="1.6"/><path d="M30 31v-8.7M40 31v-13" stroke="#3a3e3b" stroke-width="1.4"/>',
   turret:'<ellipse cx="26" cy="27" rx="20" ry="5" fill="#d3c294" stroke="#8d7b52"/><rect x="22" y="14" width="8" height="12" fill="#6e7570"/><rect x="16" y="9" width="17" height="9" rx="1.5" fill="#5d6b55"/><path d="M32 12h20M32 15h20" stroke="#3a3e3b" stroke-width="2"/>',
   hatch:'<path d="M4 20 28 10 52 20 28 30Z" fill="#cfcdc5" stroke="#8a877e" stroke-width="1.2"/><path d="M18 20 28 16 38 20 28 24Z" fill="#2b2e2c"/><path d="M28 16 38 20 40 9 30 5Z" fill="#7d8780" stroke="#d9b13a" stroke-width="1"/>'
   ,wire:'<g fill="none" stroke="#b4b8b8" stroke-width="1.1"><ellipse cx="10" cy="24" rx="7" ry="7"/><ellipse cx="16" cy="24" rx="7" ry="7"/><ellipse cx="22" cy="24" rx="7" ry="7"/><ellipse cx="28" cy="24" rx="7" ry="7"/><ellipse cx="34" cy="24" rx="7" ry="7"/><ellipse cx="40" cy="24" rx="7" ry="7"/><ellipse cx="46" cy="24" rx="7" ry="7"/><ellipse cx="16" cy="12" rx="6" ry="6"/><ellipse cx="24" cy="12" rx="6" ry="6"/><ellipse cx="32" cy="12" rx="6" ry="6"/><ellipse cx="40" cy="12" rx="6" ry="6"/></g><path d="M4 31V6M28 31V4M52 31V6" stroke="#4c5040" stroke-width="2"/>'
 };
 function renderBar(){
-  $('bar').innerHTML = WT.map((w, i) => `<div class="slot${i === sel ? ' on' : ''}"><i>${i < 9 ? i + 1 : i === 9 ? 0 : i === 10 ? '-' : '='}</i><svg viewBox="0 0 56 34" aria-hidden="true">${ICONS[w.icon]}</svg><b>${w.name}</b><small>◆ ${w.cost} · ${w.hp}</small></div>`).join('');
+  $('bar').innerHTML = BAR_ORDER.map((t, i) => { const w = WT[t]; return `<div class="slot${t === sel ? ' on' : ''}"><i>${i < 9 ? i + 1 : i === 9 ? 0 : i === 10 ? '-' : '='}</i><svg viewBox="0 0 56 34" aria-hidden="true">${ICONS[w.icon]}</svg><b>${w.name}</b><small>◆ ${w.cost} · ${w.hp}</small></div>`; }).join('');
 }
 function setBuild(on){
   if(on && NET.hub) return;
+  BHOLD.on = false;
   if(on) DIGM = false;
   build = on; firing = false;
   $('mode').classList.toggle('build', on); $('modeName').textContent = on ? 'СТРОИТЕЛЬСТВО' : 'БОЙ';
@@ -9063,7 +9139,9 @@ const MUSIC = (() => {
   // the real recording: «Щедрик», Державний заслужений Закарпатський народний хор, кер. М. Кречко, 1969
   // (ЦДАЕА України, Wikimedia Commons, CC BY 4.0). The little synth above only plays if the file cannot be loaded.
   const REC_URL = 'sfx/shchedryk-1969.m4a', REC_CREDIT = '🎵 «Щедрик» — Закарпатський народний хор, 1969';
-  let ducked = false, rbuf = null, rload = false, rfail = false, capT = 0;
+  let ducked = false, rbuf = null, rload = false, rfail = false, capT = 0, an = null, anBuf = null;
+  // how loud the song is right now (for the dancers in the menu)
+  const level = () => { if(!an || !src) return 0; an.getFloatTimeDomainData(anBuf); let q = 0; for(let i = 0; i < anBuf.length; i++) q += anBuf[i]*anBuf[i]; return Math.sqrt(q/anBuf.length); };
   function loadRec(){
     if(rload) return; rload = true;
     fetch(REC_URL).then(r => r.ok ? r.arrayBuffer() : Promise.reject())
@@ -9083,6 +9161,7 @@ const MUSIC = (() => {
     ac = audioCtx();
     out = ac.createGain(); out.gain.value = 0; out.connect(ac.destination); out.gain.setTargetAtTime(vol(), ac.currentTime, .4);
     src = ac.createBufferSource(); src.buffer = rbuf || buf; src.loop = true; src.connect(out); src.start(ac.currentTime + .05);
+    an = ac.createAnalyser(); an.fftSize = 1024; anBuf = new Float32Array(an.fftSize); out.connect(an);
     caption();
   }
   function off(){
@@ -9106,7 +9185,33 @@ const MUSIC = (() => {
   // quiet for a moment (the death screen), then back
   const duck = v => { ducked = !!v; for(const o of [out, wout]) if(o) o.gain.setTargetAtTime(vol(), ac.currentTime, v ? .25 : 1.2); caption(); };
   const setMode = m => { if(m === mode) return; mode = m; sync(); };
-  return {sync, duck, setMode, caption, get rec(){ return rbuf ? +rbuf.duration.toFixed(2) : rfail ? 'failed' : 'none'; }, get mode(){ return mode; }, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length, lines:LINES.length};
+  return {sync, duck, setMode, caption, level, get rec(){ return rbuf ? +rbuf.duration.toFixed(2) : rfail ? 'failed' : 'none'; }, get mode(){ return mode; }, get playing(){ return !!src; }, len:LEN, bars:CHORDS.split(' ').length, lines:LINES.length};
+})();
+// ---------- the menu: the soldier and the robot dance to the song ----------
+// They sway all the time; a loud moment (a new note of the choir) makes them hop, the robot's eyes and lamp flash.
+// How loud is measured against the loudest of the last seconds, so it works at any volume.
+(() => {
+  const art = document.querySelector('.menuart'), rob = document.querySelector('.ma-robot'), sol = document.querySelector('.ma-soldier');
+  if(!art || !rob || !sol) return;
+  const glows = rob.querySelectorAll('.ma-glow'), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let last = performance.now(), avg = 0, peak = .02, kR = 0, kS = 0, lastKick = 0, ph = 0;
+  function frame(now){
+    requestAnimationFrame(frame);
+    const dt = Math.min(.05, (now - last)/1000); last = now;
+    if(calm.matches || !art.getClientRects().length){ if(rob.style.transform){ rob.style.transform = sol.style.transform = ''; glows.forEach(x => x.style.opacity = 0); } return; }
+    const lv = MUSIC.level(), play = lv > .0005;
+    peak = Math.max(peak*Math.exp(-dt/5), lv, .01); const n = lv/peak;
+    avg += (n - avg)*Math.min(1, dt*2.5);
+    if(play && n > avg*1.2 + .1 && now - lastKick > 280){ lastKick = now; kR = 1; setTimeout(() => kS = 1, 110); }
+    kR *= Math.exp(-dt*6); kS *= Math.exp(-dt*6);
+    ph += dt*(play ? 2 + avg*1.6 : 1.1);
+    const amp = play ? .3 + avg*.9 : .22, sw = Math.sin(ph)*amp;
+    rob.style.transform = `rotate(${(sw*2.4).toFixed(3)}deg) translateY(${(-kR*1.1 - Math.abs(Math.sin(ph))*avg*.5).toFixed(3)}%) scale(${(1 + kR*.012).toFixed(4)})`;
+    sol.style.transform = `rotate(${(-sw*2).toFixed(3)}deg) translateY(${(-kS*1.3).toFixed(3)}%)`;
+    const g = play ? Math.min(1, .2 + kR*.85 + avg*.25) : 0;
+    glows.forEach(x => x.style.opacity = g.toFixed(3));
+  }
+  requestAnimationFrame(frame);
 })();
 function voiceSend(){
   const n = VOICE.acc.length; if(!n) return;
