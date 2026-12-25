@@ -768,6 +768,10 @@ nav{gap:12px}
 .tgch span{display:grid;min-width:0}.tgch b{font:600 14px/1.2 var(--f-body)}.tgch small{font:500 12px/1.3 var(--f-body);color:rgba(234,246,255,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tgch em{font-style:normal;font-size:16px;opacity:.85}
 @media (max-height:500px){.tgch{padding:7px 12px}.tgch i{width:30px;height:30px}}
+.navback{position:fixed;z-index:6;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:600 24px/1 var(--f-body);color:var(--fg);background:rgba(8,11,16,.82);border:1px solid var(--line);backdrop-filter:blur(6px);cursor:pointer;box-shadow:0 10px 26px -12px rgba(0,0,0,.75)}
+.navback:hover{border-color:var(--accent);color:var(--accent)}
+.navback:active{transform:scale(.93)}
+@media (max-width:760px){.navback{top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));width:44px;height:44px}}
 .corner{position:fixed;z-index:3;top:max(14px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));display:flex;gap:8px;align-items:stretch}
 .corner .inst{gap:8px}
 #bInstall{gap:8px;padding-left:5px !important}
@@ -990,6 +994,7 @@ nav{gap:12px}
   <div class="dbtns" id="deathBtns"><button class="btn primary" id="bDAgain">↻ Заново</button><button class="btn" id="bDMenu">⌂ В меню</button></div>
 </div>
 <div class="menu" id="menu">
+  <button class="navback" id="navBack" type="button" hidden aria-label="Назад">←</button>
   <div class="menuart" aria-hidden="true">
     <div class="ma-stage"><img src="img/menu-bg.jpg" srcset="img/menu-bg.jpg 1280w, img/menu-bg@2x.jpg 2560w" sizes="(max-aspect-ratio:16/9) 178vh, 100vw" alt="" width="1280" height="720"><div class="ma-fig ma-soldier" style="left:15%;top:38.4722%;width:47.2656%;height:61.25%"><img src="img/menu-soldier.webp" alt=""></div><div class="ma-fig ma-robot" style="left:53.9062%;top:14.6528%;width:44.1016%;height:85.0694%"><img src="img/menu-robot.webp" alt=""><i class="ma-glow" style="left:50.2%;top:7.2%;width:17%"></i><i class="ma-glow" style="left:38%;top:43.2%;width:22%"></i><i class="ma-glow" style="left:63.1%;top:43.4%;width:22%"></i></div><img class="ma-gear" src="img/menu-gear.png" srcset="img/menu-gear.png 212w, img/menu-gear@2x.png 424w" sizes="(max-aspect-ratio:16/9) 30vh, 17vw" alt="" width="212" height="212"></div>
   </div>
@@ -1325,7 +1330,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-25f';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-25g';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -8080,7 +8085,7 @@ $('bNet').onclick = () => { sfx('ui'); if(!$('nickDlg').hidden) return; if(NET.o
 $('bNetOff').onclick = () => { sfx('ui'); if(NET.hub) netLeave(); else enterHub(); };
 $('mapList').onclick = e => { const b = e.target.closest('.chr'); if(!b) return; if(b.dataset.map === MAP){ sfx('ui'); showPanel('pMain'); return; } pickMap(b.dataset.map); };
 if(BUNKER_ON) $('lede').textContent = 'У вас 5 минут, чтобы укрепить базу и бункер стенами и колючей проволокой. Потом роботы пойдут с юга на базу и по радиоактивной улице к бункеру: он стоит у главной дороги, сразу за южными воротами. Не наступайте в зелёные лужи — там радиация.';
-function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pQuests', 'pKiosk', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood', 'pArena']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); }
+function showPanel(id){ if(id !== 'pNet' && !NET.hub) lobbyClose(); document.querySelector('.card').classList.toggle('wide', (id === 'pNet' && !NET.on) || id === 'pFriends' || id === 'pShop' || id === 'pCreative' || id === 'pFood'); document.querySelector('.card').classList.toggle('sub', id !== 'pMain'); for(const p of ['pMain', 'pQuests', 'pKiosk', 'pControls', 'pSettings', 'pConfirm', 'pChar', 'pOver', 'pMap', 'pNet', 'pAll', 'pFriends', 'pCard', 'pShop', 'pCreative', 'pFood', 'pArena']) $(p).hidden = p !== id; const b = id === 'pMain' ? $('bPlay') : $(id).querySelector('button'); if(b) b.focus({preventScroll:true}); $('navBack').hidden = id === 'pMain'; }
 function openMenu(){
   document.documentElement.classList.remove('playing');
   if(NET.joining) NET.paused = true;
@@ -8604,6 +8609,7 @@ $('bQuests').onclick = () => { sfx('ui'); renderQuests(); showPanel('pQuests'); 
 questTile();
 $('bSettings').onclick = () => { sfx('ui'); syncSettings(); showPanel('pSettings'); };
 document.querySelectorAll('.back').forEach(b => b.onclick = () => { sfx('ui'); showPanel('pMain'); });
+$('navBack').onclick = () => { sfx('ui'); showPanel('pMain'); };
 function syncSettings(){
   $('sSens').value = S.sens; $('oSens').textContent = (+S.sens).toFixed(1); $('sFov').value = S.fov; $('oFov').textContent = S.fov + '°';
   $('sMusic').checked = !!S.music; $('sLyr').checked = S.lyrics !== false; $('sMvol').value = S.mvol; $('oMvol').textContent = Math.round(S.mvol*100) + '%'; $('sMvol').disabled = !S.music;
