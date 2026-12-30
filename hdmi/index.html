@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HDMI Монитор</title><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#0b1020">
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#000;color:#eef2ff;font:16px/1.45 system-ui,Roboto,sans-serif;overflow:hidden}
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+[hidden]{display:none!important}
+#wait{position:fixed;inset:0 0 70px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px;background:radial-gradient(circle at 50% 35%,#16244d,#070a14 70%)}
+#wait svg{width:96px;height:96px}h1{margin:0;font-size:30px}#msg{max-width:620px;margin:0;color:#b9c4e6}
+button,select{font:inherit;color:#eef2ff;background:#26335c;border:1px solid #41528a;border-radius:10px;padding:9px 13px;cursor:pointer;min-width:0}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #7fb0ff;outline-offset:2px}
+#go{background:#2f7bff;border-color:#2f7bff;font-weight:700;font-size:19px;padding:13px 30px}
+#bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:9px;align-items:center;max-width:calc(100vw - 20px);padding:10px 12px;border-radius:14px;background:#0d142bee;transition:opacity .25s}
+#src{max-width:230px}#vol{width:110px}.off{opacity:0;pointer-events:none}.nocur{cursor:none}
+#info{color:#9fb0dd;font-size:13px;min-width:92px;text-align:center}
+</style></head><body>
+<video id="v" autoplay playsinline></video>
+<main id="wait"><svg viewBox="0 0 96 96" fill="none" stroke="#8fb4ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="16" width="80" height="52" rx="7"/><path d="M34 82h28M42 32v20l17-10z"/></svg>
+<h1 id="ttl">HDMI Монитор</h1><p id="msg">Вставь в хромбук карту видеозахвата «HDMI → USB», а в неё кабель HDMI от приставки. Потом нажми «Включить» и разреши камеру и микрофон: хромбук считает карту камерой.</p><button id="go">Включить</button></main>
+<div id="bar"><select id="src" aria-label="Вход"></select>
+<select id="q" aria-label="Качество"><option value="1920,1080,60">1080p, 60 к/с</option><option value="1920,1080,30">1080p, 30 к/с</option><option value="1280,720,60">720p, 60 к/с</option><option value="640,480,30">480p (слабый хромбук)</option></select>
+<select id="fit" aria-label="Размер картинки"><option value="contain">Целиком</option><option value="cover">Обрезать края</option><option value="fill">Растянуть</option></select>
+<button id="mute" title="Звук (M)">Звук: вкл</button><input id="vol" type="range" min="0" max="1" step=".05" value=".8" aria-label="Громкость">
+<button id="full" title="На весь экран (F)">На весь экран</button><span id="info"></span></div>
+<script>
+const $ = i => document.getElementById(i), v = $('v'), MD = navigator.mediaDevices;
+let stream = null, cur = '', on = false, turn = 0, lock = null, timer = 0;
+const get = (k, d) => { try { return localStorage.getItem('hdmi.' + k) ?? d; } catch(e){ return d; } }, put = (k, x) => { try { localStorage.setItem('hdmi.' + k, x); } catch(e){} };
+// a capture card or an ordinary webcam? Only the name tells
+const YES = /capture|hdmi|usb ?video|usb ?3|cam ?link|elgato|macrosilicon|534d:|345f:|digital audio/i, NO = /web ?cam|facetime|integrated|built-?in|front|rear|internal|встроен/i;
+const score = d => YES.test(d.label) ? 2 : !d.label || NO.test(d.label) || /camera/i.test(d.label) ? 0 : 1;
+const say = (t, m, b = 'Включить') => { $('ttl').textContent = t; $('msg').textContent = m; $('go').textContent = b; $('wait').hidden = false; $('info').textContent = ''; show(); };
+const stop = () => { if(stream) for(const t of stream.getTracks()){ t.onended = null; t.stop(); } stream = null; v.srcObject = null; };
+async function list(){
+  const all = await MD.enumerateDevices(), cams = all.filter(d => d.kind === 'videoinput').sort((a, b) => score(b) - score(a)), s = $('src'); s.textContent = '';
+  if(!cams.length || !cams[0].label) s.add(new Option('Вход: не выбран', ''));
+  for(const c of cams) if(c.label) s.add(new Option((score(c) ? 'HDMI: ' : 'Камера: ') + c.label, c.deviceId));
+  s.value = cur || (cams[0] && cams[0].label ? cams[0].deviceId : ''); return {all, cams};
+}
+// the card's own sound; the chromebook's microphone is never used: it would howl through the speakers
+const soundOf = (all, cam) => { const m = all.filter(d => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications'); return score(cam) ? m.find(d => cam.groupId && d.groupId === cam.groupId) || m.find(d => YES.test(d.label)) : null; };
+async function ask(){      // the names of the devices are hidden until the permission is given
+  let t; try { t = await MD.getUserMedia({video:true, audio:true}); } catch(e){ if(e.name === 'NotAllowedError') throw e; t = await MD.getUserMedia({video:true}); } t.getTracks().forEach(x => x.stop());
+}
+async function start(id){
+  const me = ++turn; on = true;
+  try {
+    let {all, cams} = await list(); if(!cams.length) return say('Карта не найдена', 'Хромбук не видит карту видеозахвата. Вынь её и вставь снова или попробуй другой разъём USB. Картинка включится сама.', 'Проверить снова');
+    if(!cams[0].label){ await ask(); ({all, cams} = await list()); }
+    const cam = cams.find(c => c.deviceId === id) || cams.find(c => score(c));
+    if(!cam) return say('Карта не найдена', 'Хромбук видит только свою камеру. Вставь карту видеозахвата «HDMI → USB», картинка включится сама. Если карта уже вставлена, выбери её внизу в списке входов.', 'Проверить снова');
+    if(me !== turn) return; stop(); const [w, h, f] = $('q').value.split(',').map(Number), a = soundOf(all, cam);
+    const video = {deviceId:{exact:cam.deviceId}, width:{ideal:w}, height:{ideal:h}, frameRate:{ideal:f}}, audio = a ? {deviceId:{exact:a.deviceId}, echoCancellation:false, noiseSuppression:false, autoGainControl:false, channelCount:{ideal:2}} : false;
+    let s; try { s = await MD.getUserMedia({video, audio}); } catch(e){ if(!audio) throw e; s = await MD.getUserMedia({video}); }
+    if(me !== turn){ s.getTracks().forEach(t => t.stop()); return; }
+    stream = s; cur = cam.deviceId; $('src').value = cur; v.srcObject = s; sound(); v.play().catch(() => {}); $('wait').hidden = true;
+    const t = s.getVideoTracks()[0], g = t.getSettings(); $('info').textContent = `${g.width || '?'}×${g.height || '?'}, ${Math.round(g.frameRate || 0)} к/с` + (s.getAudioTracks().length ? '' : ' · без звука');
+    t.onended = () => { stop(); cur = ''; say('Карта отключена', 'Вставь её снова, картинка включится сама.', 'Проверить снова'); };
+    try { lock = await navigator.wakeLock.request('screen'); } catch(e){} show();
+  } catch(e){
+    if(me !== turn) return; stop(); cur = '';
+    if(e.name === 'NotAllowedError') say('Нет разрешения', 'Нажми на значок слева от адреса сайта, разреши камеру и микрофон и нажми «Включить». Если значка нет, проверь: Настройки хромбука → Конфиденциальность → Камера.');
+    else if(e.name === 'NotReadableError') say('Карта занята', 'Её использует другая программа или вкладка, например «Камера». Закрой её и попробуй снова.', 'Попробовать снова');
+    else say('Не получилось включить', 'Вынь карту, вставь снова и попробуй ещё раз. Ошибка: ' + (e.message || e.name), 'Попробовать снова');
+  }
+}
+let muted = false; const sound = () => { v.volume = +$('vol').value; v.muted = muted; $('mute').textContent = 'Звук: ' + (muted ? 'выкл' : 'вкл'); };
+const full = async () => { try { await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()); } catch(e){} };
+function show(){ $('bar').classList.remove('off'); document.body.classList.remove('nocur'); clearTimeout(timer); if(stream) timer = setTimeout(() => { if($('bar').matches(':hover') || $('bar').contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return show(); $('bar').classList.add('off'); document.body.classList.add('nocur'); }, 3000); }
+$('go').onclick = () => { if(!document.fullscreenElement) full(); start(); };
+$('src').onchange = e => { e.target.blur(); if(e.target.value) start(e.target.value); }; $('q').onchange = e => { e.target.blur(); put('q', e.target.value); if(stream) start(cur); };
+$('fit').onchange = e => { e.target.blur(); v.style.objectFit = e.target.value; put('fit', e.target.value); };
+$('vol').oninput = () => { muted = false; put('vol', $('vol').value); sound(); }; $('mute').onclick = () => { muted = !muted; sound(); }; $('full').onclick = full; v.ondblclick = full;
+for(const e of ['mousemove', 'pointerdown', 'keydown']) addEventListener(e, show);
+addEventListener('keydown', e => { if(e.ctrlKey || e.altKey || e.metaKey) return; if(e.code === 'KeyF') full(); if(e.code === 'KeyM'){ muted = !muted; sound(); } });
+document.addEventListener('visibilitychange', async () => { if(!document.hidden && stream) try { lock = await navigator.wakeLock.request('screen'); } catch(e){} });
+let plug = 0; const saved = get('q'); if(saved && [...$('q').options].some(o => o.value === saved)) $('q').value = saved; $('vol').value = get('vol', .8); $('fit').value = get('fit', 'contain'); v.style.objectFit = $('fit').value; sound();
+if(!MD || !MD.getUserMedia) say('Открой в Chrome', 'Этот браузер не умеет показывать картинку с карты.');
+else { list(); MD.addEventListener('devicechange', () => { clearTimeout(plug); plug = setTimeout(() => { if(on && !stream) start(); else list(); }, 900); }); }      // the card's sound appears a moment after its picture
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script></body></html>

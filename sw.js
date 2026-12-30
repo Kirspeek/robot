@@ -14,7 +14,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   if(req.method !== 'GET') return;
   const url = new URL(req.url);
-  if(url.origin === location.origin && url.pathname.includes('/chat/')) return;   // «Братский чат» lives in /chat/ with its own worker
+  if(url.origin === location.origin && /\/(chat|hdmi)\//.test(url.pathname)) return;   // «Братский чат» lives in /chat/ with its own worker
   if(url.pathname.endsWith('/api/info') || url.pathname.endsWith('version.json')) return;   // never cached                       // the local game server: never cached
   const page = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
   if(url.origin === location.origin && page){
