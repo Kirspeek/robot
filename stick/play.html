@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>Игра</title><style>html,body{margin:0;height:100%;background:#000;color:#fff;font:16px system-ui,sans-serif}#g{width:100%;height:100%}#e{position:fixed;inset:0;display:grid;place-items:center;text-align:center;padding:20px}</style></head><body><div style="width:100%;height:100vh"><div id="g"></div></div>
+<script>
+const G = parent !== window && parent.GAME, fail = t => { const e = document.createElement('div'); e.id = 'e'; e.textContent = t; document.body.append(e); };
+if(!G) location.replace('./');
+else {
+  const P = 'https://cdn.emulatorjs.org/4.2.3/data/';
+  Object.assign(window, {EJS_player:'#g', EJS_core:G.core, EJS_gameUrl:new File([G.file], G.file.name), EJS_gameName:G.name, EJS_pathtodata:P, EJS_startOnLoaded:true, EJS_language:'ru-RU', EJS_color:'#ffc83a', EJS_backgroundColor:'#000', EJS_disableDatabases:false});
+  const s = document.createElement('script'); s.src = P + 'loader.js'; s.onerror = () => fail('Эмулятор не загрузился. Проверь интернет, нажми «К играм» и попробуй снова.'); document.body.append(s);
+}
+</script></body></html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Приставка на ноутбуке</title><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23241a4d'/><path d='M9 11h14a5 5 0 0 1 5 6l-1 5q-2 2-5-2H10q-3 4-5 2l-1-5a5 5 0 0 1 5-6z' fill='%23ffc83a'/></svg>">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{margin:0;min-height:100%}
+body{background:#14102b;color:#f3f0ff;font:16px/1.45 system-ui,Roboto,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:28px 18px 60px}
+h1{margin:0 0 6px;font-size:32px}p{margin:0 0 14px;color:#c4bce6;max-width:68ch}
+button,input,.b{font:inherit;color:#f3f0ff;background:#2c2457;border:1px solid #4d4190;border-radius:10px;padding:11px 16px;min-height:44px}
+button,.b{cursor:pointer}button:hover,.b:hover{background:#3a3070}.main{background:#ffc83a;border-color:#ffc83a;color:#1d1540;font-weight:700}.main:hover{background:#ffd766}
+:focus-visible,.b:focus-within{outline:3px solid #8fb4ff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}.b input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+#find{flex:1;min-width:180px;background:#1d1740}#tabs button{padding:7px 13px;min-height:38px}#tabs button[aria-pressed=true]{background:#8fb4ff;border-color:#8fb4ff;color:#14102b;font-weight:700}
+ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:8px}
+li button{width:100%;text-align:left;display:flex;gap:10px;align-items:center}li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}li small{flex:none;color:#ffc83a;font-weight:700;min-width:44px}
+#pad{color:#9be8b0}#keys{margin-top:26px;border-top:1px solid #382e6b;padding-top:16px;font-size:15px}kbd{background:#2c2457;border:1px solid #4d4190;border-radius:5px;padding:1px 7px}
+#err{color:#ffb3a7}#play{position:fixed;inset:0;background:#000;z-index:5}#play iframe{width:100%;height:100%;border:0;display:block}#back{position:absolute;top:10px;left:10px;opacity:.45;z-index:2}#back:hover,#back:focus-visible{opacity:1}
+</style></head><body>
+<main><h1>Приставка на ноутбуке</h1>
+<p>Играй в игры со своей приставки прямо здесь: без телевизора, HDMI и адаптеров. Вставь карту памяти из приставки через картридер и выбери папку с играми. Игры никуда не отправляются, они открываются только на этом компьютере.</p>
+<div class="row"><button class="main" id="own">▶ Робот против людей</button><label class="b">Выбрать папку с играми<input type="file" id="dir" webkitdirectory multiple></label><label class="b">Выбрать один файл<input type="file" id="one" multiple></label></div>
+<p id="pad" role="status">Джойстик: нажми на нём любую кнопку, чтобы компьютер его увидел. Можно играть и на клавиатуре.</p><p id="err" role="alert"></p>
+<section id="lib" hidden><div class="row"><input id="find" type="search" placeholder="Найти игру" aria-label="Найти игру"><span id="cnt"></span></div><div class="row" id="tabs"></div><ul id="list"></ul><p id="more"></p></section>
+<div id="keys"><p><b>Клавиатура:</b> стрелки — ходить, <kbd>Z</kbd> и <kbd>X</kbd> — кнопки A и B, <kbd>Enter</kbd> — Start, <kbd>V</kbd> — Select. На консолях, где кнопок больше: <kbd>A</kbd> <kbd>S</kbd> <kbd>Q</kbd> <kbd>E</kbd>. Поменять кнопки и сохранить игру можно в панели внизу во время игры.</p><p>Для запуска нужен интернет. Работает на открытом эмуляторе <a href="https://emulatorjs.org" style="color:#8fb4ff">EmulatorJS</a>.</p></div></main>
+<div id="play" hidden><button id="back">← К играм</button></div>
+<script>
+const $ = i => document.getElementById(i);
+// console: name, the emulator's core, file types
+const SYS = {nes:['Денди', 'nes', 'nes unf unif fds'], snes:['Super Nintendo', 'snes', 'sfc smc fig swc'], md:['Sega', 'segaMD', 'md gen smd 68k sgd'], gba:['Game Boy Advance', 'gba', 'gba'], gb:['Game Boy', 'gb', 'gb gbc'],
+  ps1:['PS1', 'psx', 'pbp chd iso img bin mdf cue'], arc:['Аркады', 'arcade', ''], sms:['Master System', 'segaMS', 'sms'], gg:['Game Gear', 'segaGG', 'gg'], a26:['Atari', 'atari2600', 'a26'], a78:['Atari 7800', 'atari7800', 'a78'], pce:['PC Engine', 'pce', 'pce']};
+const SHORT = {nes:'NES', snes:'SNES', md:'SEGA', gba:'GBA', gb:'GB', ps1:'PS1', arc:'ARC', sms:'SMS', gg:'GG', a26:'2600', a78:'7800', pce:'PCE'};
+const EXT = {}; for(const k in SYS) for(const e of SYS[k][2].split(' ')) if(e) EXT[e] = k;
+// folders of the stick: they tell what is inside a zip
+const DIR = [[/^(fc|nes|famicom|денди)$/i, 'nes'], [/^(sfc|snes|sf)$/i, 'snes'], [/^(md|sega|genesis|gen|megadrive|smd)$/i, 'md'], [/^gba$/i, 'gba'], [/^(gb|gbc)$/i, 'gb'], [/^(ps|ps1|psx|playstation)$/i, 'ps1'], [/^(cps\d?|mame\d*|fba|fbneo|arcade|neogeo|hbmame)$/i, 'arc'], [/^(sms|ms)$/i, 'sms'], [/^gg$/i, 'gg'], [/^(atari|a2600|atari2600)$/i, 'a26'], [/^(a7800|atari7800)$/i, 'a78'], [/^(pce|pcengine)$/i, 'pce']];
+function sysOf(path){
+  const p = path.split('/'), f = p.pop(), e = f.includes('.') ? f.split('.').pop().toLowerCase() : ''; if(f.startsWith('.')) return null; let d = null;
+  for(const x of p.reverse()){ const h = DIR.find(r => r[0].test(x)); if(h){ d = h[1]; break; } }
+  if(e === 'zip' || e === '7z') return d || 'nes?'; if(e === 'bin') return d || 'ps1'; return EXT[e] || null;
+}
+let games = [], tab = '';
+function add(files){
+  const got = []; for(const f of files){ const path = f.webkitRelativePath || f.name, s = sysOf(path); if(s) got.push({f, s, path, name:f.name.replace(/\.[^.]+$/, '')}); }
+  // a disc is one game: its .cue is only a list next to the .bin
+  const discs = new Set(got.filter(g => g.s === 'ps1' && !/\.cue$/i.test(g.path)).map(g => g.path.split('/').slice(0, -1).join('/')));
+  const list = got.filter(g => !/\.cue$/i.test(g.path) || !discs.has(g.path.split('/').slice(0, -1).join('/'))), seen = new Set(games.map(g => g.path + g.f.size)), fresh = list.filter(g => !seen.has(g.path + g.f.size));
+  $('err').textContent = list.length ? '' : 'Игр здесь не нашлось. Выбери папку, внутри которой лежат FC, SFC, MD, GBA или PS1, на карте приставки она обычно называется game.';
+  games = games.concat(fresh).sort((a, b) => a.name.localeCompare(b.name)); draw(); return list;
+}
+function draw(){
+  $('lib').hidden = !games.length; const n = {}; for(const g of games) n[g.s] = (n[g.s] || 0) + 1; if(tab && !n[tab]) tab = '';
+  const T = $('tabs'); T.textContent = ''; for(const k of ['', ...Object.keys(SYS), 'nes?']) if(!k || n[k]){ const b = document.createElement('button'); b.textContent = (k ? (SYS[k] ? SYS[k][0] : 'Архивы') : 'Все') + ' ' + (k ? n[k] : games.length); b.setAttribute('aria-pressed', k === tab); b.onclick = () => { tab = k; draw(); }; T.append(b); }
+  const w = $('find').value.trim().toLowerCase(), hit = games.filter(g => (!tab || g.s === tab) && (!w || g.name.toLowerCase().includes(w))), U = $('list'); U.textContent = '';
+  for(const g of hit.slice(0, 300)){ const li = document.createElement('li'), b = document.createElement('button'), s = document.createElement('small'), t = document.createElement('span'); s.textContent = SHORT[g.s] || 'ZIP'; t.textContent = g.name; b.title = g.name; b.append(s, t); b.onclick = () => run(g.f, g.s, g.name); li.append(b); U.append(li); }
+  $('cnt').textContent = 'Нашлось: ' + hit.length; $('more').textContent = hit.length > 300 ? 'Показаны первые 300. Напиши часть названия в поиске.' : '';
+}
+let url = null, last = null;
+function run(file, s, name){
+  if(s === 'nes?') s = 'nes'; stop(); last = document.activeElement; url = URL.createObjectURL(file);
+  // the emulator recognises a game by its file name, arcade games above all
+  window.GAME = {file:new File([file], file.name || name + '.nes'), core:SYS[s][1], name}; const i = document.createElement('iframe'); i.allow = 'autoplay; fullscreen; gamepad'; i.title = name; i.src = 'play.html'; $('play').append(i); $('play').hidden = false; document.documentElement.style.overflow = 'hidden'; i.onload = () => i.contentWindow.focus();
+}
+function stop(){ const i = $('play').querySelector('iframe'); if(i) i.remove(); if(url) URL.revokeObjectURL(url); url = null; $('play').hidden = true; document.documentElement.style.overflow = ''; }
+$('back').onclick = () => { if(document.fullscreenElement) document.exitFullscreen(); stop(); if(last) last.focus(); };
+$('dir').onchange = e => { add(e.target.files); e.target.value = ''; }; $('one').onchange = e => { const l = add(e.target.files); e.target.value = ''; if(l.length === 1) run(l[0].f, l[0].s, l[0].name); };
+$('find').oninput = draw;
+$('own').onclick = async () => { try { const r = await fetch('../console/robot.nes'); if(!r.ok) throw 0; run(new File([await r.blob()], 'robot.nes'), 'nes', 'Робот против людей'); } catch(e){ $('err').textContent = 'Игра не загрузилась. Проверь интернет и попробуй снова.'; } };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.files); });
+addEventListener('gamepadconnected', e => { $('pad').textContent = 'Джойстик подключён: ' + e.gamepad.id.replace(/\s*\(.*$/, ''); }); addEventListener('gamepaddisconnected', () => { $('pad').textContent = 'Джойстик отключён. Можно играть на клавиатуре.'; });
+</script></body></html>
