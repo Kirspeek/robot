@@ -399,7 +399,7 @@ wait:
   beq st_over
   jsr title_sprites
   lda pressed
-  and #$90
+  and #$F0          ; any button begins: joysticks differ in where their Start is
   beq main
   jsr new_game
   jmp main
@@ -410,7 +410,7 @@ st_over:
   jmp main
 go_ready:
   lda pressed
-  and #$10
+  and #$F0
   beq main
   jsr new_game
   jmp main

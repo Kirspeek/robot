@@ -6,7 +6,7 @@ if(!G) location.replace('./');
 else {
   // ---- joysticks. Cheap ones number their buttons in their own way and report the cross as a «hat»: here every one is made to look like a standard pad.
   // A receiver for two shows both pads at once: a pad counts from its first press, so whoever presses first is player 1
-  const raw = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [], live = new Map(), rest = {};
+  const web = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [], raw = () => parent.HID && parent.HID.length ? parent.HID : web(), live = new Map(), rest = {};
   const on = b => !!b && (typeof b === 'object' ? b.pressed || b.value > .5 : b > .5);
   const HAT = [[1,0,0,0], [1,0,0,1], [0,0,0,1], [0,1,0,1], [0,1,0,0], [0,1,1,0], [0,0,1,0], [1,0,1,0]];      // up, down, left, right by eighths of a turn
   const norm = g => {
@@ -24,16 +24,20 @@ else {
     if(std) d = [b[12], b[13], b[14], b[15]];
     // a stick that has never been in the middle is not a stick
     if(Math.abs(x) < .3 && Math.abs(y) < .3) R.s = 1; for(let i = 0; i < 4; i++) b[12 + i] = !!(d[i] || R.s && st[i]); for(let i = 0; i < 17; i++) b[i] = !!b[i];
-    if(b.some(Boolean) && !live.has(k)) live.set(k, live.size);
+    if(b.some(Boolean) && !live.has(k)){ live.set(k, live.size); R.t = performance.now(); note('Джойстик подключён'); }
+    if(performance.now() - R.t < 150) b.fill(false);      // the emulator swallows what is held when a pad appears: let it see the pad first, then the press
     return {key:k, id:g.id, index:live.has(k) ? live.get(k) : -1, connected:true, mapping:'standard', timestamp:g.timestamp, axes:[0, 1, 2, 3].map(i => R.s ? A[i] || 0 : 0), buttons:b.map(p => ({pressed:p, touched:p, value:p ? 1 : 0}))};
   };
   navigator.getGamepads = () => Array.from(raw() || []).filter(Boolean).map(norm).filter(g => g.index >= 0).sort((a, b) => a.index - b.index).map((g, i) => (g.index = i, g));      // numbered without gaps: the emulator stumbles over a lone pad with number 1
+  const note = (t, ms = 3000) => { let h = document.getElementById('n'); if(!h){ h = document.createElement('div'); h.id = 'n'; h.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#ffc83a;color:#1d1540;font-weight:700;padding:9px 16px;border-radius:10px;pointer-events:none;z-index:9'; document.body.append(h); } h.textContent = t; h.hidden = false; clearTimeout(note.t); note.t = setTimeout(() => h.hidden = true, ms); };
+  // our own game also begins with a click on the picture (Start does nothing in the middle of a fight)
+  if(G.own) addEventListener('pointerdown', e => { const m = window.EJS_emulator; if(m && m.started && e.target.tagName === 'CANVAS' && e.button === 0){ m.gameManager.simulateInput(0, 3, 1); setTimeout(() => m.gameManager.simulateInput(0, 3, 0), 120); } }, true);
   // ---- the keyboard works at once, without a click on the picture first
   window.KEY = e => { const m = window.EJS_emulator; if(m && m.started && m.elements && !m.elements.parent.contains(e.target)) m.keyChange(e); };
   addEventListener('keydown', KEY); addEventListener('keyup', KEY);
   window.EJS_onGameStart = () => { const c = EJS_emulator.controls;      // the other players get the same joystick buttons, without the keyboard
     for(let p = 1; p < 4; p++) if(!Object.values(c[p] || {}).some(x => x && x.value2)){ c[p] = {}; for(const j in c[0]) c[p][j] = {value:'', value2:c[0][j].value2}; }
-    const h = document.createElement('div'); h.textContent = 'Начать: Enter или Start на джойстике'; h.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#ffc83a;color:#1d1540;font-weight:700;padding:9px 16px;border-radius:10px;pointer-events:none;z-index:9'; document.body.append(h); setTimeout(() => h.remove(), 8000); };
+    note(G.own ? 'Начать: любая кнопка джойстика, Enter или щелчок мышкой' : 'Начать: Enter или Start на джойстике', 8000); };
   // the Mac app carries every emulator inside, the site only the one for NES (already unpacked: it opens in a couple of seconds instead of twenty)
   const P = location.port === '8833' ? '/ejs/data/' : G.core === 'nes' ? new URL('ejs/', location.href).href : 'https://cdn.emulatorjs.org/4.2.3/data/';
   Object.assign(window, {EJS_player:'#g', EJS_core:G.core, EJS_gameUrl:new File([G.file], G.file.name), EJS_gameName:G.name, EJS_pathtodata:P, EJS_startOnLoaded:true, EJS_language:'ru-RU', EJS_color:'#ffc83a', EJS_backgroundColor:'#000', EJS_disableDatabases:false});

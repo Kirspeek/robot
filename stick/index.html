@@ -55,16 +55,18 @@ function draw(){
   $('cnt').textContent = 'Нашлось: ' + hit.length; $('more').textContent = hit.length > 300 ? 'Показаны первые 300. Напиши часть названия в поиске.' : '';
 }
 let url = null, last = null;
-function run(file, s, name){
+function run(file, s, name, own){
   if(s === 'nes?') s = 'nes'; stop(); last = document.activeElement; url = URL.createObjectURL(file);
   // the emulator recognises a game by its file name, arcade games above all
-  window.GAME = {file:new File([file], file.name || name + '.nes'), core:SYS[s][1], name}; const i = document.createElement('iframe'); i.allow = 'autoplay; fullscreen; gamepad'; i.title = name; i.src = 'play.html'; $('play').append(i); $('play').hidden = false; document.documentElement.style.overflow = 'hidden'; i.onload = () => i.contentWindow.focus();
+  window.GAME = {file:new File([file], file.name || name + '.nes'), core:SYS[s][1], name, own}; const i = document.createElement('iframe'); i.allow = 'autoplay; fullscreen; gamepad'; i.title = name; i.src = 'play.html'; $('play').append(i); $('play').hidden = false; document.documentElement.style.overflow = 'hidden'; i.onload = () => i.contentWindow.focus();
 }
 function stop(){ const i = $('play').querySelector('iframe'); if(i) i.remove(); if(url) URL.revokeObjectURL(url); url = null; $('play').hidden = true; document.documentElement.style.overflow = ''; }
 $('back').onclick = () => { if(location.hash) history.replaceState(null, '', location.pathname); if(document.fullscreenElement) document.exitFullscreen(); stop(); if(last) last.focus(); };
 $('dir').onchange = e => { add(e.target.files); e.target.value = ''; }; $('one').onchange = e => { const l = add(e.target.files); e.target.value = ''; if(l.length === 1) run(l[0].f, l[0].s, l[0].name); };
 $('find').oninput = draw;
-$('own').onclick = async () => { try { const r = await fetch('../console/robot.nes'); if(!r.ok) throw 0; run(new File([await r.blob()], 'robot.nes'), 'nes', 'Робот против людей'); } catch(e){ $('err').textContent = 'Игра не загрузилась. Проверь интернет и попробуй снова.'; } };
+$('own').onclick = async () => { try { const r = await fetch('../console/robot.nes'); if(!r.ok) throw 0; run(new File([await r.blob()], 'robot.nes'), 'nes', 'Робот против людей', true); } catch(e){ $('err').textContent = 'Игра не загрузилась. Проверь интернет и попробуй снова.'; } };
+// the Mac app reads the joysticks itself and puts them here (see stick.swift)
+window.HID = []; window.onHID = l => { if(l.length !== HID.length) $('pad').textContent = l.length ? 'Джойстик подключён: ' + l[0].id : 'Джойстик отключён. Можно играть на клавиатуре.'; window.HID = l; };
 // …/stick/#robot starts our game at once
 const hash = () => { if(location.hash === '#robot' && $('play').hidden) $('own').click(); }; addEventListener('hashchange', hash); hash();
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.files); });
