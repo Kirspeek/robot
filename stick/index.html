@@ -21,7 +21,7 @@ li button{width:100%;text-align:left;display:flex;gap:10px;align-items:center}li
 <div class="row"><button class="main" id="own">▶ Робот против людей</button><label class="b">Выбрать папку с играми<input type="file" id="dir" webkitdirectory multiple></label><label class="b">Выбрать один файл<input type="file" id="one" multiple></label></div>
 <p id="pad" role="status">Джойстик: нажми на нём любую кнопку, чтобы компьютер его увидел. Можно играть и на клавиатуре.</p><p id="err" role="alert"></p>
 <section id="lib" hidden><div class="row"><input id="find" type="search" placeholder="Найти игру" aria-label="Найти игру"><span id="cnt"></span></div><div class="row" id="tabs"></div><ul id="list"></ul><p id="more"></p></section>
-<div id="keys"><p><b>Клавиатура:</b> стрелки — ходить, <kbd>Z</kbd> и <kbd>X</kbd> — кнопки A и B, <kbd>Enter</kbd> — Start, <kbd>V</kbd> — Select. На консолях, где кнопок больше: <kbd>A</kbd> <kbd>S</kbd> <kbd>Q</kbd> <kbd>E</kbd>. Поменять кнопки и сохранить игру можно в панели внизу во время игры.</p><p>Для запуска нужен интернет. Работает на открытом эмуляторе <a href="https://emulatorjs.org" style="color:#8fb4ff">EmulatorJS</a>.</p></div></main>
+<div id="keys"><p><b>Клавиатура:</b> стрелки — ходить, <kbd>Z</kbd> и <kbd>X</kbd> — кнопки A и B, <kbd>Enter</kbd> — Start, <kbd>V</kbd> — Select. На консолях, где кнопок больше: <kbd>A</kbd> <kbd>S</kbd> <kbd>Q</kbd> <kbd>E</kbd>. Поменять кнопки и сохранить игру можно в панели внизу во время игры.</p><p><span id="net">Для запуска нужен интернет.</span> Работает на открытом эмуляторе <a href="https://emulatorjs.org" style="color:#8fb4ff">EmulatorJS</a>.</p></div></main>
 <div id="play" hidden><button id="back">← К играм</button></div>
 <script>
 const $ = i => document.getElementById(i);
@@ -37,6 +37,7 @@ function sysOf(path){
   for(const x of p.reverse()){ const h = DIR.find(r => r[0].test(x)); if(h){ d = h[1]; break; } }
   if(e === 'zip' || e === '7z') return d || 'nes?'; if(e === 'bin') return d || 'ps1'; return EXT[e] || null;
 }
+if(location.port === '8833') $('net').textContent = 'Интернет не нужен.';
 let games = [], tab = '';
 function add(files){
   const got = []; for(const f of files){ const path = f.webkitRelativePath || f.name, s = sysOf(path); if(s) got.push({f, s, path, name:f.name.replace(/\.[^.]+$/, '')}); }
@@ -60,10 +61,12 @@ function run(file, s, name){
   window.GAME = {file:new File([file], file.name || name + '.nes'), core:SYS[s][1], name}; const i = document.createElement('iframe'); i.allow = 'autoplay; fullscreen; gamepad'; i.title = name; i.src = 'play.html'; $('play').append(i); $('play').hidden = false; document.documentElement.style.overflow = 'hidden'; i.onload = () => i.contentWindow.focus();
 }
 function stop(){ const i = $('play').querySelector('iframe'); if(i) i.remove(); if(url) URL.revokeObjectURL(url); url = null; $('play').hidden = true; document.documentElement.style.overflow = ''; }
-$('back').onclick = () => { if(document.fullscreenElement) document.exitFullscreen(); stop(); if(last) last.focus(); };
+$('back').onclick = () => { if(location.hash) history.replaceState(null, '', location.pathname); if(document.fullscreenElement) document.exitFullscreen(); stop(); if(last) last.focus(); };
 $('dir').onchange = e => { add(e.target.files); e.target.value = ''; }; $('one').onchange = e => { const l = add(e.target.files); e.target.value = ''; if(l.length === 1) run(l[0].f, l[0].s, l[0].name); };
 $('find').oninput = draw;
 $('own').onclick = async () => { try { const r = await fetch('../console/robot.nes'); if(!r.ok) throw 0; run(new File([await r.blob()], 'robot.nes'), 'nes', 'Робот против людей'); } catch(e){ $('err').textContent = 'Игра не загрузилась. Проверь интернет и попробуй снова.'; } };
+// …/stick/#robot starts our game at once
+const hash = () => { if(location.hash === '#robot' && $('play').hidden) $('own').click(); }; addEventListener('hashchange', hash); hash();
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.files); });
 for(const t of ['keydown', 'keyup']) addEventListener(t, e => { const i = $('play').querySelector('iframe'); if(!i || e.target === $('back')) return; if(i.contentWindow.KEY) i.contentWindow.KEY(e); i.contentWindow.focus(); });
 addEventListener('gamepadconnected', e => { $('pad').textContent = 'Джойстик подключён: ' + e.gamepad.id.replace(/\s*\(.*$/, ''); }); addEventListener('gamepaddisconnected', () => { $('pad').textContent = 'Джойстик отключён. Можно играть на клавиатуре.'; });
