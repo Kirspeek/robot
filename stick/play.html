@@ -4,6 +4,36 @@
 const G = parent !== window && parent.GAME, fail = t => { const e = document.createElement('div'); e.id = 'e'; e.textContent = t; document.body.append(e); };
 if(!G) location.replace('./');
 else {
+  // ---- joysticks. Cheap ones number their buttons in their own way and report the cross as a «hat»: here every one is made to look like a standard pad.
+  // A receiver for two shows both pads at once: a pad counts from its first press, so whoever presses first is player 1
+  const raw = navigator.getGamepads ? navigator.getGamepads.bind(navigator) : () => [], live = new Map(), rest = {};
+  const on = b => !!b && (typeof b === 'object' ? b.pressed || b.value > .5 : b > .5);
+  const HAT = [[1,0,0,0], [1,0,0,1], [0,0,0,1], [0,1,0,1], [0,1,0,0], [0,1,1,0], [0,0,1,0], [1,0,1,0]];      // up, down, left, right by eighths of a turn
+  const norm = g => {
+    const B = g.buttons, A = g.axes, std = g.mapping === 'standard', k = g.index, R = rest[k] || (rest[k] = {}); let d = [0, 0, 0, 0]; const b = [];
+    if(std) for(let i = 0; i < 17; i++) b[i] = on(B[i]);
+    else {
+      const old = /0079|dragonrise|generic.*usb.*joystick/i.test(g.id), f = old ? [2, 1, 3, 0] : [1, 2, 0, 3];      // which of its buttons is the lower, right, left, upper one
+      for(let i = 0; i < 12; i++) b[i] = on(B[i < 4 ? f[i] : i]);
+      if(B.length === 19) d = [on(B[15]), on(B[17]), on(B[18]), on(B[16])];      // Safari: the hat is four more buttons: up, right, down, left
+      else if(B.length >= 16 && A.length < 6) d = [on(B[12]), on(B[13]), on(B[14]), on(B[15])];
+      if(A.length === 10 && A[9] && Math.abs(A[9]) <= 1.01) d = HAT[Math.round((A[9] + 1)*3.5)] || d;      // Chrome on a Mac or Windows: one axis with eight steps
+      else if(A.length >= 6 && A.length < 10){ const x = A.length - 2, y = x + 1; if(!A[x]) R.x = 1; if(!A[y]) R.y = 1; if(R.x && R.y) d = [A[y] < -.5, A[y] > .5, A[x] < -.5, A[x] > .5]; }      // Chromebook: two axes
+    }
+    const x = A[0] || 0, y = A[1] || 0, st = G.core !== 'psx' ? [y < -.5, y > .5, x < -.5, x > .5] : [0, 0, 0, 0];      // on old consoles the stick works as the cross
+    if(std) d = [b[12], b[13], b[14], b[15]];
+    // a stick that has never been in the middle is not a stick
+    if(Math.abs(x) < .3 && Math.abs(y) < .3) R.s = 1; for(let i = 0; i < 4; i++) b[12 + i] = !!(d[i] || R.s && st[i]); for(let i = 0; i < 17; i++) b[i] = !!b[i];
+    if(b.some(Boolean) && !live.has(k)) live.set(k, live.size);
+    return {key:k, id:g.id, index:live.has(k) ? live.get(k) : -1, connected:true, mapping:'standard', timestamp:g.timestamp, axes:[0, 1, 2, 3].map(i => R.s ? A[i] || 0 : 0), buttons:b.map(p => ({pressed:p, touched:p, value:p ? 1 : 0}))};
+  };
+  navigator.getGamepads = () => Array.from(raw() || []).filter(Boolean).map(norm).filter(g => g.index >= 0).sort((a, b) => a.index - b.index).map((g, i) => (g.index = i, g));      // numbered without gaps: the emulator stumbles over a lone pad with number 1
+  // ---- the keyboard works at once, without a click on the picture first
+  window.KEY = e => { const m = window.EJS_emulator; if(m && m.started && m.elements && !m.elements.parent.contains(e.target)) m.keyChange(e); };
+  addEventListener('keydown', KEY); addEventListener('keyup', KEY);
+  window.EJS_onGameStart = () => { const c = EJS_emulator.controls;      // the other players get the same joystick buttons, without the keyboard
+    for(let p = 1; p < 4; p++) if(!Object.values(c[p] || {}).some(x => x && x.value2)){ c[p] = {}; for(const j in c[0]) c[p][j] = {value:'', value2:c[0][j].value2}; }
+    const h = document.createElement('div'); h.textContent = 'Начать: Enter или Start на джойстике'; h.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#ffc83a;color:#1d1540;font-weight:700;padding:9px 16px;border-radius:10px;pointer-events:none;z-index:9'; document.body.append(h); setTimeout(() => h.remove(), 8000); };
   const P = 'https://cdn.emulatorjs.org/4.2.3/data/';
   Object.assign(window, {EJS_player:'#g', EJS_core:G.core, EJS_gameUrl:new File([G.file], G.file.name), EJS_gameName:G.name, EJS_pathtodata:P, EJS_startOnLoaded:true, EJS_language:'ru-RU', EJS_color:'#ffc83a', EJS_backgroundColor:'#000', EJS_disableDatabases:false});
   const s = document.createElement('script'); s.src = P + 'loader.js'; s.onerror = () => fail('Эмулятор не загрузился. Проверь интернет, нажми «К играм» и попробуй снова.'); document.body.append(s);

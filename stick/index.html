@@ -65,5 +65,6 @@ $('dir').onchange = e => { add(e.target.files); e.target.value = ''; }; $('one')
 $('find').oninput = draw;
 $('own').onclick = async () => { try { const r = await fetch('../console/robot.nes'); if(!r.ok) throw 0; run(new File([await r.blob()], 'robot.nes'), 'nes', 'Робот против людей'); } catch(e){ $('err').textContent = 'Игра не загрузилась. Проверь интернет и попробуй снова.'; } };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); add(e.dataTransfer.files); });
+for(const t of ['keydown', 'keyup']) addEventListener(t, e => { const i = $('play').querySelector('iframe'); if(!i || e.target === $('back')) return; if(i.contentWindow.KEY) i.contentWindow.KEY(e); i.contentWindow.focus(); });
 addEventListener('gamepadconnected', e => { $('pad').textContent = 'Джойстик подключён: ' + e.gamepad.id.replace(/\s*\(.*$/, ''); }); addEventListener('gamepaddisconnected', () => { $('pad').textContent = 'Джойстик отключён. Можно играть на клавиатуре.'; });
 </script></body></html>
