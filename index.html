@@ -1152,8 +1152,8 @@ nav{gap:12px}
         <kbd>F</kbd><span>починить стену под прицелом</span>
         <kbd>U</kbd><span>посилити споруду під прицілом (два рівні)</span>
         <span class="sep">Лопата и мешок (K)</span>
-        <kbd>ЛКМ</kbd><span>копнуть горсть земли в мешок (в мешке 40 горстей); держите — копать подряд</span>
-        <kbd>ПКМ / F</kbd><span>насыпать ком земли (5 горстей): поперёк взгляда, в одно место — выше. Земляной вал держит роботов и пули</span>
+        <kbd>ЛКМ</kbd><span>копати яму: в одному місці — глибше (до 2,4 м), поруч — виходить траншея. У неї можна спуститися й заїхати машиною; земля йде в мішок</span>
+        <kbd>ПКМ / F</kbd><span>насипати землю (5 жмень): поперек погляду, в одне місце — вище. Вал тримає роботів і кулі; над ямою — засипає її</span>
         <span class="sep">Шахед (F у станции)</span>
         <kbd>W / S</kbd><span>газ: быстрее / медленнее — медленно легче пролететь в щель</span>
         <kbd>F / Q</kbd><span>сальто назад</span>
@@ -1414,7 +1414,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-30c';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-30d';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1662,14 +1662,17 @@ function roofTick(dt){
 // ---------- digging: under the ground is earth in cells 4×4 m wide (the build grid) and 3 m deep (a wall's height), 4 layers down ----------
 // DIG.set holds the cells dug out, "i,j,k": x from 4i to 4i+4, z from 4j to 4j+4, y from -3k-3 to -3k. The ground has a hole cut in it
 // (in the shader: every surface lying at ground level over a dug top cell is not drawn), the earth's faces round the dug cells are one mesh
-const DIG = {set:new Set(), N:4, ver:0, data:new Uint8Array(160*160*4), tex:null, crack:new Map(), dirty:false, cd:0, t:0, fx:0, warnT:0, mesh:null, mat:null, box:null};
+const DIG = {set:new Set(), N:4, ver:0, crack:new Map(), dirty:false, cd:0, t:0, fx:0, warnT:0, mesh:null, mat:null, box:null};
 const DIG_U = {tex:{value:null}, b:{value:new THREE.Vector4(0, 0, 0, 0)}};
 THREE.ShaderChunk.common += '\nvarying vec3 vDigW;\n';
 THREE.ShaderChunk.project_vertex += '\n{ vec4 dgW = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n  dgW = instanceMatrix * dgW;\n#endif\n  vDigW = ( modelMatrix * dgW ).xyz; }\n';
 THREE.ShaderChunk.aomap_pars_fragment = 'uniform sampler2D uDig; uniform vec4 uDigB;\n' + THREE.ShaderChunk.aomap_pars_fragment;
 THREE.ShaderChunk.aomap_fragment = `#ifndef NODIG
-{ vec2 dgUv = ( vDigW.xz - uDigB.xy ) * uDigB.zw;
-  if( dgUv.x > 0.0 && dgUv.x < 1.0 && dgUv.y > 0.0 && dgUv.y < 1.0 && vDigW.y > -0.06 && vDigW.y < 0.09 && texture2D( uDig, dgUv ).r > 0.5 ) discard; }
+{ vec2 dgUv = ( vDigW.xz - uDigB.xy ) * uDigB.zw; bool dgFlat = true; vec2 dgE = vec2( 0.0 );
+  #if __VERSION__ >= 300
+  { vec3 dgX = dFdx( vDigW ), dgY = dFdy( vDigW ); dgE = dgY.xz * min( 0.6, 0.25 / max( length( dgY.xz ), 1e-5 ) ) * uDigB.zw; dgX = cross( dgX, dgY ); dgFlat = abs( dgX.y ) >= 0.8 * length( dgX ); }     // a robot standing in a pit is not cut
+  #endif
+  if( dgUv.x > 0.0 && dgUv.x < 1.0 && dgUv.y > 0.0 && dgUv.y < 1.0 && vDigW.y > -0.06 && vDigW.y < 0.09 && dgFlat && max( texture2D( uDig, dgUv ).r, max( texture2D( uDig, dgUv + dgE ).r, texture2D( uDig, dgUv - dgE ).r ) ) > 0.01 ) discard; }     // the two at the pixel's edges: no thin snow lines along the rim
 #endif
 ` + THREE.ShaderChunk.aomap_fragment;
 { const f = THREE.Material.prototype.onBeforeCompile; THREE.Material.prototype.onBeforeCompile = function(sh){ f.call(this, sh); sh.uniforms.uDig = DIG_U.tex; sh.uniforms.uDigB = DIG_U.b; }; }
@@ -1685,11 +1688,13 @@ function digFloor(x, z, y){
   for(let k = 0; k <= DIG.N; k++) if(digSolid(i, j, k) && -3*k <= y + 1e-6) return -3*k;
   return -3*DIG.N;
 }
+// the ground under the feet: a pit dug with the shovel, or else the old square cells
+function earthFloor(x, z, y){ const d = DIRT.at(x, z); if(!DIG.set.size) return d; const [i, j] = digCellOf(x, z); return d < 0 && digSolid(i, j, 0) ? d : digFloor(x, z, y); }
 // solid earth at this point
-function digIn(x, y, z){ if(y >= 0 || !DIG.set.size) return false; const [i, j] = digCellOf(x, z); return digSolid(i, j, Math.floor(-y/3)); }
+function digIn(x, y, z){ if(y >= 0 || !DIG.set.size || y > DIRT.at(x, z)) return false; const [i, j] = digCellOf(x, z); return digSolid(i, j, Math.floor(-y/3)); }
 // push a body (radius r, feet at y, height h, steps up to st) out of the earth walls round it
 function digPush(p, r, y, h, st){
-  if(!DIG.set.size || y + st >= 0) return;
+  if(!DIG.set.size || y + st >= 0 || y > DIRT.at(p.x, p.z) - .3) return;
   const i0 = Math.floor((p.x - r)/4), i1 = Math.floor((p.x + r)/4), j0 = Math.floor((p.z - r)/4), j1 = Math.floor((p.z + r)/4);
   for(let k = 0; k < DIG.N; k++){
     const top = -3*k, bot = top - 3; if(top <= y + st || bot >= y + h) continue;
@@ -1715,6 +1720,169 @@ function digPitAt(x, z, r){
   for(let i = Math.floor((x - r)/4); i <= Math.floor((x + r)/4); i++) for(let j = Math.floor((z - r)/4); j <= Math.floor((z + r)/4); j++) if(!digSolid(i, j, 0)) return true;
   return false;
 }
+// ---------- the shovel's earth: how deep the ground is dug, in centimetres, for every half metre of the world ----------
+// Kept in squares of 32×32 points (16 m), only where somebody has dug. Everybody asks DIRT.at(x, z) how far down the ground is there:
+// the player, the four wheels of every vehicle, robots, things, bullets and the camera. A stroke lowers a smooth bowl; walls steeper
+// than SL slide in, so digging on one spot goes deeper and wider and strokes side by side join into a trench. The flat ground gets a
+// hole there (the mask in uDig, see the shader above), and the bottom, the slopes and the thrown-up rim are a mesh of their own
+const DIRT = (() => {
+  const C = .5, K = 32, DEEP = 240, SL = 185, MAXC = 90, HOLD_ = .6, ch = new Map(), meshes = new Map();
+  let lk = NaN, lc = null, tex = null, M = 0, ox = 0, oz = 0, dirty = false, saveT = 0, mat = null, badT = 0, askT = -99, was = false;
+  const D = {sig:0, get n(){ return ch.size; }, DEEP:DEEP/100};
+  const cid = (a, b) => (a + 256)*1024 + b + 256, hash = (i, j) => { const v = Math.sin(i*12.9898 + j*78.233)*43758.5453; return v - Math.floor(v); };
+  function get(i, j){ const k = cid(i >> 5, j >> 5); if(k !== lk){ lk = k; lc = ch.get(k) || null; } return lc ? lc.d[((j & 31) << 5) + (i & 31)] : 0; }
+  function set(i, j, v){
+    const a = i >> 5, b = j >> 5, k = cid(a, b); let c = ch.get(k);
+    if(!c){ if(!v) return; c = {a, b, d:new Uint8Array(K*K)}; ch.set(k, c); lk = NaN; }
+    const q = ((j & 31) << 5) + (i & 31); D.sig = (D.sig + (v - c.d[q])*(((i*31 + j*17) & 1023) + 1)) | 0; c.d[q] = v;
+  }
+  // the height of the dug ground at a point: 0 where it is whole, below 0 in a pit
+  D.at = (x, z) => {
+    if(!ch.size) return 0;
+    const u = x/C, w = z/C, i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j;
+    return -((get(i, j)*(1 - a) + get(i + 1, j)*a)*(1 - b) + (get(i, j + 1)*(1 - a) + get(i + 1, j + 1)*a)*b)/100;
+  };
+  // how deep one may dig at a point: nothing under buildings, walls and trees, and a slope down away from them, so nothing hangs in the air
+  function capper(x, z){
+    const R = 5, L = [], add = (x0, x1, z0, z1) => { if(x + R > x0 && x - R < x1 && z + R > z0 && z - R < z1) L.push([x0, x1, z0, z1]); }, memo = new Map();
+    for(const c of COLS) if(!(c.item || c.veh || c.y0 > .3 || c.y1 < .05)) add(c.x0, c.x1, c.z0, c.z1);
+    for(const r of ROOMS) if(r.y0 < 1) add(r.x0, r.x1, r.z0, r.z1);
+    for(const b of [HQ, BHQ]) add(b.x0, b.x1, b.z0, b.z1);
+    for(const p of MARK_PADS) add(p.x - p.r, p.x + p.r, p.z - p.r, p.z + p.r);
+    return (i, j) => { const k = i*4096 + j; let v = memo.get(k); if(v !== undefined) return v;
+      const px = i*C, pz = j*C; let d = EDGE - 8 - Math.max(Math.abs(px), Math.abs(pz));
+      for(const q of L) d = Math.min(d, Math.hypot(Math.max(q[0] - px, 0, px - q[1]), Math.max(q[2] - pz, 0, pz - q[3])));
+      v = Math.max(0, Math.min(DEEP, Math.floor((d - HOLD_)*SL))); memo.set(k, v); return v; };
+  }
+  D.why = (x, z) => {
+    const i = Math.round(x/C), j = Math.round(z/C);
+    if(capper(x, z)(i, j) < 10) return 'Здесь не копается: мешает здание';
+    if(get(i, j) >= DEEP - 3) return 'Глибше не копається: мерзла земля. Копайте поруч';
+    if(ch.size >= MAXC && !ch.has(cid(i >> 5, j >> 5))) return 'Больше копать нельзя: земли не хватит';
+    return '';
+  };
+  const NB = [[1, 0, C], [-1, 0, C], [0, 1, C], [0, -1, C], [1, 1, C*1.4142], [1, -1, C*1.4142], [-1, 1, C*1.4142], [-1, -1, C*1.4142]].map(n => [n[0], n[1], Math.floor(n[2]*SL)]);
+  // k: 'd' digs a bowl at x, z; 'f' fills it back in
+  function work(k, x, z, R, A){
+    const cap = k === 'd' ? capper(x, z) : null, q = [], redo = new Set(), put = (i, j, v) => { set(i, j, v); q.push(i, j); for(const a of [-3, 3]) for(const b of [-3, 3]) redo.add(cid((i + a) >> 5, (j + b) >> 5)); };
+    for(let i = Math.ceil((x - R)/C); i*C <= x + R; i++) for(let j = Math.ceil((z - R)/C); j*C <= z + R; j++){
+      const f = Math.min(1, 1.9*(1 - ((i*C - x)**2 + (j*C - z)**2)/(R*R))); if(f <= 0) continue; const v = get(i, j), s = A*f*(.9 + .2*hash(i, j));     // a flat bottom, wide enough for a car
+      if(cap){ const t = Math.round(Math.min(v + s, cap(i, j))); if(t > v && t > 3) put(i, j, t); }
+      else if(v > 3) put(i, j, Math.max(3, Math.round(v - s)));
+    }
+    for(let h = 0; h < q.length && h < 40000; h += 2){
+      const i = q[h], j = q[h + 1], v = get(i, j);
+      for(const [a, b, st] of NB){ const n = get(i + a, j + b);
+        if(cap){ const t = Math.min(v - st, cap(i + a, j + b)); if(t > n && t > 3) put(i + a, j + b, t); }
+        else if(n > v + st) put(i + a, j + b, v + st); }
+    }
+    for(const c of redo) build(Math.floor(c/1024) - 256, c % 1024 - 256);
+    return q.length > 0;
+  }
+  D.act = (k, x, z) => {
+    if(!work(k === 'f' ? 'f' : 'd', x, z, k === 'f' ? 1.7 : 1.5, k === 'f' ? 80 : 40)) return false;
+    dirty = true; for(const it of ITEMS) if(!it.gone && !it.holder && Math.abs(it.p.x - x) < 4 && Math.abs(it.p.z - z) < 4) it.awake = 1;
+    save(); return true;
+  };
+  // the mesh of one square: y is the dug depth, a low uneven rim of thrown-out earth round it, and beyond that it dips under the snow
+  const SS = K + 7, G_ = K + 3, loc = new Uint8Array(SS*SS), hy = new Float32Array(G_*G_), on = new Uint8Array(G_*G_);
+  const material = () => { if(!mat){ mat = new THREE.MeshStandardMaterial({map:EARTH.mat.map, vertexColors:true, roughness:1, metalness:0}); mat.defines = {NOSNOW:'', NODIG:''}; } return mat; };
+  function build(a, b){
+    const id = cid(a, b), i0 = a*K, j0 = b*K; let any = false;
+    for(let j = 0; j < SS; j++) for(let i = 0; i < SS; i++) if((loc[j*SS + i] = get(i0 + i - 3, j0 + j - 3))) any = true;
+    let m = meshes.get(id);
+    if(!any){ if(m) drop(id); return; }
+    for(let j = 0; j < G_; j++) for(let i = 0; i < G_; i++){
+      const p = (j + 2)*SS + i + 2, v = loc[p], o = j*G_ + i;
+      if(v){ hy[o] = -v/100; on[o] = 1; continue; }
+      let r = 0; for(let y = -2; y <= 2; y++) for(let x = -2; x <= 2; x++) if(loc[p + y*SS + x]) r = Math.max(r, Math.abs(x) < 2 && Math.abs(y) < 2 ? 2 : 1);
+      const n = hash(i0 + i - 1, j0 + j - 1); on[o] = r ? 1 : 0; hy[o] = r === 2 ? .08 + .07*n : r ? -.05 + .02*n : -.06;
+    }
+    const V = K + 1, pos = new Float32Array(V*V*3), nor = new Float32Array(V*V*3), uv = new Float32Array(V*V*2), col = new Float32Array(V*V*3), idx = [];
+    for(let j = 0; j < V; j++) for(let i = 0; i < V; i++){
+      const o = (j + 1)*G_ + i + 1, k = j*V + i, x = (i0 + i)*C, z = (j0 + j)*C, y = hy[o], nx = hy[o - 1] - hy[o + 1], nz = hy[o - G_] - hy[o + G_], l = Math.hypot(nx, 2*C, nz);
+      pos[k*3] = x; pos[k*3 + 1] = y; pos[k*3 + 2] = z; nor[k*3] = nx/l; nor[k*3 + 1] = 2*C/l; nor[k*3 + 2] = nz/l; uv[k*2] = x/2.2; uv[k*2 + 1] = z/2.2;
+      const s = .6*(.82 + .3*hash(i0 + i + 7, j0 + j))*(y < 0 ? 1 - .17*Math.min(2.4, -y) : 1.08); col[k*3] = s; col[k*3 + 1] = s*.93; col[k*3 + 2] = s*.86;
+      if(i < K && j < K && (on[o] || on[o + 1] || on[o + G_] || on[o + G_ + 1])){ const e = k + 1, f = k + V, g = f + 1;     // split along the flatter diagonal
+        if(Math.abs(y - hy[o + G_ + 1]) < Math.abs(hy[o + 1] - hy[o + G_])) idx.push(k, f, g, k, g, e); else idx.push(k, f, e, e, f, g); }
+    }
+    if(!idx.length){ if(m) drop(id); return; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(idx); g.computeBoundingSphere();
+    if(m){ m.geometry.dispose(); m.geometry = g; }
+    else { m = new THREE.Mesh(g, material()); m.castShadow = m.receiveShadow = true; m.userData.dirt = true; m._bad = 9; m.matrixAutoUpdate = false; scene.add(m); rayTargets.push(m); meshes.set(id, m); }
+  }
+  function drop(id){ const m = meshes.get(id); if(!m) return; scene.remove(m); m.geometry.dispose(); const r = rayTargets.indexOf(m); if(r >= 0) rayTargets.splice(r, 1); meshes.delete(id); }
+  // the hole in the ground: a map of depths round the player (1 cm = 5 steps, whole old-style 4 m cells = 255), drawn anew after a stroke
+  function paint(){
+    dirty = false; if(!ch.size && !DIG.set.size && !tex) return;
+    if(!tex){ M = S.lite || TOUCH ? 512 : 1024; tex = new THREE.DataTexture(new Uint8Array(M*M), M, M, THREE.LuminanceFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false; DIG_U.tex.value = tex; }
+    const d = tex.image.data; d.fill(0); ox = Math.round(P.pos.x/C/64)*64 - M/2; oz = Math.round(P.pos.z/C/64)*64 - M/2;
+    for(const c of ch.values()){ const x = c.a*K - ox, z = c.b*K - oz; if(x < 0 || z < 0 || x + K > M || z + K > M) continue;
+      for(let j = 0; j < K; j++) for(let i = 0; i < K; i++){ const v = c.d[j*K + i]; if(v) d[(z + j)*M + x + i] = Math.min(255, v*5); } }
+    for(const key of DIG.set){ const [i, j, k] = key.split(',').map(Number); if(k) continue;
+      for(let z = 1; z < 8; z++) for(let x = 1; x < 8; x++){ const u = i*8 + x - ox, w = j*8 + z - oz; if(u >= 0 && w >= 0 && u < M && w < M) d[w*M + u] = 255; }
+      // two dug cells side by side: no strip of snow left between them
+      if(!digSolid(i + 1, j, 0)) for(let z = 1; z < 8; z++){ const u = i*8 + 8 - ox, w = j*8 + z - oz; if(u >= 0 && w >= 0 && u < M && w < M) d[w*M + u] = 255; }
+      if(!digSolid(i, j + 1, 0)) for(let x = 1; x < 8; x++){ const u = i*8 + x - ox, w = j*8 + 8 - oz; if(u >= 0 && w >= 0 && u < M && w < M) d[w*M + u] = 255; } }
+    tex.needsUpdate = true; DIG_U.b.value.set((ox - .5)*C, (oz - .5)*C, 1/(M*C), 1/(M*C));
+  }
+  D.paint = paint;
+  D.tick = () => { if(dirty || (tex && (ch.size || DIG.set.size) && Math.max(Math.abs(P.pos.x/C - ox - M/2), Math.abs(P.pos.z/C - oz - M/2)) > 80)) paint(); };
+  // earth between two points: nobody sees or shoots through it
+  D.los = (a, b) => {
+    if(!ch.size || (a.y >= 0 && b.y >= 0)) return false;
+    const n = Math.ceil(a.distanceTo(b)/.35);
+    for(let s = 1; s < n; s++){ const f = s/n, y = a.y + (b.y - a.y)*f; if(y < -.03 && y < D.at(a.x + (b.x - a.x)*f, a.z + (b.z - a.z)*f) - .03) return true; }
+    return false;
+  };
+  // down in a trench the camera stays on this side of the slope
+  D.cam = (o, dir, d) => {
+    if(!ch.size || o.y > .6) return d;
+    for(let t = .3; t < d + .3; t += .15) if(o.y + dir.y*t < D.at(o.x + dir.x*t, o.z + dir.z*t) + .15) return Math.max(.5, t - .3);
+    return d;
+  };
+  // walking robots and wrecks go down into the pits with the ground
+  D.units = () => {
+    if(!ch.size && !was) return; was = ch.size > 0;
+    for(const L of [enemies, allies, wrecks, NET.units.values()]) for(const u of L){
+      if(!u.p || !u.g) continue; const y = u.R.fly || u.R.hover || (u.T && u.T.fly) ? 0 : D.at(u.p.x, u.p.z);
+      if(y || u.dirtY){ u.dirtY = y; u.p.y = y; u.g.position.y = y; } }
+  };
+  // a vehicle on dug ground: the height under each of its four wheels gives how high it stands and how it leans
+  D.car = v => {
+    const D_ = v.D, a = D_.wid*.4, l = D_.len*.33, s = Math.sin(v.yaw), c = Math.cos(v.yaw), h = (x, z) => D.at(v.p.x + c*x + s*z, v.p.z - s*x + c*z);
+    const f1 = h(a, l), f2 = h(-a, l), b1 = h(a, -l), b2 = h(-a, -l);
+    return {y:(f1 + f2 + b1 + b2)/4, pit:Math.atan2((b1 + b2 - f1 - f2)/2, 2*l), rol:Math.atan2((f1 + b1 - f2 - b2)/2, 2*a)};
+  };
+  D.carY = v => ch.size ? D.car(v).y : 0;
+  D.lean = (v, dt) => {
+    if(!ch.size && !v.gp && !v.gr) return;
+    const t = ch.size && !v.air && v.p.y < .05 ? D.car(v) : {pit:0, rol:0}, k = Math.min(1, dt*(v.air ? 2 : 14));
+    v.gp = (v.gp || 0) + (t.pit - (v.gp || 0))*k; v.gr = (v.gr || 0) + (t.rol - (v.gr || 0))*k; if(Math.abs(v.gp) + Math.abs(v.gr) < 1e-4 && !t.pit && !t.rol) v.gp = v.gr = 0;
+    v.g.rotation.set(v.gp, v.yaw, v.gr);
+  };
+  // kept (and sent to other players) square by square, runs of equal depths packed together
+  const enc = d => { let s = ''; for(let i = 0; i < d.length;){ let n = 1; while(i + n < d.length && n < 255 && d[i + n] === d[i]) n++; s += String.fromCharCode(d[i], n); i += n; } return btoa(s); };
+  D.list = () => [...ch.values()].filter(c => c.d.some(v => v)).map(c => [c.a, c.b, enc(c.d)]);
+  D.clear = () => { ch.clear(); lk = NaN; lc = null; D.sig = 0; for(const id of [...meshes.keys()]) drop(id); dirty = true; };
+  D.apply = l => {
+    D.clear(); if(!Array.isArray(l)) return;
+    for(const q of l.slice(0, MAXC + 10)){ if(!Array.isArray(q) || typeof q[2] !== 'string' || Math.abs(q[0]) > 40 || Math.abs(q[1]) > 40) continue;
+      try { const s = atob(q[2]); let p = 0; for(let i = 0; i + 1 < s.length; i += 2){ const v = Math.min(DEEP, s.charCodeAt(i)); for(let n = s.charCodeAt(i + 1); n > 0 && p < K*K; n--, p++) if(v) set((q[0] | 0)*K + (p & 31), (q[1] | 0)*K + (p >> 5), v); } } catch(e){} }
+    const redo = new Set(); for(const c of ch.values()) for(let a = -1; a < 2; a++) for(let b = -1; b < 2; b++) redo.add(cid(c.a + a, c.b + b));
+    for(const c of redo) build(Math.floor(c/1024) - 256, c % 1024 - 256);
+  };
+  function save(now){ if(NET.on && !NET.own) return; clearTimeout(saveT); const f = () => store.set(KEY + '.earth', D.list()); if(now) f(); else saveT = setTimeout(f, 500); }
+  D.save = save;
+  D.load = () => { const l = store.get(KEY + '.earth'); if(Array.isArray(l)){ D.apply(l); return; }
+    // spots dug before the ground had depth become shallow pits
+    const o = store.get(KEY + '.pits'); if(Array.isArray(o)){ for(const [x, z, s] of o.slice(-160)) if(isFinite(x) && isFinite(z) && isFinite(s)) work('d', +x, +z, 1, 44); dirty = true; } };
+  // a guest whose ground differs from the leader's for a while asks for the whole of it
+  D.check = sig => { if(sig === D.sig){ badT = 0; return; } const t = performance.now()/1000; if(!badT) badT = t; if(t - badT > 1.5 && t - askT > 4){ askT = t; netSend({t:'dirtq'}); } };
+  D.warm = () => { const g = new THREE.BufferGeometry(); for(const [n, k] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(3*k), k)); const m = new THREE.Mesh(g, material()); m.visible = false; m.receiveShadow = true; m._bad = 9; scene.add(m); };
+  return D;
+})();
 // earth between two points (one of them under the ground): nobody sees or shoots through it
 const EARTH_COL = {x0:0, x1:0, y0:0, y1:0, z0:0, z1:0, earth:true};
 function digLos(a, b){
@@ -2364,6 +2532,8 @@ function farRoad(x, z, r){
 // ---------- the military base ----------
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), texMat(TEX.sand, 600, 600));
 ground.rotation.x = -HALF_PI; ground.receiveShadow = true; scene.add(ground);
+// a shot or a look goes through the ground where it is dug out
+ground.raycast = function(rc, hits){ const n = hits.length; THREE.Mesh.prototype.raycast.call(this, rc, hits); if(DIRT.n) for(let i = hits.length - 1; i >= n; i--) if(DIRT.at(hits[i].point.x, hits[i].point.z) < -.02) hits.splice(i, 1); };
 
 // ---------- buildings you can walk into: hollow walls with doorways, floors, ceilings, doors that open as you come up ----------
 const DOORS = [], ROOMS = [], LADDERS = [];
@@ -2617,11 +2787,11 @@ function addVehicle(kind, x, z, ry, y = 0){
   const hit = new THREE.Mesh(new THREE.BoxGeometry(D.wid, D.h*.8, D.len), new THREE.MeshBasicMaterial({visible:false})); hit.position.y = D.h*.45; g.add(hit); solids.push(hit);
   v.col = addCol(0, 0, -100, -99, 0, 0, {veh:v});
   v.snowU = snowLayer(g);
-  VEH.push(v); vehPlace(v); return v;
+  g.rotation.order = 'YXZ'; VEH.push(v); vehPlace(v); return v;
 }
 // the collider follows the vehicle: the box round its turned footprint
 function vehPlace(v){
-  v.g.position.copy(v.p); v.g.rotation.y = v.yaw; v.body.rotation.set(v.pit, 0, v.rol);
+  v.g.position.copy(v.p); v.g.rotation.set(v.gp || 0, v.yaw, v.gr || 0); v.body.rotation.set(v.pit, 0, v.rol);
   const c = Math.abs(Math.cos(v.yaw)), s_ = Math.abs(Math.sin(v.yaw)), hw = (v.D.wid*c + v.D.len*s_)/2*.92, hd = (v.D.wid*s_ + v.D.len*c)/2*.92, col = v.col;
   col.x0 = v.p.x - hw; col.x1 = v.p.x + hw; col.z0 = v.p.z - hd; col.z1 = v.p.z + hd; col.y0 = v.p.y; col.y1 = v.p.y + v.D.h*(v.D.heli ? .75 : .85);
 }
@@ -2665,8 +2835,8 @@ function rampAt(x, z){
 function rampFront(b, x, z, yaw){ const a = b.r*HALF_PI, ux = Math.round(Math.sin(a)), uz = Math.round(Math.cos(a));
   return (x - b.x)*ux + (z - b.z)*uz < 1.9 || Math.sin(yaw)*ux + Math.cos(yaw)*uz > 0; }
 function vehGround(v){
-  let g = 0; const b = v.p.y + .6, r = 1.4;
-  { const rh = rampAt(v.p.x, v.p.z); if(rh > g && rh <= v.p.y + 1) g = rh; }
+  let g = DIRT.carY(v); const b = v.p.y + .6, r = 1.4;
+  { const rh = rampAt(v.p.x, v.p.z); if(rh >= 0 && rh > g && rh <= v.p.y + 1) g = rh; }
   for(const c of COLS){ if(c === v.col || c.item || c.ramp || passable(c) || c.y1 > b || c.y1 <= g) continue; if(v.p.x + r < c.x0 || v.p.x - r > c.x1 || v.p.z + r < c.z0 || v.p.z - r > c.z1) continue; g = c.y1; }
   return g;
 }
@@ -2783,6 +2953,9 @@ function vehDrive(v, dt){
       }
       const fx_ = Math.sin(v.yaw)*D.len*.4, fz_ = Math.cos(v.yaw)*D.len*.4, hf = rampAt(v.p.x + fx_, v.p.z + fz_), hb = rampAt(v.p.x - fx_, v.p.z - fz_);
       v.tilt = v.air ? clamp(-v.vy*.025, -.4, .4) : -Math.atan2((hf >= 0 ? hf : v.p.y) - (hb >= 0 ? hb : v.p.y), D.len*.8); }
+    // in a trench: the slope holds the car back on the way up and pulls it on the way down, and rough earth takes the edge off the speed
+    if(!v.air && v.p.y < -.05){ const sl = Math.sin(v.gp || 0); if(Math.abs(sl) > .12) v.spd += sl*4.5*dt; if(Math.abs(v.spd) > D.max*.6) v.spd *= 1 - .6*dt;
+      if(Math.abs(v.spd) > 3 && Math.random() < dt*12) emit(PUFF, v.p.x - Math.sin(v.yaw)*D.len*.4, v.p.y + .3, v.p.z - Math.cos(v.yaw)*D.len*.4, 1, 0x7a6248, 1.6, 1, -.25, .5); }
     // sliding: tyre smoke from the rear wheels and a screech
     const slide = Math.abs(v.lat);
     if(slide > 2){ const bx = Math.sin(v.yaw), bz = Math.cos(v.yaw), half = D.wid/2 - .3;
@@ -2867,7 +3040,7 @@ function vehMarks(v, dt){
   const dx = v.p.x - v.mx, dz = v.p.z - v.mz, dd = Math.hypot(dx, dz);
   if(!D.heli){
     if(dd < .6) return;
-    if(dd > 4 || v.p.y > .5){ v.mx = v.p.x; v.mz = v.p.z; return; }       // jumped (reset, respawn) or up on something: no strip across
+    if(dd > 4 || v.p.y > .5 || v.p.y < -.05){ v.mx = v.p.x; v.mz = v.p.z; return; }       // jumped (reset, respawn) or up on something: no strip across
     const fx = Math.sin(v.yaw), fz = Math.cos(v.yaw), half = D.wid/2 - .3, back = -D.len*.3, tw = D.wid > 2.3 ? .46 : .36, yaw = Math.atan2(dx, dz);
     const cx = (v.p.x + v.mx)/2 + fx*back, cz = (v.p.z + v.mz)/2 + fz*back;
     const k = Math.abs(v.lat || 0) > 2 ? Math.min(1.9, 1 + Math.abs(v.lat)*.08) : 1, w2 = k > 1 ? tw*1.25 : tw;   // a slide leaves wider, darker smears
@@ -2902,9 +3075,12 @@ function updateVehicles(dt){
       v.pit = n[5]; v.rol = n[6]; v.steer = n[7]; v.spd = n[8]; v.rs = n[9]; vehPlace(v); }
     else if(v.driver !== 'me'){
       if(v.D.heli){ v.rs = Math.max(0, v.rs - dt*.25); const g = vehGround(v); if(v.p.y > g){ v.p.y = Math.max(g, v.p.y - dt*4); v.pit *= .95; v.rol *= .95; vehPlace(v); } }
+      else if(DIRT.n && v.p.y < .05 && Math.abs(DIRT.carY(v) - v.p.y) > .01){ const g = DIRT.carY(v); v.p.y += clamp(g - v.p.y, -6*dt, 6*dt); v.vy = 0; v.air = false; vehPlace(v); }     // the ground was dug from under it
+      else if(!DIRT.n && v.p.y < 0){ v.p.y = 0; vehPlace(v); }
       else if(v.p.y > 0 && v.p.y > vehGround(v) + .02){ v.p.y = Math.max(vehGround(v), v.p.y - dt*9); v.vy = 0; v.air = false; v.pit *= .9; vehPlace(v); }
       else if(Math.abs(v.spd) > .05){ v.lat = 0; v.drift = false; v.spd *= Math.max(0, 1 - 2*dt); const nx = v.p.x + Math.sin(v.yaw)*v.spd*dt, nz = v.p.z + Math.cos(v.yaw)*v.spd*dt; if(!vehHit(v, nx, nz, v.yaw, .45, v.D.h)){ v.p.x = nx; v.p.z = nz; } v.pit *= .9; v.rol *= .9; vehPlace(v); }
     }
+    DIRT.lean(v, dt);
     for(const w of v.wheels){ w.spin.rotation.x += v.spd/w.r*dt; if(w.front) w.steer.rotation.y = v.steer; }
     if(v.rotor){ v.rotor.rotation.y += dt*v.rs*22; v.trotor.rotation.x += dt*v.rs*40; v.disc.visible = v.rs > .5; v.discM.opacity = Math.max(0, v.rs - .5)*.35; }
   }
@@ -6179,7 +6355,7 @@ function collideXZ(p){
   }
 }
 function groundAt(p){
-  let g = DIG.set.size ? digFloor(p.x, p.z, p.y + P.step) : 0; const r = P.r*0.7;
+  let g = earthFloor(p.x, p.z, p.y + P.step); const r = P.r*0.7;
   for(const c of COLS){ if(c.y1 > p.y + P.step || c.y1 <= g || passable(c)) continue; if(p.x + r < c.x0 || p.x - r > c.x1 || p.z + r < c.z0 || p.z - r > c.z1) continue; g = c.y1; }
   return g;
 }
@@ -6864,11 +7040,13 @@ function digGrounded(b){
 }
 // a ledge of earth in front, no more than one layer up, with room above it: you can climb onto it
 function digClimb(x, z, y){
+  if(!DIG.set.size || DIRT.at(P.pos.x, P.pos.z) < 0) return false;
   const [i, j] = digCellOf(x, z);
   for(let k = 0; k < DIG.N; k++){ const top = -3*k; if(!digSolid(i, j, k)) continue; if(top > y + 3.15) continue; return top > y + P.step && (k === 0 || !digSolid(i, j, k - 1)); }
   return false;
 }
 function digCam(o, dir, d){
+  d = DIRT.cam(o, dir, d);
   if(!DIG.set.size || o.y > 0.5 && dir.y >= 0) return d;
   for(let t = 0.3; t < d + 0.3; t += 0.2){ if(digIn(o.x + dir.x*t, o.y + dir.y*t, o.z + dir.z*t)) return Math.max(0.4, t - 0.35); }
   return d;
@@ -6949,20 +7127,17 @@ function digApply(list, crack){
   DIG.crack = new Map((Array.isArray(crack) ? crack : []).map(k => [k, 0]));
   DIG.ver++; DIG.dirty = true;
 }
-function digClear(){ DIG.set.clear(); DIG.crack.clear(); DIG.ver++; DIG.dirty = true; }
-function digLoad(){ const l = store.get(KEY + '.dig'); if(Array.isArray(l)) digApply(l, []); }
+function digClear(){ DIRT.clear(); DIG.set.clear(); DIG.crack.clear(); DIG.ver++; DIG.dirty = true; }
+function digLoad(){ const l = store.get(KEY + '.dig'); if(Array.isArray(l)) digApply(l, []); DIRT.load(); }
 // the earth: the faces of the solid cells round every dug cell, facing into it; deeper is darker
 function digBuild(){
   DIG.dirty = false;
-  const d = DIG.data; d.fill(0);
   if(!DIG.mat){
     const tex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#6b5440'; g.fillRect(0, 0, w, h);
       for(let i = 0; i < 30; i++){ g.fillStyle = `rgba(${rnd() < .5 ? '60,44,30' : '128,104,78'},${rr(.15, .35)})`; g.beginPath(); g.ellipse(rnd()*w, rnd()*h, rr(10, 40), rr(4, 14), rnd()*3, 0, 7); g.fill(); }
       speckle(g, w, h, 6000, ['rgba(40,30,20,.4)', 'rgba(150,125,95,.35)', 'rgba(90,70,50,.4)'], 3);
       for(let i = 0; i < 40; i++){ g.fillStyle = `rgba(${rr(110, 150)|0},${rr(105, 135)|0},${rr(95, 120)|0},.9)`; g.beginPath(); g.ellipse(rnd()*w, rnd()*h, rr(2, 6), rr(2, 4), rnd()*3, 0, 7); g.fill(); } });
     DIG.mat = new THREE.MeshStandardMaterial({map:tex, vertexColors:true, roughness:1, metalness:0}); DIG.mat.defines = {NOSNOW:'', NODIG:''};
-    DIG.tex = new THREE.DataTexture(d, 160, 160, THREE.RGBAFormat); DIG.tex.magFilter = DIG.tex.minFilter = THREE.NearestFilter; DIG.tex.generateMipmaps = false;
-    DIG_U.tex.value = DIG.tex; DIG_U.b.value.set(-320, -320, 1/640, 1/640);
   }
   const pos = [], nor = [], uv = [], col = [];
   const quad = (ox, oy, oz, ux, uy, uz, vx, vy, vz, nx, ny, nz, sh) => {
@@ -6971,7 +7146,6 @@ function digBuild(){
   };
   for(const key of DIG.set){
     const [i, j, k] = key.split(',').map(Number), x0 = i*4, z0 = j*4, x1 = x0 + 4, z1 = z0 + 4, yt = -3*k, yb = yt - 3, sh = 1 - k*.13;
-    if(k === 0 && i >= -80 && i < 80 && j >= -80 && j < 80) d[((j + 80)*160 + i + 80)*4] = 255;
     if(digSolid(i, j, k + 1)) quad(x0, yb, z0, 0, 0, 4, 4, 0, 0, 0, 1, 0, sh*1.05);
     if(k > 0 && digSolid(i, j, k - 1)) quad(x0, yt, z0, 4, 0, 0, 0, 0, 4, 0, -1, 0, sh*.7);
     if(digSolid(i - 1, j, k)) quad(x0, yb, z0, 0, 3, 0, 0, 0, 4, 1, 0, 0, sh*.9);
@@ -6979,7 +7153,7 @@ function digBuild(){
     if(digSolid(i, j - 1, k)) quad(x0, yb, z0, 4, 0, 0, 0, 3, 0, 0, 0, 1, sh*.85);
     if(digSolid(i, j + 1, k)) quad(x0, yb, z1, 0, 3, 0, 4, 0, 0, 0, 0, -1, sh*.85);
   }
-  DIG.tex.needsUpdate = true;
+  DIRT.paint();
   if(DIG.mesh){ scene.remove(DIG.mesh); DIG.mesh.geometry.dispose(); const ri = rayTargets.indexOf(DIG.mesh); if(ri >= 0) rayTargets.splice(ri, 1); DIG.mesh = null; }
   if(!pos.length) return;
   const g = new THREE.BufferGeometry();
@@ -7040,35 +7214,15 @@ function digBury(){
   P.pos.y = digFloor(P.pos.x, P.pos.z, 99); P.vel.set(0, 0, 0); heroGroup.position.copy(P.pos);
   damagePlayer(45); toast('Вас завалило землёй!', true);
 }
-// ---------- the shovel and the sack: each stroke takes a small handful of earth into the sack, leaving a little pit in the
-// ground (pits next to each other run into one); from the sack the earth is poured out as lumpy banks that stop robots and bullets ----------
+// ---------- the shovel and the sack: each stroke takes earth into the sack and leaves a real pit in the ground (see DIRT): again on the
+// same spot goes deeper, side by side makes a trench; from the sack the earth is poured out as lumpy banks, or back into a pit ----------
 const SHOVEL = (() => {
-  const MAX = 40, COST = 5, REACH = 5.5, pits = [], PIT_MAX = 160;
+  const MAX = 40, COST = 5, REACH = 5.5;
   const S_ = {bag:Math.min(MAX, +store.get(KEY + '.bag') || 0), why:'', cd:0, MAX};
-  // a pit: dark earth in the middle, a rim of thrown-out earth round it, fading into the trodden snow
-  const pitGeo = (() => {
-    const N = 18, pos = [0, .03, 0], col = [.17, .12, .08], idx = [];
-    const rings = [[.55, .035, [.27, .2, .13]], [1, .06, [.42, .32, .22]], [1.35, .02, [.7, .66, .6]]];
-    for(const [r, y, c] of rings) for(let i = 0; i < N; i++){ const a = i/N*Math.PI*2, w = 1 + .16*Math.sin(a*3 + r*5) + .08*Math.cos(a*5); pos.push(Math.cos(a)*r*w, y, Math.sin(a)*r*w); col.push(...c); }
-    for(let i = 0; i < N; i++){ const n = (i + 1) % N; idx.push(0, 1 + n, 1 + i);
-      for(let k = 0; k < 2; k++){ const a = 1 + k*N, b = 1 + (k + 1)*N; idx.push(a + i, a + n, b + n, a + i, b + n, b + i); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setIndex(idx); g.computeVertexNormals(); return g;
-  })();
-  const pitMat = new THREE.MeshStandardMaterial({vertexColors:true, roughness:1, metalness:0, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2});
-  pitMat.defines = {NOSNOW:'', NODIG:''};
-  function addPit(x, z, s, save){
-    let p = pits.find(q => Math.hypot(q.x - x, q.z - z) < q.s*.55);
-    if(p){ p.s = Math.min(1.9, p.s + s*.18); p.n++; }
-    else { const m = new THREE.Mesh(pitGeo, pitMat); m.rotation.y = rnd()*6.28; m.receiveShadow = true; m.renderOrder = 1; scene.add(m);
-      p = {x, z, s, n:1, m}; pits.push(p); if(pits.length > PIT_MAX){ const o = pits.shift(); scene.remove(o.m); } }
-    p.m.position.set(p.x + WOX, .005 + (pits.indexOf(p) % 7)*.0015, p.z + WOZ); p.m.scale.set(p.s, 1 + Math.min(p.n, 6)*.15, p.s);
-    if(save) savePits();
-  }
-  let pitT = 0;
-  const savePits = () => { if(NET.on) return; clearTimeout(pitT); pitT = setTimeout(() => store.set(KEY + '.pits', pits.map(p => [+p.x.toFixed(2), +p.z.toFixed(2), +p.s.toFixed(2)])), 400); };
   const saveBag = () => store.set(KEY + '.bag', S_.bag);
-  { const l = store.get(KEY + '.pits'); if(Array.isArray(l)) for(const [x, z, s] of l.slice(-PIT_MAX)) if(isFinite(x) && isFinite(z) && isFinite(s)) addPit(x, z, s, false); }
+  // a change of the ground: here at once, and for everybody on the server
+  function earth(k, x, z){ x = r2(x); z = r2(z); if(!DIRT.act(k, x, z)) return false; if(NET.on) netSend({t:'dirt', k, x, z, by:NET.myId}); return true; }
+  DIRT.warm();
 
   // where the crosshair meets the world: the ground, a bank of earth, or something else
   const ray = new THREE.Raycaster(), V = new THREE.Vector3(); ray.layers.enable(5);
@@ -7079,7 +7233,7 @@ const SHOVEL = (() => {
       if(hb && WT[hb.t].kind === 'column') continue;
       const n = h.face ? V.copy(h.face.normal).transformDirection(h.object.matrixWorld).clone() : new THREE.Vector3(0, 1, 0);
       const p = h.point.clone(); p.x -= WOX; p.z -= WOZ;
-      return {p, n, b:hb || null, ground:!hb && !h.object.userData.dig && p.y > -.12 && p.y < .2};
+      return {p, n, b:hb || null, ground:!hb && !h.object.userData.dig && (h.object.userData.dirt || p.y > -.12 && p.y < .2)};
     }
     return null;
   }
@@ -7089,9 +7243,8 @@ const SHOVEL = (() => {
     if(far(h.p)) return 'Слишком далеко: подойдите ближе';
     if(h.b && WT[h.b.t].kind !== 'earth') return 'Это не земля';
     if(!h.b && !h.ground) return 'Наведите лопату на землю';
-    if(S_.bag >= MAX) return 'Мешок полон: насыпьте землю (ПКМ или F)';
     if(!h.b && (inBox(h.p, HQ) || inBox(h.p, BHQ))) return 'У штаба не копают';
-    return '';
+    return h.b ? '' : DIRT.why(h.p.x, h.p.z);
   }
   const inBox = (p, B) => B && p.x > B.x0 && p.x < B.x1 && p.z > B.z0 && p.z < B.z1;
   // where a lump would go: across the look like a wall; on top of the lump it lands on, so pouring in one spot builds up
@@ -7103,6 +7256,9 @@ const SHOVEL = (() => {
     const x = Math.round(q.x*2)/2, z = Math.round(q.z*2)/2;
     if(far(q)) return {why:'Слишком далеко: подойдите ближе'};
     if(S_.bag < COST) return {why:`В мешке мало земли: ${S_.bag} из ${COST}. Копайте (ЛКМ)`};
+    // over a pit the earth goes back into it
+    { let bx = 0, bz = 0, bd = -.2; for(const a of [0, -.6, .6]) for(const b of [0, -.6, .6]){ const y = DIRT.at(q.x + a, q.z + b); if(y < bd - .05){ bd = y; bx = q.x + a; bz = q.z + b; } }
+      if(bd < -.2) return {x:bx, y:bd, z:bz, r, fill:true, why:''}; }
     const f = footprint(EARTH_T, x, z, r), core = {x0:f.x0 + .3, x1:f.x1 - .3, z0:f.z0 + .3, z1:f.z1 - .3};
     let y = 0;
     for(let pass = 0; pass < 6; pass++){
@@ -7145,10 +7301,11 @@ const SHOVEL = (() => {
     if(h.b){     // digging into a bank takes it apart, a lump at a time (some earth is lost)
       const b = h.b; S_.bag = Math.min(MAX, S_.bag + COST - 1);
       if(NET.guest) netSend({t:'unbuild', id:b.id}); else { dropWall(b); collapse(); saveWalls(); }
-    } else { S_.bag++; addPit(p.x, p.z, .5, true); }
+    } else { if(!earth('d', p.x, p.z)){ sfx('err'); return; }
+      if(S_.bag < MAX){ S_.bag++; if(S_.bag === MAX) toast('Мішок повний: далі земля летить убік. Насипати — ПКМ або F'); } }     // with a full sack one can dig on
     saveBag();
     emit(PUFF, p.x, p.y + .2, p.z, 4, 0x6b5440, 1.2, .7, -0.4, .4); emit(SPARK, p.x, p.y + .15, p.z, 12, 0x5a4532, 3.2, .55);
-    sfxAt('stomp', p); if(S_.bag === MAX) toast('Мешок полон! Насыпьте землю: ПКМ или F');
+    sfxAt('stomp', p);
     touchCtxKick();
   }
   function pour(){
@@ -7156,7 +7313,8 @@ const SHOVEL = (() => {
     const a = pourAt(look());
     if(a.why){ toast(a.why, true); sfx('err'); S_.cd = .25; return; }
     S_.cd = .5; P.place = 1; S_.bag -= COST; saveBag();
-    if(NET.guest) netSend({t:'place', a:[EARTH_T, a.x, a.y, a.z, a.r]});
+    if(a.fill) earth('f', a.x, a.z);
+    else if(NET.guest) netSend({t:'place', a:[EARTH_T, a.x, a.y, a.z, a.r]});
     else { addWall(EARTH_T, a.x, a.y, a.z, a.r); saveWalls(); }
     emit(PUFF, a.x, a.y + .4, a.z, 10, 0x7a6248, 2, 1, -0.3, .6); emit(SPARK, a.x, a.y + .7, a.z, 18, 0x5a4532, 3, .6);
     sfxAt('place', {x:a.x, z:a.z}); touchCtxKick();
@@ -7171,10 +7329,10 @@ const SHOVEL = (() => {
   }
   function hide(){ ring.visible = ghost.visible = false; }
   function tick(dt){ S_.cd = Math.max(0, S_.cd - dt); sackPose(); }
-  return Object.assign(S_, {dig, pour, show, hide, tick, pits});
+  return Object.assign(S_, {dig, pour, show, hide, tick});
 })();
 function digTick(dt){
-  SHOVEL.tick(dt);
+  SHOVEL.tick(dt); DIRT.tick();
   if(DIG.dirty) digBuild();
   DIG.cd = Math.max(0, DIG.cd - dt); P.dig = Math.max(0, (P.dig || 0) - dt*2.6);
   if(DIGM && (DRIVE || PILOT || P.dead > 0 || NET.hub || build)){ if(build) DIGM = false; else setDig(false); }
@@ -7416,12 +7574,12 @@ function makeMarks(N, w, l, life, shape){
   const birth = new THREE.InstancedBufferAttribute(new Float32Array(N).fill(-1e4), 1), kk = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
   geo.setAttribute('aBirth', birth); geo.setAttribute('aK', kk);
   const mat = new THREE.ShaderMaterial({transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2,
-    uniforms:{uT:{value:0}},
-    vertexShader:`attribute float aBirth; attribute float aK; uniform float uT; varying vec2 vUv; varying float vA;
+    uniforms:{uT:{value:0}, uDig:DIG_U.tex, uDigB:DIG_U.b},
+    vertexShader:`attribute float aBirth; attribute float aK; uniform float uT; uniform vec4 uDigB; varying vec2 vUv; varying vec2 vDg; varying float vA;
       void main(){ vUv = uv; float age = uT - aBirth; vA = aK*clamp(age*6.0, 0.0, 1.0)${life > 0 ? `*(1.0 - smoothstep(${(life*.7).toFixed(1)}, ${life.toFixed(1)}, age))` : ''};
-        gl_Position = projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position, 1.0); }`,
-    fragmentShader:`varying vec2 vUv; varying float vA;
-      void main(){ float k; ${shape} if(k*vA < .01) discard; gl_FragColor = vec4(.26, .31, .4, k*vA); }`});
+        vec4 wp = instanceMatrix*vec4(position, 1.0); vDg = (wp.xz - uDigB.xy)*uDigB.zw; gl_Position = projectionMatrix*modelViewMatrix*wp; }`,
+    fragmentShader:`uniform sampler2D uDig; varying vec2 vUv; varying vec2 vDg; varying float vA;
+      void main(){ if(vDg.x > 0.0 && vDg.x < 1.0 && vDg.y > 0.0 && vDg.y < 1.0 && texture2D(uDig, vDg).r > 0.01) discard; float k; ${shape} if(k*vA < .01) discard; gl_FragColor = vec4(.26, .31, .4, k*vA); }`});
   const m = new THREE.InstancedMesh(geo, mat, N); m.frustumCulled = false; m.renderOrder = 1; scene.add(m);
   const d = new THREE.Object3D(); let i = 0, t = 0;
   return {
@@ -7658,7 +7816,7 @@ function initItems(){
 initItems();
 // the highest surface under a thing: the ground, a roof, a wall top, another crate
 function itemGround(it, from){
-  let g = 0; const b = Math.max(it.p.y, from === undefined ? -1e9 : from) - it.K.h/2 + .3, r = it.rad*.6;
+  let g = DIRT.at(it.p.x, it.p.z); const b = Math.max(it.p.y, from === undefined ? -1e9 : from) - it.K.h/2 + .3, r = it.rad*.6;
   for(const c of COLS){ if(c === it.col || c.y1 > b || c.y1 <= g || passable(c)) continue; if(it.p.x + r < c.x0 || it.p.x - r > c.x1 || it.p.z + r < c.z0 || it.p.z - r > c.z1) continue; g = c.y1; }
   return g;
 }
@@ -7945,7 +8103,7 @@ function wireAt(x, z, r, y = 0){
 }
 // first solid box between two points (trees do not count)
 function losBlock(a, b, skip){
-  if(digLos(a, b)) return EARTH_COL;
+  if(digLos(a, b) || DIRT.los(a, b)) return EARTH_COL;
   _d.subVectors(b, a); const len = _d.length(); if(len < 0.01) return null; _d.divideScalar(len);
   let best = null, bt = len - 0.4;
   for(const c of COLS){ if(c.tree || passable(c) || (skip && c.wall === skip)) continue; const t = rayBoxT(a, _d, c, bt); if(t < bt){ bt = t; best = c; } }
@@ -8014,7 +8172,7 @@ function updateEnemies(dt){
     const reach = T.range*(T.melee ? 1 : seeK()) + R.r;
     if(foe && nav.direct && dT < reach){     // no one to fight: nothing to shoot (the headquarters is never a target)
       if(T.melee){
-        if(foe !== 'player' || (P.pos.y < R.h*0.6 + 0.5 && P.pos.y > -1.2)){ want = dT > T.range*0.6; if(e.cd <= 0){ e.cd = 1/(T.rate*(e.rk || 1)); melee(e, foe); } }
+        if(foe !== 'player' || (P.pos.y < R.h*0.6 + 0.5 && P.pos.y > (p.y || 0) - 1.2)){ want = dT > T.range*0.6; if(e.cd <= 0){ e.cd = 1/(T.rate*(e.rk || 1)); melee(e, foe); } }
       } else {
         const from = muzzleOf(R, e.face, _a), to = foe === 'player' ? _b.set(P.pos.x, P.pos.y + P.h*0.6, P.pos.z) : _b.set(tx, foe.R.h*0.55, tz);
         const blk = losBlock(from, to);
@@ -8078,7 +8236,7 @@ function updateBars(){
 function bar(u, f, color){
   const far = Math.hypot(u.p.x - camera.position.x, u.p.z - camera.position.z), scan = CLS.scan > 0 && u.state === 'enemy'; if(scan && f < 0) f = 1;     // the scout's scanner: every robot, through walls
   const show = f >= 0 && far < (scan ? 260 : 75); u.bg.visible = u.fill.visible = show; if(!show) return;
-  const w = clamp(u.R.h*0.35, 0.9, 2.2)*(scan ? Math.max(1, far/28) : 1), bh = .13*(scan ? Math.max(1.4, far/22) : 1), y = u.state === 'wreck' ? 1.6 : u.R.h + 0.45;
+  const w = clamp(u.R.h*0.35, 0.9, 2.2)*(scan ? Math.max(1, far/28) : 1), bh = .13*(scan ? Math.max(1.4, far/22) : 1), y = (u.p.y || 0) + (u.state === 'wreck' ? 1.6 : u.R.h + 0.45);
   u.bg.position.set(u.p.x - _cr.x*w/2, y, u.p.z - _cr.z*w/2); u.bg.scale.set(w, bh, 1);
   u.fill.position.copy(u.bg.position); u.fill.scale.set(Math.max(.001, w*clamp(f, 0, 1)), bh, 1);
   u.fill.material.color.setHex(scan ? 0x6fe0ff : color);
@@ -9001,7 +9159,7 @@ function newGame(fresh){
   fresh = fresh === true && !NET.on; if(fresh){ wipeUpgrades(); try { localStorage.removeItem(KEY + '.intro'); } catch(e){} }
   if(PILOT){ hideBody(PILOT.prev, false); setGlowRig(rig, false); const pv = PILOT.prev; PILOT = null; setCharacter(pv); }
   for(const b of built.slice()) dropWall(b);
-  digClear(); store.set(KEY + '.dig', []);
+  digClear(); store.set(KEY + '.dig', []); DIRT.save(true);
   P.repair = null; allyMode = 'follow'; droneHome(); vehReset();
   for(const u of [...enemies, ...allies, ...wrecks]) removeUnit(u);
   rocketsClear(); shahedClear();
@@ -9805,7 +9963,7 @@ function becomeHost(){
     toast('Теперь роботами управляет ваше устройство');
   } else if(NET.st){
     // the first one in: the world the room kept
-    netApplyWalls(NET.st.w || []); digApply(NET.st.d || [], []); for(const b of built) WALL_ID = Math.max(WALL_ID, b.id);
+    netApplyWalls(NET.st.w || []); digApply(NET.st.d || [], []); DIRT.apply(NET.st.e); for(const b of built) WALL_ID = Math.max(WALL_ID, b.id);
     if(NET.st.c) CITY.apply(NET.st.c);
     const [wave, res, parts, hq, kills, best] = NET.st.g || [];
     Object.assign(G, {phase:'build', timer:BUILD_NEXT, wave:wave | 0, res:res ?? START_RES, parts:parts ?? START_PARTS, hq:hq > 0 ? hq : G.hqMax, kills:kills | 0, best:best | 0, queue:[]});
@@ -9824,7 +9982,7 @@ function becomeGuest(){
 // the room keeps a copy of the world: walls, resources and the wave number
 function saveRoom(){
   if(!NET.on || NET.role !== 'host' || NET.hub || NET.own) return;
-  pub('st', JSON.stringify({g:[G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], w:built.map(b => [b.id, b.t, b.x, r2(b.y), b.z, b.r, Math.round(b.hp), b.lv | 0]), d:digList(), c:CITY.on ? CITY.state() : 0, h:Date.now()}), true);
+  pub('st', JSON.stringify({g:[G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], w:built.map(b => [b.id, b.t, b.x, r2(b.y), b.z, b.r, Math.round(b.hp), b.lv | 0]), d:digList(), e:DIRT.list(), c:CITY.on ? CITY.state() : 0, h:Date.now()}), true);
 }
 
 function netUpdateFlags(){
@@ -9900,6 +10058,12 @@ function netOnMessage(m, from){
     case 'dig': if(NET.host && Array.isArray(m.c)){ const q = PEERS.get(from), [i, j, k] = m.c.map(v => v | 0);
       const why = q ? digWhy(i, j, k, {x:q.p.x, y:q.p.y || 0, z:q.p.z}) : 'нет игрока';
       if(why) netSendTo(from, {t:'toast', m:why, bad:1}); else digCell(i, j, k); } break;
+    // the shovel: a guest tells the leader where it dug (k 'd') or filled (k 'f'), the leader tells everybody; 'dirtq'/'dirta': all of it at once
+    case 'dirt': { const x = +m.x, z = +m.z; if(!isFinite(x) || !isFinite(z) || (m.k !== 'd' && m.k !== 'f')) break;
+      if(NET.host){ const q = PEERS.get(from); if(q && Math.hypot(q.p.x - x, q.p.z - z) < 16 && !(m.k === 'd' && DIRT.why(x, z)) && DIRT.act(m.k, x, z)){ netSend({t:'dirt', k:m.k, x, z, by:from}); NET.stT = Math.min(NET.stT, 5); } }
+      else if(NET.guest && m.by !== NET.myId) DIRT.act(m.k, x, z); } break;
+    case 'dirtq': if(NET.host) netSendTo(from, {t:'dirta', l:DIRT.list()}); break;
+    case 'dirta': if(NET.guest) DIRT.apply(m.l); break;
     case 'banner': banner(m.a, m.b); if(m.s) sfx(m.s); break;
     case 'bfx': bfx(m.k, m.x, m.z, m.r, 0, true); break;
     case 'toast': toast(m.m, !!m.bad); if(m.bad) sfx('err'); break;
@@ -10065,7 +10229,7 @@ function netSendSnap(){
   const u = [];
   for(const [list, st] of [[enemies, 0], [allies, 1], [wrecks, 2]]) for(const e of list)
     u.push([e.id, e.type, st, r1(e.p.x), r1(e.p.z), r2(e.face), Math.round(e.hp), Math.round(e.max), r2(e.fall || 0), r1(e.punch || 0), Math.round((e.rust || 0)*100)]);
-  netSend({t:'s', g:[G.phase, r1(G.timer), G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], ev:evPack(), ct:CITY.on ? CITY.state() : 0, cv:LIFE.pack(), u, fx:NET.fx.splice(0), bm:BLOCK.on ? 1 : 0, sa:SHAHED.map(st => st.n), sh:SHD.map(d => [d.id, r1(d.p.x), r1(d.p.y), r1(d.p.z), r1(d.v.x), r1(d.v.y), r1(d.v.z), d.boost ? 1 : 0, d.man ? d.by : 0])});
+  netSend({t:'s', eq:DIRT.sig, g:[G.phase, r1(G.timer), G.wave, Math.floor(G.res), Math.floor(G.parts), Math.round(G.hq), G.kills, G.best], ev:evPack(), ct:CITY.on ? CITY.state() : 0, cv:LIFE.pack(), u, fx:NET.fx.splice(0), bm:BLOCK.on ? 1 : 0, sa:SHAHED.map(st => st.n), sh:SHD.map(d => [d.id, r1(d.p.x), r1(d.p.y), r1(d.p.z), r1(d.v.x), r1(d.v.y), r1(d.v.z), d.boost ? 1 : 0, d.man ? d.by : 0])});
 }
 function netFx(kind, a, b, col){ if(NET.fx.length < 60) NET.fx.push(kind ? [1, r1(a.x), r1(a.y), r1(a.z)] : [0, r1(a.x), r1(a.y), r1(a.z), r1(b.x), r1(b.y), r1(b.z), col]); }
 function netWallSig(){ let s = built.length + DIG.ver*104729 + DIG.crack.size*31; for(const b of built) s += b.id*7919 + Math.round(b.hp) + (b.lv | 0)*1e7; return s; }
@@ -10095,6 +10259,7 @@ function netSetState(u, st){
 }
 function netApplySnap(m){
   if(!!m.bm !== BLOCK.on && performance.now() - BLOCK.t > 4000) blockMode(!!m.bm);
+  if(m.eq !== undefined) DIRT.check(m.eq);
   const [phase, timer, wave, res, parts, hq, kills, best] = m.g;
   shahedSnap(m); evNet(m.ev); if(m.ct) CITY.apply(m.ct); LIFE.net = m.cv || null;
   const wasOver = G.phase === 'over';
@@ -11155,7 +11320,8 @@ function updatePlayer(dt){
   const yPrev = p.y;
   p.y += P.vel.y*dt;
   // the earth floor is found from where the feet were before the step down, so a long frame cannot drop you through it
-  const g = DIG.set.size ? Math.max(groundAt(p), digFloor(p.x, p.z, yPrev + P.step)) : groundAt(p);
+  const g = DIG.set.size ? Math.max(groundAt(p), earthFloor(p.x, p.z, yPrev + P.step)) : groundAt(p);
+  if(P.onGround && P.vel.y <= 0 && p.y > g && p.y - g < .5 && DIRT.at(p.x, p.z) < 0) p.y = g;     // down a slope the feet stay on it
   if(p.y <= g){ p.y = g; P.vel.y = 0; P.onGround = true; } else P.onGround = p.y - g < 0.05 && P.vel.y <= 0;
 
   // facing: where we walk, or where the camera looks while building
@@ -11220,7 +11386,7 @@ function updateCamera(dt){
   for(const c of COLS){ if(passable(c) || (DRIVE && c === DRIVE.col)) continue; const t = rayBoxT(tgt, camWant, c, d + 0.3); if(t < d + 0.3) d = Math.max(0.6, t - 0.3); }
   d = digCam(tgt, camWant, d);
   camera.position.copy(tgt).addScaledVector(camWant, d);
-  if(camera.position.y < 0.3 && (P.pos.y > -0.5 || DRIVE)) camera.position.y = 0.3;
+  if(camera.position.y < 0.3 && (P.pos.y > -0.5 || DRIVE || DIRT.n)){ const y = DIRT.at(camera.position.x, camera.position.z) + .3; if((P.pos.y > -.5 || DRIVE || y < .29) && camera.position.y < y) camera.position.y = y; }
   camera.lookAt(tgt);
 }
 // doors open for you, your partner, small allies and other players; one warm light follows you into the room you are in
@@ -12266,7 +12432,7 @@ const DANCE = (() => {
     on = true; amp = 0; list.length = inst.length = 0;
     const skip = new Set(); for(const u of enemies.concat(allies)) skip.add(u.g);
     for(const o of scene.children){
-      if(skip.has(o) || o.isLight || o.isPoints || o.isLine || o.isSprite || o === sky || !o.visible) continue;
+      if(skip.has(o) || o.isLight || o.isPoints || o.isLine || o.isSprite || o === sky || !o.visible || o.userData.dirt || o.userData.dig) continue;
       let mine = false, verts = 0; o.traverse(c => { if(c === camera || (rig && c === rig.root)) mine = true; if(c.geometry) verts++; });
       if(mine || !verts) continue;
       if(o.isInstancedMesh){
@@ -12468,6 +12634,7 @@ function frame(now){
   else if(AR.on) arTick(dt);
   else if(NET.guest){ if(state === 'play') updateGame(dt); netUpdateUnits(dt); updateDrone(dt); }
   else if(state === 'play' || NET.host){ updateGame(dt); if(!DANCE.on){ updateEnemies(dt); updateAllies(dt); } updateWrecks(dt); updateDrone(dt); }
+  if(!NET.hub && !AR.on) DIRT.units();
   if(!NET.hub && !DANCE.on && (state === 'play' || NET.on)){ turretTick(dt); rocketsTick(dt); shahedTick(dt); unitShadows(dt); }
   blockTick(dt); questTick(dt);
   netTick(dt); ownTick(dt); visTick(dt); updatePeer(dt); updateHub(dt); updatePeerHint(); bossUI();
