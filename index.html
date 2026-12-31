@@ -526,6 +526,10 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 @media (max-height:500px){.dial svg{width:84px;height:60px}.dtx b{font-size:26px}}
 .hubhint{display:none;position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:7px 16px;font:500 13px var(--f-body);color:var(--fg);white-space:nowrap}
 .hub .hubhint{display:block}
+.ptyhud{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);display:grid;justify-items:center;gap:2px;padding:10px 26px 12px;background:var(--panel);border:2px solid #5ad1ff;border-radius:16px;text-align:center;pointer-events:none}
+.ptyhud[hidden]{display:none}.ptyhud b{font:400 46px/1 var(--f-head);color:#fff;font-variant-numeric:tabular-nums}.ptyhud span{font:600 15px var(--f-body);color:#5ad1ff}.ptyhud small{font:500 12px var(--f-body);color:var(--muted)}
+.ptyhud.fast{border-color:#7dff6a}.ptyhud.fast b,.ptyhud.fast span{color:#7dff6a}
+@media (max-height:480px){.ptyhud{padding:6px 18px 8px}.ptyhud b{font-size:32px}.ptyhud small{display:none}}
 .touch .hubhint .nt{display:none}
 .touch .hubhint{bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + 54px);font-size:12px}
 .hub .phase,.hub .bar,.hub .vitals,.hub .inv,.hub .hint,.hub .feed,.hub #wallCount,.hub #res,.hub .mode .dot,.hub #modeName{display:none !important}
@@ -869,6 +873,7 @@ nav{gap:12px}
   <div class="toast" id="toast" role="status"></div>
   <div class="chat" id="chat"><div class="chatlog" id="chatLog" aria-live="polite"></div><input id="chatIn" maxlength="160" hidden placeholder="Сообщение — Enter отправить, Esc отмена" autocomplete="off" aria-label="Сообщение в чат"></div>
   <div class="mic" id="micHud" hidden></div>
+  <div class="ptyhud" id="ptyHud" hidden><b id="ptyT">1:00</b><span><i id="ptyN" translate="no" style="font-style:normal"></i> · <i id="ptyC" style="font-style:normal"></i></span><small id="ptyS">Ждём игроков. Сойдите с квадрата, чтобы выйти</small></div>
   <div class="hubhint" id="hubHint">Лобби · квадраты слева — свой сервер, ворота справа — общие серверы<span class="nt"> · Enter — чат · M — микрофон · Esc — список серверов</span></div>
   <div class="arhud" id="arHud" hidden>
     <div class="arsc"><span class="t0"><i></i>Синие <b id="arS0">0</b></span><em>:</em><span class="t1"><b id="arS1">0</b> Оранжевые<i></i></span><small>до 10 очков · вы — <span id="arWho">синие</span><span id="arCodeT"></span></small></div>
@@ -1429,7 +1434,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-31b';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-31c';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -9881,7 +9886,7 @@ function netSend(m){ if(!NET.on) return; pub(NET.role === 'host' ? 's' : 'h', m)
 function netSendTo(id, m){ if(!NET.on) return; if(id === NET.myId){ netOnMessage({...m, i:NET.myId}); return; } pub('to/' + id, m); }
 
 // ---- joining and leaving
-const ROOM_SUBS = () => [T('pr/+'), T('st'), T('p/+'), T('s'), T('to/' + NET.myId), T('c'), T('v')].concat(NET.role === 'host' ? [T('h')] : []);
+const ROOM_SUBS = () => [T('pr/+'), T('st'), T('p/+'), T('s'), T('to/' + NET.myId), T('c'), T('v'), T('q')].concat(NET.role === 'host' ? [T('h')] : []);
 async function netJoinRoom(room, label, max){
   if(NET.joining) return;
   if(NET.on) netQuiet();
@@ -10071,6 +10076,7 @@ function netOnLine(box, text, via){
   if(box.startsWith('p/')){ const q = PEERS.get(from); if(q && q.k > m.k) return; netOnPeer(from, m); getPeer(from).k = m.k; return; }
   if(box === 'c'){ chatLine(pName(from), String(m.x || '').slice(0, 200)); sfx('tick'); blockChat(m.x, pName(from)); return; }
   if(box === 'v'){ voicePlay(from, m.d); return; }
+  if(box === 'q'){ if(NET.hub) partyMsg(from, m); return; }
   if(box === 's'){ if(from !== NET.leader) return; if(m.t === 's'){ if(m.k < NET.snapK) return; NET.snapK = m.k; } NET.lastSnap = performance.now(); netOnMessage(m, from); return; }
   if(box === 'h'){ if(NET.role === 'host') netOnMessage(m, from); return; }
   if(box.startsWith('to/')){ if(m.t === 'png' || m.t === 'pog'){ netPong(m, from, via); return; } netOnMessage(m, from); }
@@ -10948,10 +10954,9 @@ function renderLobby(){
   $('lobbyStat').textContent = LOBBY.cs ? `играют: ${total}` : 'подключаюсь…';
   $('lobbyOnline').textContent = LOBBY.cs ? `в лобби: ${Math.max(1, ol.n)}` : '';
 }
-function netMakeServer(name = $('srvName').value, max = WORLD_MAX, pad = -1){
+function netMakeServer(name = $('srvName').value, max = WORLD_MAX, pad = -1, code = rid(5)){
   if(NET.joining) return;
   name = name.replace(/\s+/g, ' ').trim().slice(0, 24) || ('Сервер ' + myName()).slice(0, 24);
-  const code = rid(5);
   NET.code = code; NET.creating = true; NET.metaName = name; NET.pad = pad;
   NET.hub = false; setHubLook(false); lobbyClose(); netJoinRoom('s' + code, name, max);
 }
@@ -11180,23 +11185,78 @@ function hubPortals(){
 function hubPads(){
   const N = HUB.pads.length, out = Array(N).fill(null), rest = [];
   const live = [...LOBBY.meta].filter(([room]) => /^s[A-Z0-9]{5}$/.test(room)).map(([room, m]) => ({room, name:m.n, max:m.m, q:m.q, ...liveIn(room)})).filter(w => w.n).sort((a, b) => a.room < b.room ? -1 : 1);
-  for(const w of live) if(w.q >= 0 && !out[w.q]) out[w.q] = w; else rest.push(w);
-  for(const w of rest){ if(out.filter(x => !x).length <= 2) break; out[out.lastIndexOf(null)] = w; }
+  for(const w of live) if(w.q >= 0 && !out[w.q] && !PTY.q[w.q]) out[w.q] = w; else rest.push(w);
+  for(const w of rest){ const free = out.map((x, i) => x || PTY.q[i] ? -1 : i).filter(i => i >= 0); if(free.length <= 2) break; out[free.pop()] = w; }
   return out;
 }
 function padSigns(){
   const list = hubPads();
   HUB.pads.forEach((p, i) => {
+    const Q = PTY.q[i];
+    if(Q){ p.what = null; const n = Q.ids.length, t = Math.ceil(partyLeft(Q)), k = ['q', Q.name, n, Q.max, t].join('|'); if(k === p.key) return; p.key = k;
+      p.col = n >= Q.max ? 0xff5a4a : 0x5ad1ff; p.m.material.color.setHex(p.col); p.wall.material.color.setHex(p.col); drawSign(p, Q.name, `${n}/${Q.max} игроков`, `старт через ${t} с`); return; }
     const w = p.what = list[i], full = w && w.n >= w.max, key = w ? [w.name, w.n, w.max, w.names.join()].join('|') : '-'; if(key === p.key) return; p.key = key;
     p.col = !w ? 0xffd15a : full ? 0xff5a4a : 0x7dff6a; p.m.material.color.setHex(p.col); p.wall.material.color.setHex(p.col);
     if(!w) drawSign(p, 'Свой сервер', 'создать', 'встаньте на квадрат'); else drawSign(p, w.name, `${w.n}/${w.max} игроков`, full ? 'мест нет' : w.names.slice(0, 4).join(', '));
   });
 }
 function padStep(){
-  let at = -1; HUB.pads.forEach((p, i) => { if(Math.abs(P.pos.x - p.x) < 1.7 && Math.abs(P.pos.z - p.z) < 1.7 && P.pos.y < 1) at = i; });
+  const at = P.pos.y < 1 ? padAt(P.pos, 1.7) : -1;
   if(at === HUB.padIn) return; HUB.padIn = at; if(at < 0) return;       // only the step onto the square counts
-  const w = HUB.pads[at].what;
+  const w = HUB.pads[at].what, Q = PTY.q[at];
+  if(Q){ if(Q.ids.length >= Q.max && !Q.ids.includes(NET.myId)){ toast('Мест нет: подождите, может, кто-то выйдет', true); sfx('err'); } else sfx('ui'); return; }
   if(!w){ sfx('ui'); srvDlgOpen(at); } else if(w.n >= w.max){ toast('Этот сервер полон', true); sfx('err'); } else { HUB.lastGo = performance.now(); sfx('ui'); goRoom(w.room, w.name, w.max); }
+}
+// ---------- waiting on a square: whoever made the server stands on it for a minute, the others step onto the same square, and then all of
+// them go together. When everybody is there the clock runs ten times faster. The owner counts who stands there and tells the lobby twice
+// a second; when the owner steps off or is gone, the next one in the line takes over ----------
+const PTY = {q:Array(6).fill(null), mine:null, going:false, t:0, sent:0, signT:0, sec:-1}, PTY_TIME = 60, PTY_FAST = 10;
+const padAt = (v, r) => HUB.pads.findIndex(p => Math.abs(v.x - p.x) < r && Math.abs(v.z - p.z) < r);
+const partyRate = Q => Q.ids.length >= Q.max ? PTY_FAST : 1;
+const partyLeft = Q => Math.max(0, Q.left - (performance.now() - Q.at)/1000*partyRate(Q));
+function partyStart(pad, name, max){
+  if(PTY.q[pad] || PTY.going) return;                                  // somebody was quicker: we are standing on their square already
+  if(!NET.on || !NET.hub || padAt(P.pos, 2) !== pad){ toast('Встаньте на квадрат ещё раз', true); return; }
+  name = name.replace(/\s+/g, ' ').trim().slice(0, 24) || ('Сервер ' + myName()).slice(0, 24);
+  PTY.mine = PTY.q[pad] = {pad, own:NET.myId, ids:[NET.myId], code:rid(5), name, max, left:PTY_TIME, at:performance.now()}; PTY.t = performance.now(); partySay();
+}
+function partySay(more){ const Q = PTY.mine; if(!Q) return; PTY.sent = performance.now(); pub('q', {t:'q', p:Q.pad, o:Q.own, l:r1(Q.left), ids:Q.ids, c:Q.code, n:Q.name, m:Q.max, ...more}); }
+function partyMsg(from, m){
+  const p = padNo(m.p); if(p < 0 || PTY.going) return; const old = PTY.q[p];
+  if(PTY.mine && PTY.mine.pad === p){ if(from > NET.myId){ partySay(); return; } PTY.mine = null; }       // two made one at the same moment: one of them stays
+  if(m.x){ if(old && old.own === from) PTY.q[p] = null; return; }
+  if(!/^[A-Z0-9]{5}$/.test(m.c || '') || !Array.isArray(m.ids)) return;
+  const Q = {pad:p, own:String(m.o || from), ids:m.ids.slice(0, PAD_MAX).map(String), code:m.c, name:String(m.n || 'Сервер').slice(0, 24), max:clamp(m.m | 0, 2, PAD_MAX), left:clamp(+m.l || 0, 0, PTY_TIME), at:performance.now()};
+  const here = padAt(P.pos, 2) === p, me = Q.ids.includes(NET.myId);
+  if(m.go){ PTY.q[p] = null; if(old && old.own === from && me && here) partyGo(Q, 2200); return; }
+  PTY.q[p] = Q; if(Q.own === NET.myId && here){ PTY.mine = Q; PTY.t = performance.now(); }
+  if(!$('srvDlg').hidden && SRVD.pad === p){ srvDlgNo(); toast(`Этот квадрат уже занял сервер «${Q.name}»`); }
+}
+// off we go: the owner makes the server, the others come a moment later
+function partyGo(Q, wait){
+  PTY.going = true; const mine = PTY.mine === Q, hub = NET.myId; sfx('ui'); banner(Q.name, 'Поехали!');
+  if(mine){ partySay({go:1}); setTimeout(() => partySay({go:1}), 250); }
+  setTimeout(() => { PTY.going = false; const ok = NET.on && NET.hub && NET.myId === hub; partyOff(); if(!ok) return; HUB.lastGo = performance.now(); if(mine) netMakeServer(Q.name, Q.max, Q.pad, Q.code); else goRoom('s' + Q.code, Q.name, Q.max); }, wait);
+}
+function partyOff(){ if(PTY.going) return; PTY.mine = null; PTY.q.fill(null); PTY.sec = -1; $('ptyHud').hidden = true; }
+function partyTick(){
+  if(PTY.going) return; const now = performance.now(), at = P.dead > 0 ? -1 : padAt(P.pos, 1.9); let Q = PTY.mine;
+  if(Q){
+    if(at !== Q.pad){                                                    // stepped off: the next one keeps the square, or it is free again
+      Q.ids.shift(); PTY.mine = Q; if(Q.ids.length){ Q.own = Q.ids[0]; partySay(); Q.at = now; } else { partySay({x:1}); PTY.q[Q.pad] = null; } PTY.mine = null; toast('Вы вышли с квадрата');
+    } else {
+      Q.left = Math.max(0, Q.left - Math.min(5, (now - PTY.t)/1000)*partyRate(Q)); PTY.t = Q.at = now;
+      const here = [...PEERS].filter(([, q]) => q.on && !q.dead && now - q.seen < 5000 && padAt(q.t, 1.9) === Q.pad).map(([id]) => id), was = Q.ids.join();
+      Q.ids = [NET.myId, ...Q.ids.filter(id => here.includes(id)), ...here.filter(id => !Q.ids.includes(id))].slice(0, Q.max);
+      if(Q.left <= 0){ PTY.q[Q.pad] = null; partyGo(Q, 700); } else if(Q.ids.join() !== was || now - PTY.sent > 500) partySay();
+    }
+  }
+  PTY.q.forEach((q, i) => { if(!q || q === PTY.mine || now - q.at < 4000) return;         // its owner has gone silent
+    const next = q.ids.filter(id => id !== q.own); if(next[0] === NET.myId && at === i){ q.left = partyLeft(q); q.own = NET.myId; q.ids = next; q.at = PTY.t = now; PTY.mine = q; partySay(); } else if(now - q.at > 8000) PTY.q[i] = null; });
+  if(now - PTY.signT > 250){ PTY.signT = now; padSigns(); }
+  Q = !PTY.going && at >= 0 ? PTY.q[at] : null; if(Q && !Q.ids.includes(NET.myId)) Q = null; $('ptyHud').hidden = !Q; if(!Q){ PTY.sec = -1; return; }
+  const sec = Math.ceil(partyLeft(Q)), full = Q.ids.length >= Q.max; if(sec !== PTY.sec){ if(PTY.sec >= 0 && (sec <= 10 || full)) sfx('tick'); PTY.sec = sec; $('ptyT').textContent = Math.floor(sec/60) + ':' + String(sec%60).padStart(2, '0'); }
+  const set = (id, t) => { if(PTY[id] !== t){ PTY[id] = t; $(id).textContent = t; } }; set('ptyN', Q.name); set('ptyC', `${Q.ids.length}/${Q.max} игроков`); set('ptyS', full ? 'Все в сборе!' : 'Ждём игроков. Сойдите с квадрата, чтобы выйти'); $('ptyHud').classList.toggle('fast', full);
 }
 // ---------- the settings of a new server: its name and how many players it takes ----------
 const SRVD = {pad:-1, max:clamp(store.get('forpost.srvMax') | 0 || 4, 2, PAD_MAX)};
@@ -11206,7 +11266,7 @@ function srvDlgOpen(pad){
   srvDlgNum(); box.children[SRVD.max - 2].focus();
 }
 function srvDlgNum(){ [...$('sdNum').children].forEach((b, i) => b.setAttribute('aria-pressed', i + 2 === SRVD.max)); }
-function srvDlgOk(){ if($('srvDlg').hidden) return; sfx('ui'); $('srvDlg').hidden = true; netMakeServer($('sdName').value, SRVD.max, SRVD.pad); startPlay(); }
+function srvDlgOk(){ if($('srvDlg').hidden) return; sfx('ui'); $('srvDlg').hidden = true; partyStart(SRVD.pad, $('sdName').value, SRVD.max); startPlay(); }
 function srvDlgNo(){ sfx('ui'); $('srvDlg').hidden = true; startPlay(); }
 $('bSdOk').onclick = srvDlgOk; $('bSdNo').onclick = srvDlgNo;
 $('srvDlg').addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Escape'){ e.preventDefault(); srvDlgNo(); } else if(e.key === 'Enter' && e.target.id === 'sdName') srvDlgOk(); });
@@ -11232,7 +11292,8 @@ function updateHub(dt){
     }
   }
   const on = NET.hub && NET.on;
-  if(!on) return;
+  if(!on){ partyOff(); return; }
+  partyTick();
   // the flag waves and the radar turns
   const fa = HUB.flag.attributes.position.array;
   for(let i = 0; i < fa.length; i += 3){ const x = HUB.flagBase[i]; fa[i + 2] = Math.sin(x*1.8 - time*5 + HUB.flagBase[i + 1]*0.4)*0.22*(x/3.2); }
