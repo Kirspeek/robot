@@ -473,6 +473,10 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .qseg .mini.on{background:var(--accent);border-color:var(--accent);color:#1a1606}
 #bQual{justify-content:center}
 @media (max-width:520px){.qgrid{gap:8px}.qopt{padding:6px}.qopt small{display:none}}
+.sdnum{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.sdnum button{min-height:52px;font:400 22px var(--f-head);color:var(--ink,#ece6d2);background:rgba(255,255,255,.07);border:2px solid transparent;border-radius:10px;cursor:pointer}
+.sdnum button[aria-pressed=true]{background:var(--accent);color:#1b1a14;border-color:#fff}
+@media (max-height:480px){#srvDlg{padding:8px}#srvDlg .nickcard{width:min(620px,100%);padding:14px 18px;gap:8px}.sdnum{grid-template-columns:repeat(9,1fr)}.sdnum button{min-height:44px}}
 .nickcard .txt{font-size:18px;padding:12px 14px}
 .nickmsg{margin:0;min-height:1.3em;font:600 13px var(--f-body)}
 #micParent{z-index:120}#micAsk{z-index:110}
@@ -865,7 +869,7 @@ nav{gap:12px}
   <div class="toast" id="toast" role="status"></div>
   <div class="chat" id="chat"><div class="chatlog" id="chatLog" aria-live="polite"></div><input id="chatIn" maxlength="160" hidden placeholder="Сообщение — Enter отправить, Esc отмена" autocomplete="off" aria-label="Сообщение в чат"></div>
   <div class="mic" id="micHud" hidden></div>
-  <div class="hubhint" id="hubHint">Лобби · пройдите через ворота КПП, чтобы попасть на сервер<span class="nt"> · Enter — чат · M — микрофон · Esc — список серверов</span></div>
+  <div class="hubhint" id="hubHint">Лобби · квадраты слева — свой сервер, ворота справа — общие серверы<span class="nt"> · Enter — чат · M — микрофон · Esc — список серверов</span></div>
   <div class="arhud" id="arHud" hidden>
     <div class="arsc"><span class="t0"><i></i>Синие <b id="arS0">0</b></span><em>:</em><span class="t1"><b id="arS1">0</b> Оранжевые<i></i></span><small>до 10 очков · вы — <span id="arWho">синие</span><span id="arCodeT"></span></small></div>
     <div class="arside" id="arSide">
@@ -968,6 +972,16 @@ nav{gap:12px}
       <p class="nickmsg" id="vMsg" aria-live="polite"></p>
       <div class="row"><button class="btn primary" id="bVPost">Опубликовать</button><button class="btn" id="bVCancel">Отмена</button></div>
     </div>
+  </div>
+</div>
+<div class="nick" id="srvDlg" hidden role="dialog" aria-modal="true" aria-labelledby="sdTitle">
+  <div class="nickcard">
+    <h2 id="sdTitle">Настройка сервера</h2>
+    <label class="note" for="sdName">Название</label>
+    <input class="txt" id="sdName" maxlength="24" autocomplete="off" spellcheck="false">
+    <p class="note" id="sdText">Сколько игроков может быть на сервере вместе с вами?</p>
+    <div class="sdnum" id="sdNum" role="group" aria-labelledby="sdText"></div>
+    <div class="row"><button class="btn primary" id="bSdOk">Создать</button><button class="btn back" id="bSdNo">Отмена</button></div>
   </div>
 </div>
 <div class="nick" id="tutAsk" hidden role="dialog" aria-modal="true" aria-labelledby="taTitle">
@@ -1415,7 +1429,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-31a';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2026-12-31b';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -9745,7 +9759,8 @@ $('sLang').onchange = e => {
 // copy of the world in the room, so walls, resources and waves stay there even when nobody is playing.
 const NET_ROOT = 'robot-vs-people-v2/', WORLD_MAX = 16, FRIEND_MAX = 6, CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const RELAY_URLS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
-const NET = {on:false, room:'', label:'', max:WORLD_MAX, cs:null, seq:0, lost:false, myId:'', joinT:0, role:'', leader:'', host:false, guest:false, peer:false,
+const PAD_MAX = 10;      // the most a server from a square of the lobby can take
+const NET = {pad:-1, on:false, room:'', label:'', max:WORLD_MAX, cs:null, seq:0, lost:false, myId:'', joinT:0, role:'', leader:'', host:false, guest:false, peer:false,
   pres:new Map(), st:null, lastSnap:0, pT:0, sT:0, wT:0, stT:0, presT:0, wSig:-1, shots:[], fx:[], units:new Map(), status:'выкл', code:'', relayN:0, snapK:0, dcT:0};
 const PEERS = new Map();           // the other players: id -> their soldier (or robot) on our screen
 const PEER_RIGS = {};
@@ -9870,6 +9885,7 @@ const ROOM_SUBS = () => [T('pr/+'), T('st'), T('p/+'), T('s'), T('to/' + NET.myI
 async function netJoinRoom(room, label, max){
   if(NET.joining) return;
   if(NET.on) netQuiet();
+  if(!NET.creating) NET.pad = -1;
   const own = !!NET.ownWant; NET.joining = true; NET.paused = false; NET.status = 'подключаюсь…'; renderNetPanel(); netUpdateFlags();
   try { await loadMqtt(); } catch(e){ NET.joining = false; netFail('Не удалось загрузить сетевой модуль. Проверьте интернет.'); return; }
   NET.myId = rid(8); NET.seq = 0;
@@ -9882,7 +9898,7 @@ async function netJoinRoom(room, label, max){
         if(NET.on){
           if(NET.lost){ NET.lost = false; if(!NET.own){ NET.joinT = Date.now(); if(NET.role === 'host') becomeGuest(); NET.role = ''; } }   // we were cut off completely: queue up again as a newcomer
           c.subscribe(ROOM_SUBS(), {qos:0}); announce(); electLeader();
-        } else c.subscribe([T('pr/+'), T('st')], {qos:0});
+        } else c.subscribe([T('pr/+'), T('st')].concat(room[0] === 's' ? [T('meta')] : []), {qos:0});
       },
       () => { if(NET.on && !anyUp(NET.cs)){ NET.lost = true; NET.status = 'связь прервалась, переподключаюсь…'; netUpdateFlags(); } });
   } catch(e){ NET.joining = false; netFail('Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.'); return; }
@@ -9890,6 +9906,7 @@ async function netJoinRoom(room, label, max){
   const quit = () => { for(const c of cs) try { c.end(true); } catch(e){} NET.cs = null; NET.joining = false; };
   // look who is already in the room; the common world sends you on to the next one when it is full
   await new Promise(r => setTimeout(r, 2200));
+  if(room[0] === 's') max = NET.max;      // the server itself has told how many it takes
   if(/^(w|hub|aq)\d+$/.test(room) && livePlayers() >= max){
     const pre = room.replace(/\d+$/, ''), n = +room.slice(pre.length); quit();
     const next = pre === 'hub' ? 'Лобби ' + (n + 1) : pre === 'aq' ? 'Арена ' + (n + 1) : 'Мир ' + (n + 1);
@@ -9897,10 +9914,10 @@ async function netJoinRoom(room, label, max){
     else netFail('Все миры заполнены, попробуйте позже');
     return;
   }
-  if(!/^(w|hub|aq)\d+$/.test(room) && livePlayers() >= max){ quit(); netFail(`На сервере уже ${max} игроков`); return; }
+  if(!/^(w|hub|aq)\d+$/.test(room) && livePlayers() >= max){ quit(); netFail(`На сервере уже ${max} игроков`); if(room[0] === 's') enterHub(); return; }
   if(room.startsWith('r') && !NET.creating && livePlayers() === 0){ quit(); netFail(`Игра с кодом ${NET.code} не найдена. Проверьте код: друг должен держать игру открытой.`); return; }
   if(room.startsWith('o') && !own && ![...NET.pres.values()].some(p => p.t === 1)){ quit(); netFail('Друг уже вийшов зі своєї гри'); return; }
-  if(room.startsWith('s') && NET.creating) pub('meta', JSON.stringify({n:label, h:Date.now()}), true);
+  if(room.startsWith('s') && NET.creating) pub('meta', srvMeta(), true);
   NET.creating = false;
   // our own world gives way to the room's world
   NET.own = own; OWN.gone = false; if(!own) resetForRoom();
@@ -9910,13 +9927,18 @@ async function netJoinRoom(room, label, max){
   announce();
   electLeader();
   if(own){ sfx('ui'); return; }
+  // several came in at the same moment and it is too many: the last ones go back to the lobby
+  if(room[0] === 's') setTimeout(() => { if(!NET.on || NET.room !== room || NET.role === 'host') return; const now = Date.now();
+    const l = [...NET.pres].filter(([, p]) => now - p.h < 180000).sort(([a, p], [b, q]) => p.t - q.t || (a < b ? -1 : 1)); if(l.findIndex(([id]) => id === NET.myId) >= NET.max){ toast('Этот сервер полон', true); enterHub(); } }, 2500);
   if(state !== 'play' && !NET.paused) startPlay();     // not if the player opened the menu while we were connecting (to leave, say)
   sfx('ui');
-  if(NET.hub){ banner('Лобби', 'Пройдите через ворота КПП, чтобы попасть на сервер'); chatLine('', `Вы в лобби. ${TOUCH ? '💬 — чат, 🎤 — микрофон' : 'Enter — чат, M — микрофон, Esc — список серверов'}.`); }
+  if(NET.hub){ banner('Лобби', 'Квадраты слева — свой сервер, ворота справа — общие'); chatLine('', `Вы в лобби. ${TOUCH ? '💬 — чат, 🎤 — микрофон' : 'Enter — чат, M — микрофон, Esc — список серверов'}.`); }
   else { toast(`Вы на сервере: ${label}`); chatLine('', `Вы на сервере «${label}». Enter — написать в чат${TOUCH ? ', 🎤 — микрофон' : ', M — включить микрофон'}. Esc → «В лобби» — вернуться в лобби.`); }
 }
+const srvMeta = () => JSON.stringify({n:NET.label, h:Date.now(), m:NET.max, q:NET.pad});
+const srvLimit = m => clamp(Math.round(+m) || WORLD_MAX, 2, WORLD_MAX), padNo = q => Number.isInteger(q) && q >= 0 && q < 6 ? q : -1;
 function announce(){ pub('pr/' + NET.myId, JSON.stringify({n:myName(), t:NET.joinT, h:Date.now(), d:DEV}), true); NET.presT = 60;
-  if(NET.room.startsWith('s') && NET.role === 'host') pub('meta', JSON.stringify({n:NET.label, h:Date.now()}), true); }
+  if(NET.room.startsWith('s') && NET.role === 'host') pub('meta', srvMeta(), true); }
 function livePlayers(){ const now = Date.now(); let n = 0; for(const p of NET.pres.values()) if(now - p.h < 180000) n++; return n; }
 function resetForRoom(){
   P.repair = null; droneHome(); if(PILOT) pilotOut(false);
@@ -9974,7 +9996,7 @@ function becomeHost(){
     updateCount();
   }
   NET.wSig = -1; NET.stT = 2;
-  if(NET.room.startsWith('s')) pub('meta', JSON.stringify({n:NET.label, h:Date.now()}), true);
+  if(NET.room.startsWith('s')) pub('meta', srvMeta(), true);
 }
 function becomeGuest(){
   if(NET.hub){ NET.role = 'guest'; return; }
@@ -10038,6 +10060,7 @@ function netOnRaw(topic, text, c){
     if(NET.on){ if(fresh && id !== NET.myId){ chatLine('', `${pName(id)} зашёл на сервер`); sfx('ui'); if(NET.role === 'host') NET.wSig = -1; } electLeader(); }
     return;
   }
+  if(box === 'meta'){ if(text && !NET.creating && NET.role !== 'host') try { const m = JSON.parse(text); if(m.m){ NET.max = srvLimit(m.m); NET.pad = padNo(m.q); } } catch(e){} return; }
   if(box === 'st'){ if(text) try { NET.st = JSON.parse(text); } catch(e){} return; }
   netOnLine(box, text);
 }
@@ -10851,7 +10874,7 @@ function lobbyRaw(topic, text, c){
     else { try { const p = JSON.parse(text); m.set(id, {n:String(p.n || 'Игрок').slice(0, 18), h:+p.h || 0, d:typeof p.d === 'string' ? p.d : '', b:new Set([...(old ? old.b : []), c.bi])}); } catch(e){} }
     return;
   }
-  if(kind === 'meta'){ if(!text) LOBBY.meta.delete(room); else try { const p = JSON.parse(text); LOBBY.meta.set(room, {n:String(p.n || 'Сервер').slice(0, 24), h:+p.h || 0}); } catch(e){} return; }
+  if(kind === 'meta'){ if(!text) LOBBY.meta.delete(room); else try { const p = JSON.parse(text); LOBBY.meta.set(room, {n:String(p.n || 'Сервер').slice(0, 24), h:+p.h || 0, m:srvLimit(p.m), q:padNo(p.q)}); } catch(e){} return; }
   if(room === 'lobby' && kind === 'c'){
     let m; try { m = JSON.parse(text); } catch(e){ return; }
     if(m.i === LOBBY.myId || !firstTime(m)) return;
@@ -10884,22 +10907,22 @@ function renderLobby(){
   for(let k = 1; k <= top; k++){ const r = 'w' + k, l = liveIn(r); if(k === 1 || l.n) list.push({room:r, name:'Мир ' + k, sub:'общая карта', ...l}); }
   // one more empty world is always there for whoever wants a fresh map
   if(liveIn('w' + top).n) list.push({room:'w' + (top + 1), name:'Мир ' + (top + 1), sub:'общая карта · пусто', n:0, names:[]});
-  for(const [room, m] of LOBBY.meta){ if(!/^s[A-Z0-9]{5}$/.test(room)) continue; const l = liveIn(room); if(!l.n && now - m.h > 3*86400000) continue; list.push({room, name:m.n, sub:'сервер игрока', ...l}); }
+  for(const [room, m] of LOBBY.meta){ if(!/^s[A-Z0-9]{5}$/.test(room)) continue; const l = liveIn(room); if(!l.n && now - m.h > 3*86400000) continue; list.push({room, max:m.m, name:m.n, sub:'сервер игрока', ...l}); }
   list.sort((a, b) => (b.n > 0) - (a.n > 0) || (a.room[0] === 'w' ? 0 : 1) - (b.room[0] === 'w' ? 0 : 1) || b.n - a.n);
   const box = $('lobbyList'); box.textContent = '';
   let total = 0;
   for(const r of list){
     total += r.n;
-    const full = r.n >= WORLD_MAX, el = document.createElement('button');
+    const cap = r.max || WORLD_MAX, full = r.n >= cap, el = document.createElement('button');
     el.className = 'srv' + (full ? ' full' : '') + (r.n ? ' live' : '');
     const info = document.createElement('div'), nm = document.createElement('b'), sm = document.createElement('small'), dot = document.createElement('i');
     dot.className = 'dot'; nm.append(dot, document.createTextNode(r.name));
     sm.textContent = r.names.length ? r.names.slice(0, 6).join(', ') + (r.names.length > 6 ? '…' : '') : r.sub;
     info.append(nm, sm);
-    const cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = `${r.n}/${WORLD_MAX}`;
+    const cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = `${r.n}/${cap}`;
     const go = document.createElement('span'); go.className = 'go'; go.textContent = full ? 'полон' : 'Войти';
     el.append(info, cnt, go);
-    if(!full) el.onclick = () => { sfx('ui'); goRoom(r.room, r.name); };
+    if(!full) el.onclick = () => { sfx('ui'); goRoom(r.room, r.name, cap); };
     box.appendChild(el);
   }
   // everyone who is playing now, and where: «К нему» takes you to the same server
@@ -10925,18 +10948,19 @@ function renderLobby(){
   $('lobbyStat').textContent = LOBBY.cs ? `играют: ${total}` : 'подключаюсь…';
   $('lobbyOnline').textContent = LOBBY.cs ? `в лобби: ${Math.max(1, ol.n)}` : '';
 }
-function netMakeServer(){
-  const name = $('srvName').value.replace(/\s+/g, ' ').trim().slice(0, 24) || ('Сервер ' + myName());
+function netMakeServer(name = $('srvName').value, max = WORLD_MAX, pad = -1){
+  if(NET.joining) return;
+  name = name.replace(/\s+/g, ' ').trim().slice(0, 24) || ('Сервер ' + myName()).slice(0, 24);
   const code = rid(5);
-  NET.code = code; NET.creating = true; NET.metaName = name;
-  NET.hub = false; setHubLook(false); lobbyClose(); netJoinRoom('s' + code, name, WORLD_MAX);
+  NET.code = code; NET.creating = true; NET.metaName = name; NET.pad = pad;
+  NET.hub = false; setHubLook(false); lobbyClose(); netJoinRoom('s' + code, name, max);
 }
 
 // ---------- the 3D lobby: a military camp far north of the base ----------
 // A walled compound with a parade ground: players meet by the flagpole, talk (chat and microphone) and go through
 // the armoured checkpoint gates into the servers.
 const HUB_N0 = scene.children.length;
-const HUB = {x:0, z:-1000, r:22, portals:[], flag:null, flagBase:null, radar:null, signT:0, lastGo:0, look:false};
+const HUB = {x:0, z:-1000, r:22, portals:[], pads:[], padIn:-1, flag:null, flagBase:null, radar:null, signT:0, lastGo:0, look:false};
 {
   const X = HUB.x, Z = HUB.z, H = 25;            // the compound is 50 × 50 m
   slab(440, 440, X, Z, texMat(TEX.sand, 110, 110), 0.015);
@@ -10986,7 +11010,7 @@ const HUB = {x:0, z:-1000, r:22, portals:[], flag:null, flagBase:null, radar:nul
     const top = mesh(new THREE.PlaneGeometry(2.9, 1.7), new THREE.MeshStandardMaterial({map:mapT, roughness:.85}), X + 7, .91, Z + 3, {shadow:false}); top.rotation.x = -HALF_PI; }
   for(const [x, z] of [[-7, 2], [-8.2, 3.4], [-6.8, 4.6], [10.5, 1.5], [10.5, 4.5], [-15, 12], [-16.2, 12], [15.5, 12.5], [16, 11.2]]) box(1.1, .9, 1.1, MAT.crate, X + x, 0, Z + z).geometry = crateGeo(1.1, .9, 1.1);
   // tents along the sides, a parked truck, floodlights on poles
-  for(const [x, z, r] of [[-19, -6, HALF_PI], [-19, 4, HALF_PI], [19, -6, -HALF_PI], [19, 4, -HALF_PI]]){
+  for(const [x, z, r] of [[-19, -6, HALF_PI], [-19, 4, HALF_PI]]){
     tent(X + x, Z + z, r);
   }
   addVehicle('truck', X - 12, Z + 18, .1);
@@ -11007,7 +11031,7 @@ const HUB = {x:0, z:-1000, r:22, portals:[], flag:null, flagBase:null, radar:nul
   // the checkpoint gates: armoured doors in a concrete frame, a coloured screen and a sign with the server
   const frameM = texMat(TEX.concrete, 1, 2, {color:0x9a978b}), hz = texMat(TEX.hazard, 3, 1), cols = [0x7dff6a, 0xffd15a, 0x5ad1ff, 0xff8a5a, 0x5affd8, 0xc0b0ff, 0xff5a5a];
   for(let k = 0; k < 7; k++){
-    const a = -Math.PI/2 + (k - 3)*0.36, x = X + Math.cos(a)*(HUB.r - 5), z = Z + Math.sin(a)*(HUB.r - 5), face = Math.atan2(X - x, Z - z);
+    const a = -1.45 + k*.34, x = X + Math.cos(a)*(HUB.r - 5), z = Z + Math.sin(a)*(HUB.r - 5), face = Math.atan2(X - x, Z - z);
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = face; scene.add(g);
     for(const sx of [-1, 1]){ mesh(new THREE.BoxGeometry(.7, 4.4, .9), frameM, sx*1.8, 2.2, 0, {parent:g}); mesh(new THREE.PlaneGeometry(.7, 4.2), hz, sx*1.8, 2.1, .46, {parent:g, shadow:false}); }
     mesh(new THREE.BoxGeometry(4.3, .8, 1), frameM, 0, 4.6, 0, {parent:g}); mesh(new THREE.PlaneGeometry(4.3, .5), hz, 0, 4.6, .51, {parent:g, shadow:false});
@@ -11020,6 +11044,17 @@ const HUB = {x:0, z:-1000, r:22, portals:[], flag:null, flagBase:null, radar:nul
     sign.scale.set(4.4, 2.2, 1); sign.position.set(x, 6.4, z); scene.add(sign);
     for(const sx of [-1, 1]){ const px = x + Math.cos(face)*sx*1.8, pz = z - Math.sin(face)*sx*1.8; addCol(px - .5, px + .5, 0, 4.4, pz - .5, pz + .5); }
     HUB.portals.push({g, glow, sign, c, tex, x, z, face, col:cols[k], what:null, key:''});
+  }
+  // the squares on the ground: step on a free one and set up a server of your own; a taken one leads to its owner's server
+  const mark = canvasTex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.38)'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineWidth = 22; g.strokeRect(11, 11, w - 22, h - 22);
+    g.lineWidth = 10; g.setLineDash([26, 18]); g.strokeRect(42, 42, w - 84, h - 84); });
+  for(let k = 0; k < 6; k++){
+    const x = X + (k % 2 ? -13 : -8), z = Z - 13 + (k >> 1)*5.6, m = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), new THREE.MeshBasicMaterial({map:mark, color:0xffd15a, transparent:true, depthWrite:false}));
+    m.rotation.x = -HALF_PI; m.position.set(x, .05, z); scene.add(m);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.55, 1.1, 4, 1, true).rotateY(Math.PI/4), new THREE.MeshBasicMaterial({color:0xffd15a, transparent:true, opacity:.16, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide})); wall.position.set(x, .6, z); scene.add(wall);
+    const c = document.createElement('canvas'); c.width = 512; c.height = 256; const tex = new THREE.CanvasTexture(c), sign = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthWrite:false}));
+    sign.scale.set(3.4, 1.7, 1); sign.position.set(x, k % 2 ? 5.3 : 3.4, z); scene.add(sign);
+    HUB.pads.push({m, wall, sign, c, tex, x, z, col:0xffd15a, what:null, key:''});
   }
 }
 {
@@ -11071,7 +11106,7 @@ function drawBoard(){
   names.slice(0, 7).forEach((n, i) => g.fillText('• ' + n, 26, 100 + i*34, w/2 - 30));
   if(names.length > 7) g.fillText(tr(`и ещё ${names.length - 7}`), 26, 100 + 7*34);
   g.fillStyle = '#5a5546'; g.font = '500 23px "Golos Text", system-ui, sans-serif';
-  ['Светящиеся ворота — серверы:', 'пройдите, чтобы войти.', 'Красные ворота сзади —', 'выход в одиночную игру.', 'Esc → «Выйти» — в меню.', 'Y — карточка игрока', 'C — сказать голосом']
+  ['Квадраты — свой сервер', 'или сервер игрока.', 'Ворота — общие серверы.', 'Красные ворота сзади —', 'выход в одиночную игру.', 'Y — карточка игрока', 'C — сказать голосом']
     .forEach((t, i) => g.fillText(tr(t), w/2 + 10, 100 + i*36, w/2 - 26));
   B.tex.needsUpdate = true;
 }
@@ -11127,21 +11162,55 @@ function hubQuick(){
   return 'w1';
 }
 // what every portal leads to: every gate is open and each leads to its own server, never two to the same one.
-// Servers with people on them come first (busiest first: player servers and shared worlds alike), the rest of the gates
-// lead to the shared worlds in order (Мир 1, Мир 2, …), so all seven are always lit
+// Worlds with people in them come first (busiest first), the rest follow in order (Мир 1, Мир 2, …), so all seven are always lit.
+// The players' own servers stand on the squares across the camp (see hubPads)
 function hubPortals(){
   const N = HUB.portals.length || 7, seen = new Set(), live = [];
   let top = 1;
   for(const room of LOBBY.rooms.keys()) if(/^w\d+$/.test(room)) top = Math.max(top, +room.slice(1));
   for(let k = 1; k <= top; k++){ const r = 'w' + k, l = liveIn(r); if(l.n) live.push({kind:'room', room:r, name:'Мир ' + k, sub:'общая карта', ...l}); }
-  for(const [room, m] of LOBBY.meta){ if(!/^s[A-Z0-9]{5}$/.test(room)) continue; const l = liveIn(room); if(!l.n && Date.now() - m.h > 3*86400000) continue; live.push({kind:'room', room, name:m.n, sub:'сервер игрока', ...l}); }
   live.sort((a, b) => b.n - a.n || (a.room < b.room ? -1 : 1));
   const list = [];
   for(const w of live){ if(list.length >= N) break; if(seen.has(w.room)) continue; seen.add(w.room); list.push(w); }
   for(let k = 1; list.length < N; k++){ const r = 'w' + k; if(seen.has(r)) continue; seen.add(r); list.push({kind:'room', room:r, name:'Мир ' + k, sub:'общая карта · свободно', ...liveIn(r)}); }
   return list;
 }
-function hubSpawn(){ P.pos.set(HUB.x + rr(-3, 3), 0, HUB.z + 11 + rr(-1, 1)); P.vel.set(0, 0, 0); P.face = Math.PI; yaw = 0; pitch = 0.25; heroGroup.position.copy(P.pos); }
+// what stands on every square: the servers with people on them, each on the square it was made on. Two on one square, or a server made
+// in the menu: it takes a free one from the end, but two squares always stay free for new servers
+function hubPads(){
+  const N = HUB.pads.length, out = Array(N).fill(null), rest = [];
+  const live = [...LOBBY.meta].filter(([room]) => /^s[A-Z0-9]{5}$/.test(room)).map(([room, m]) => ({room, name:m.n, max:m.m, q:m.q, ...liveIn(room)})).filter(w => w.n).sort((a, b) => a.room < b.room ? -1 : 1);
+  for(const w of live) if(w.q >= 0 && !out[w.q]) out[w.q] = w; else rest.push(w);
+  for(const w of rest){ if(out.filter(x => !x).length <= 2) break; out[out.lastIndexOf(null)] = w; }
+  return out;
+}
+function padSigns(){
+  const list = hubPads();
+  HUB.pads.forEach((p, i) => {
+    const w = p.what = list[i], full = w && w.n >= w.max, key = w ? [w.name, w.n, w.max, w.names.join()].join('|') : '-'; if(key === p.key) return; p.key = key;
+    p.col = !w ? 0xffd15a : full ? 0xff5a4a : 0x7dff6a; p.m.material.color.setHex(p.col); p.wall.material.color.setHex(p.col);
+    if(!w) drawSign(p, 'Свой сервер', 'создать', 'встаньте на квадрат'); else drawSign(p, w.name, `${w.n}/${w.max} игроков`, full ? 'мест нет' : w.names.slice(0, 4).join(', '));
+  });
+}
+function padStep(){
+  let at = -1; HUB.pads.forEach((p, i) => { if(Math.abs(P.pos.x - p.x) < 1.7 && Math.abs(P.pos.z - p.z) < 1.7 && P.pos.y < 1) at = i; });
+  if(at === HUB.padIn) return; HUB.padIn = at; if(at < 0) return;       // only the step onto the square counts
+  const w = HUB.pads[at].what;
+  if(!w){ sfx('ui'); srvDlgOpen(at); } else if(w.n >= w.max){ toast('Этот сервер полон', true); sfx('err'); } else { HUB.lastGo = performance.now(); sfx('ui'); goRoom(w.room, w.name, w.max); }
+}
+// ---------- the settings of a new server: its name and how many players it takes ----------
+const SRVD = {pad:-1, max:clamp(store.get('forpost.srvMax') | 0 || 4, 2, PAD_MAX)};
+function srvDlgOpen(pad){
+  SRVD.pad = pad; openMenu(); $('srvDlg').hidden = false; $('sdName').value = ('Сервер ' + myName()).slice(0, 24);
+  const box = $('sdNum'); if(!box.children.length) for(let n = 2; n <= PAD_MAX; n++){ const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { SRVD.max = n; store.set('forpost.srvMax', n); sfx('ui'); srvDlgNum(); }; box.append(b); }
+  srvDlgNum(); box.children[SRVD.max - 2].focus();
+}
+function srvDlgNum(){ [...$('sdNum').children].forEach((b, i) => b.setAttribute('aria-pressed', i + 2 === SRVD.max)); }
+function srvDlgOk(){ if($('srvDlg').hidden) return; sfx('ui'); $('srvDlg').hidden = true; netMakeServer($('sdName').value, SRVD.max, SRVD.pad); startPlay(); }
+function srvDlgNo(){ sfx('ui'); $('srvDlg').hidden = true; startPlay(); }
+$('bSdOk').onclick = srvDlgOk; $('bSdNo').onclick = srvDlgNo;
+$('srvDlg').addEventListener('keydown', e => { e.stopPropagation(); if(e.key === 'Escape'){ e.preventDefault(); srvDlgNo(); } else if(e.key === 'Enter' && e.target.id === 'sdName') srvDlgOk(); });
+function hubSpawn(){ HUB.padIn = -1; HUB.signT = 0; P.pos.set(HUB.x + rr(-3, 3), 0, HUB.z + 11 + rr(-1, 1)); P.vel.set(0, 0, 0); P.face = Math.PI; yaw = 0; pitch = 0.25; heroGroup.position.copy(P.pos); }
 function setHubLook(on){
   if(HUB.look === on) return; HUB.look = on;
   for(const o of HUB_INST) o.visible = on; for(const o of BASE_INST) o.visible = !on;
@@ -11170,9 +11239,10 @@ function updateHub(dt){
   HUB.flag.attributes.position.needsUpdate = true; HUB.flag.computeVertexNormals();
   HUB.radar.rotation.y += dt*0.8;
   for(const p of HUB.portals) p.glow.material.opacity = p.what ? .32 + .12*Math.sin(time*2.5 + p.x) : .06;
+  for(const p of HUB.pads) p.wall.material.opacity = .13 + .07*Math.sin(time*2.5 + p.x + p.z);
   HUB.signT -= dt;
   if(HUB.signT <= 0){
-    HUB.signT = 1.5;
+    HUB.signT = 1.5; padSigns();
     const list = hubPortals();
     HUB.portals.forEach((p, i) => {
       const w = list[i]; p.what = w;
@@ -11185,6 +11255,7 @@ function updateHub(dt){
   }
   // walking through a glowing door takes you in
   if(state !== 'play' || P.dead > 0 || performance.now() - HUB.lastGo < 4000) return;
+  padStep(); if(state !== 'play' || !NET.hub) return;
   for(const p of HUB.portals){
     if(!p.what) continue;
     const dx = P.pos.x - p.x, dz = P.pos.z - p.z, lx = dx*Math.cos(p.face) - dz*Math.sin(p.face), lz = dx*Math.sin(p.face) + dz*Math.cos(p.face);
@@ -11247,7 +11318,7 @@ function renderNetPanel(){
   $('netTitle').textContent = NET.on && !NET.hub ? NET.label : 'Лобби';
   document.querySelector('.card').classList.toggle('wide', !$('pNet').hidden && (!NET.on || NET.hub));
   $('netText').textContent = NET.joining ? 'Подключаюсь к серверу…'
-    : NET.hub ? 'Вы в 3D-лобби — военном лагере. Ворота КПП ведут на серверы — или выберите сервер здесь. Ниже — кто сейчас играет: «К нему» перенесёт вас на тот же сервер.'
+    : NET.hub ? 'Вы в 3D-лобби — военном лагере. Встаньте на жёлтый квадрат, чтобы создать свой сервер; ворота КПП ведут на общие. Или выберите сервер здесь. Ниже — кто сейчас играет: «К нему» перенесёт вас на тот же сервер.'
     : !NET.on ? 'Выберите сервер или нажмите «Быстрая игра». Игроки со всего мира, с любых устройств, до 16 человек на карте. Можно создать свой сервер — он появится в списке у всех.'
     : NET.room.startsWith('s') ? `Вы на сервере «${NET.label}». Он виден в лобби у всех игроков. Стены и волны сохраняются. Enter — чат, M — микрофон.`
     : priv ? 'Скажите друзьям этот код: они вводят его в этом же меню на своих устройствах. Или отправьте ссылку. Enter — чат, M — включить / выключить микрофон, C (держать) — говорить, пока держите.'
@@ -13700,7 +13771,7 @@ if(!store.get('forpost.bint0')){ store.set('forpost.bint0', 1); ECO.food.bint = 
 const PAD = {on:false, b:[], axT:0, id:''};
 const PAD_KEY = {2:'KeyE', 3:'KeyR', 1:'KeyB', 8:'KeyT', 11:'KeyV', 12:'KeyJ', 13:'KeyG', 14:'KeyF', 15:'KeyX'};     // □ E, △ R, ○ build, the cross: bandage, order, repair, take apart
 function padMenu(dx, dy, ok, back){
-  const root = !$('menu').hidden ? $('menu') : document.body, vis = e => e.getClientRects().length && !e.disabled && getComputedStyle(e).visibility !== 'hidden', all = [...root.querySelectorAll('button,input,select,a[href]')].filter(vis); if(!all.length) return;
+  const root = !$('srvDlg').hidden ? $('srvDlg') : !$('menu').hidden ? $('menu') : document.body, vis = e => e.getClientRects().length && !e.disabled && getComputedStyle(e).visibility !== 'hidden', all = [...root.querySelectorAll('button,input,select,a[href]')].filter(vis); if(!all.length) return;
   let cur_ = document.activeElement; if(!all.includes(cur_)) cur_ = null;
   if(back){ const b = all.find(e => e.classList.contains('back')); if(b) b.click(); return; }
   if(ok){ if(cur_) cur_.click(); return; }
@@ -13726,7 +13797,7 @@ function padTick(dt){
       if(hit(9)) openMenu();
     } else {
       padOff(); PAD.axT -= dt; let dx = (hit(15) ? 1 : 0) - (hit(14) ? 1 : 0), dy = (hit(13) ? 1 : 0) - (hit(12) ? 1 : 0); if(!dx && !dy && PAD.axT <= 0 && Math.hypot(lx, ly) > .5){ PAD.axT = .22; Math.abs(lx) > Math.abs(ly) ? dx = Math.sign(lx) : dy = Math.sign(ly); }
-      if(INTRO.on){ if(hit(0) || hit(9)) INTRO.stop(); } else if(hit(9) && started && !$('menu').hidden) startPlay(); else padMenu(dx, dy, hit(0), hit(1));
+      if(INTRO.on){ if(hit(0) || hit(9)) INTRO.stop(); } else if(hit(9) && !$('srvDlg').hidden) srvDlgOk(); else if(hit(9) && started && !$('menu').hidden) startPlay(); else padMenu(dx, dy, hit(0), hit(1));
     }
   }
   PAD.b = now;
