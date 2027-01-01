@@ -1434,7 +1434,7 @@ nav{gap:12px}
 <script>
 'use strict';
 I18N.loaded(); I18N.start();
-const VERSION = '2026-12-31c';     // must match version.json: when the site has a newer one, the game offers to update
+const VERSION = '2027-01-01a';     // must match version.json: when the site has a newer one, the game offers to update
 // the old LAN link (http://192.168…) has no secure context, so friends and encryption cannot work there: go to the site
 if(location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) location.replace('https://kirspeek.github.io/robot/' + location.search);
 const $ = id => document.getElementById(id);
@@ -1461,8 +1461,8 @@ const WEAK = (() => { try {
   const mem = navigator.deviceMemory || 8, cores = navigator.hardwareConcurrency || 8;
   let gpu = ''; const gl = document.createElement('canvas').getContext('webgl');
   if(gl){ const e = gl.getExtension('WEBGL_debug_renderer_info'); if(e) gpu = String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL) || ''); const l = gl.getExtension('WEBGL_lose_context'); if(l) l.loseContext(); }
-  const oldGpu = /Mali-(4\d\d|T6|T7|T8|G31|G51|G52)|Adreno \(TM\) ([2-4]\d\d|50\d|51\d|52\d|60\d)|PowerVR (SGX|Rogue G)|SwiftShader|llvmpipe|Intel.*HD Graphics [2-5]\d\d0?\b/i.test(gpu);
-  return oldGpu || (TOUCH && (mem <= 3 || cores <= 4));
+  const oldGpu = /Mali-(4\d\d|T6|T7|T8|G31|G51|G52)|Adreno \(TM\) ([2-4]\d\d|50\d|51\d|52\d|60\d|61[0-3])|PowerVR|SwiftShader|llvmpipe|Intel.*HD Graphics [2-5]\d\d0?\b/i.test(gpu);
+  return oldGpu || (TOUCH && (mem <= 3 || cores <= 4 || (mem <= 4 && /Mali-G57|Adreno \(TM\) 61\d/.test(gpu))));
 } catch(e){ return false; } })();
 const Q_REC = WEAK ? 'potato' : TOUCH ? 'mid' : 'high';
 const store = {
@@ -1626,9 +1626,46 @@ THREE.ShaderChunk.emissivemap_fragment = `
 }
 #endif
 ` + THREE.ShaderChunk.emissivemap_fragment;
+// the lightest graphics: the same snow from a small ready picture of drifts instead of eight sines on every point, and nothing of it at
+// all on walls and undersides; the sun's glint only on what really shines
+const SNOW_TEX = {value:null};
+if(S.lite){
+  const N = 128, d = new Uint8Array(N*N*4), W = Math.PI*2/N; for(let j = 0; j < N; j++) for(let i = 0; i < N; i++){ const x = i*W, y = j*W, k = (j*N + i)*4, v = Math.sin;
+    d[k] = 255*(.5 + .25*(v(x + 1.7*v(y)) + v(y + 1.3*v(x)))); d[k + 1] = 255*(.5 + .25*(v(5*x + 1.9*v(3*y)) + v(6*y + 1.6*v(4*x)))); d[k + 3] = 255; }
+  const t = SNOW_TEX.value = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  const a = THREE.ShaderChunk.emissivemap_fragment, tail = a.slice(a.lastIndexOf('#endif\n') + 7);
+  THREE.ShaderChunk.emissivemap_fragment = `
+#if defined( PHONG ) && !defined( NOSNOW )
+{
+  vec3 snN = inverseTransformDirection( normal, viewMatrix );
+  if( snN.y > 0.5 ){
+    vec3 snP = vDigW; vec2 snT = texture2D( uSnowT, snP.xz * 0.0333 ).rg;
+    float snK = smoothstep( 0.5, 0.82, snN.y ) * clamp( 0.72 + 0.3 * snT.r + 0.12 * snT.g, 0.0, 0.97 );
+    #ifdef SNOWAMT
+    snK *= uSnowAmt;
+    #endif
+    vec2 rUv = ( snP.xz - uRoofB.xy ) * uRoofB.zw;
+    if( rUv.x > 0.0 && rUv.x < 1.0 && rUv.y > 0.0 && rUv.y < 1.0 && snP.y < texture2D( uRoof, rUv ).r * 31.875 - 0.12 ) snK = 0.0;
+    vec2 pa = ( snP.xz - uPrN.xy ) * uPrN.z, pe = min( pa, 1.0 - pa );
+    if( uPrN.z > 0.0 && min( pe.x, pe.y ) > 0.01 ){
+      vec4 pt = texture2D( uPrint, vec2( pa.x * 0.666667, pa.y ) );
+      snK *= 1.0 - smoothstep( 0.35, 0.65, pt.r ) * ( 1.0 - smoothstep( 0.25, 0.4, abs( pt.g / max( pt.r, 0.02 ) * 16.0 - 1.0 - snP.y ) ) ) * smoothstep( 0.01, 0.06, min( pe.x, pe.y ) );
+    }
+    vec3 snC = vec3( 0.63, 0.67, 0.73 ) * ( 0.88 + 0.07 * snT.g + 0.09 * snT.r );
+    snC = mix( snC, vec3( 0.40, 0.39, 0.31 ) * ( 0.85 + 0.25 * snT.g ), uWorld.x );
+    snK *= 1.0 - 0.7 * uWorld.x;
+    snC = mix( snC, vec3( 0.12, 0.10, 0.09 ) * ( 0.8 + 0.4 * snT.g ), uWorld.y );
+    diffuseColor.rgb = mix( diffuseColor.rgb, snC, snK );
+    if( uWorld.y > 0.0 ) totalEmissiveRadiance += vec3( 1.0, 0.32, 0.04 ) * ( 1.0 - smoothstep( 0.0, 0.04, abs( snT.r - 0.5 ) ) ) * snK * uWorld.y * ( 0.75 + 0.25 * sin( uWorld.z * 1.5 + snT.g * 5.0 ) );
+  }
+}
+#endif
+` + tail;
+  const C = THREE.ShaderChunk, sp = 'reflectedLight.directSpecular += irradiance * BRDF_Specular_BlinnPhong('; if(C.lights_phong_pars_fragment.includes(sp)) C.lights_phong_pars_fragment = C.lights_phong_pars_fragment.replace(sp, 'if( material.specularColor.r > 0.1 && dotNL > 0.0 ) ' + sp); else console.warn('shader part not found', 'phong');
+}
 // things that move (vehicles, items) get their own copies of their materials with an amount of snow the code can turn down:
 // when the snow flies off them, the white on top goes too, and it settles back slowly
-THREE.ShaderChunk.emissivemap_pars_fragment = 'uniform sampler2D uPrint; uniform vec3 uPrN; uniform vec3 uPrF; uniform vec2 uPrS; uniform sampler2D uRoof; uniform vec4 uRoofB; uniform vec3 uWorld; uniform float uEnvN;\n' + THREE.ShaderChunk.emissivemap_pars_fragment;
+THREE.ShaderChunk.emissivemap_pars_fragment = (S.lite ? 'uniform sampler2D uSnowT; ' : '') + 'uniform sampler2D uPrint; uniform vec3 uPrN; uniform vec3 uPrF; uniform vec2 uPrS; uniform sampler2D uRoof; uniform vec4 uRoofB; uniform vec3 uWorld; uniform float uEnvN;\n' + THREE.ShaderChunk.emissivemap_pars_fragment;
 // at night the light reflected from the (daytime) sky picture goes dark too
 THREE.ShaderChunk.lights_fragment_maps += '\n#if defined( USE_ENVMAP ) && defined( STANDARD )\n\tiblIrradiance *= 1.0 - uEnvN; radiance *= 1.0 - uEnvN;\n#endif\n';
 // ---------- the roof map: for every half metre of the world, the top of the highest roof, ceiling or raised floor over it ----------
@@ -1641,7 +1678,7 @@ const ROOF_U = {tex:{value:null}, b:{value:new THREE.Vector4(0, 0, 0, 0)}};
 const WORLD_U = {value:new THREE.Vector3(0, 0, 0)};
 // the footprint map (made by PRINTS): the texture, then x0, z0, 1/size of its close and its far square, and the way to the sun
 const PRINT_U = {tex:{value:null}, n:{value:new THREE.Vector3()}, f:{value:new THREE.Vector3()}, s:{value:new THREE.Vector2()}};
-const printU = sh => { const u = sh.uniforms; u.uPrint = PRINT_U.tex; u.uPrN = PRINT_U.n; u.uPrF = PRINT_U.f; u.uPrS = PRINT_U.s; };
+const printU = sh => { const u = sh.uniforms; u.uPrint = PRINT_U.tex; u.uPrN = PRINT_U.n; u.uPrF = PRINT_U.f; u.uPrS = PRINT_U.s; if(SNOW_TEX.value) u.uSnowT = SNOW_TEX; };
 const DN_ENV = {value:0};     // how much of the sky's reflected light night takes away (see dnTick)
 THREE.Material.prototype.onBeforeCompile = function(sh){ printU(sh); sh.uniforms.uEnvN = DN_ENV; sh.uniforms.uRoof = ROOF_U.tex; sh.uniforms.uRoofB = ROOF_U.b; sh.uniforms.uWorld = WORLD_U; };
 function roofAt(x, z){
@@ -1695,6 +1732,18 @@ THREE.ShaderChunk.aomap_fragment = `#ifndef NODIG
   if( dgUv.x > 0.0 && dgUv.x < 1.0 && dgUv.y > 0.0 && dgUv.y < 1.0 && vDigW.y > -0.06 && vDigW.y < 0.09 && dgFlat && max( texture2D( uDig, dgUv ).r, max( texture2D( uDig, dgUv + dgE ).r, texture2D( uDig, dgUv - dgE ).r ) ) > 0.01 ) discard; }     // the two at the pixel's edges: no thin snow lines along the rim
 #endif
 ` + THREE.ShaderChunk.aomap_fragment;
+// the lightest graphics look for holes only in what can lie over one (see digMark), and only when there are any: a surface that may be cut
+// away costs a phone much more than one that never is
+if(S.lite) THREE.ShaderChunk.aomap_fragment = THREE.ShaderChunk.aomap_fragment.replace('#ifndef NODIG\n{', '#if defined( DIGON ) && !defined( NODIG )\nif( uDigB.z > 0.0 && vDigW.y > -0.06 && vDigW.y < 0.09 ){');
+function digMark(){
+  if(!S.lite) return; const v = new THREE.Vector3(), b = new THREE.Box3(), nm = new THREE.Matrix3(), done = new Set(); scene.updateMatrixWorld(true);
+  scene.traverse(o => {
+    if(!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.geometry.attributes.normal) return; const ms = [].concat(o.material).filter(m => m.isLiteStd && !('NODIG' in (m.defines || {})) && !done.has(m)); if(!ms.length) return;
+    const g = o.geometry, pa = g.attributes.position, na = g.attributes.normal; if(!g.boundingBox) g.computeBoundingBox(); b.copy(g.boundingBox).applyMatrix4(o.matrixWorld); if(b.min.y > .09 || b.max.y < -.06) return; nm.getNormalMatrix(o.matrixWorld);
+    for(let i = 0; i < pa.count; i++){ v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); if(v.y < -.06 || v.y > .09) continue; v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize(); if(Math.abs(v.y) < .8) continue;
+      for(const m of ms){ done.add(m); m.defines = Object.assign({}, m.defines, {DIGON:''}); m.needsUpdate = true; } return; }
+  });
+}
 { const f = THREE.Material.prototype.onBeforeCompile; THREE.Material.prototype.onBeforeCompile = function(sh){ f.call(this, sh); sh.uniforms.uDig = DIG_U.tex; sh.uniforms.uDigB = DIG_U.b; }; }
 const digKey = (i, j, k) => i + ',' + j + ',' + k;
 const digSolid = (i, j, k) => k >= DIG.N || !DIG.set.has(digKey(i, j, k));
@@ -1928,11 +1977,12 @@ function snowLayer(root){
 }
 const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.1, 850);
 const BLOCK = {on:false, t:-9};     // the blocky world (chat word «minecraft» on a server)
-const prFor = () => BLOCK.on ? .34 : S.lite ? Math.min(devicePixelRatio || 1, 1.3) : S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, TOUCH ? 2 : 3) : TOUCH ? Math.min(devicePixelRatio || 1, S.lowres ? 1.2 : 1.6) : S.lowres ? .85 : 1;
+const prFor = () => BLOCK.on ? .34 : S.lite ? Math.min(devicePixelRatio || 1, 1.5) : S.hq ? Math.min(+S.sharp || 2, Math.max(devicePixelRatio || 1, 1)*1.5, TOUCH ? 2 : 3) : TOUCH ? Math.min(devicePixelRatio || 1, S.lowres ? 1.2 : 1.6) : S.lowres ? .85 : 1;
+const RES = {k:TOUCH ? +store.get('forpost.pr') || 0 : 0, set(v){ this.k = v; renderer.setPixelRatio(v); if(TOUCH) store.set('forpost.pr', +v.toFixed(2)); }};     // the sharpness this device can manage, found out while playing
 const FOG_K = () => S.lite ? .55 : 1;
 function resize(){
   // «Резкость»: how many real pixels per screen point. Above the screen's own density the picture is supersampled (smoother, crisper edges)
-  renderer.setPixelRatio(prFor());
+  renderer.setPixelRatio(RES.k && !BLOCK.on ? Math.min(prFor(), RES.k) : prFor());
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
 }
@@ -1995,8 +2045,8 @@ const fillLight = new THREE.DirectionalLight(0xb8c8e0, 0.26); fillLight.position
   const sg = g.createRadialGradient(150, 70, 0, 150, 70, 60); sg.addColorStop(0, 'rgba(255,250,230,1)'); sg.addColorStop(.25, 'rgba(255,240,200,.6)'); sg.addColorStop(1, 'rgba(255,240,200,0)');
   g.fillStyle = sg; g.fillRect(0, 0, 512, 256);
   for(let i = 0; i < 14; i++){ g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.ellipse(rnd()*512, rr(40, 105), rr(25, 60), rr(6, 12), 0, 0, 7); g.fill(); }   // a few clouds
-  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; cheapEnv(g.getImageData(0, 0, 512, 256).data, 512, 256);
-  try { const pm_ = new THREE.PMREMGenerator(renderer); scene.environment = pm_.fromEquirectangular(t).texture; pm_.dispose(); } catch(e){}
+  const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; if(!S.lite) cheapEnv(g.getImageData(0, 0, 512, 256).data, 512, 256);
+  if(!S.lite) try { const pm_ = new THREE.PMREMGenerator(renderer); scene.environment = pm_.fromEquirectangular(t).texture; pm_.dispose(); } catch(e){}
 }
 const sun = new THREE.DirectionalLight(0xfff1dc, 0.78);
 // near the radioactive street the air turns hazy and green
@@ -2184,7 +2234,7 @@ const TEX = {
     texSeed = 11; for(let i = 0; i < 90; i++){ g.fillStyle = `rgba(60,52,44,${texR(.05, .3)})`; g.fillRect(texRnd()*w, texRnd()*h, texR(1, 7), texR(.6, 1.6)); }
     const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.14)'); gr.addColorStop(1, 'rgba(0,0,0,.2)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }),
   // the helipad: worn paint on dark concrete, burnt by the exhaust in the middle
-  pad: surface(12, 512, 512, 2, (w, h) => { const a = texNoise(w, h, 4, 4, 6), b = texNoise(w, h, 128, 128, 2), p = texNoise(w, h, 20, 20, 4);
+  pad: surface(12, S.lite ? 256 : 512, S.lite ? 256 : 512, 2, (w, h) => { const a = texNoise(w, h, 4, 4, 6), b = texNoise(w, h, 128, 128, 2), p = texNoise(w, h, 20, 20, 4);
     const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 14; g.beginPath(); g.arc(w/2, h/2, w*.36, 0, 7); g.stroke();
     g.lineWidth = 5; g.beginPath(); g.arc(w/2, h/2, w*.4, 0, 7); g.stroke(); g.fillRect(w*.36, h*.31, w*.075, h*.38); g.fillRect(w*.565, h*.31, w*.075, h*.38); g.fillRect(w*.36, h*.465, w*.28, h*.07);
     const M = g.getImageData(0, 0, w, h).data;
@@ -2343,7 +2393,7 @@ const WT = [
     mat:new THREE.MeshStandardMaterial({...txm(TEX.burlap), vertexColors:true, roughness:1})},
   // triple concertina: two coils on the ground, one on top, held by steel pickets. Not solid: it slows and cuts whoever crosses it
   {name:'Проволока', L:4, H:1.45, T:1.7, hp:160, cost:20, icon:'wire', wire:true, geo:mergeParts([
-      ...coilParts(4, .44, 26, .44, -.42, 80), ...coilParts(4, .44, 26, .44, .42, 80), ...coilParts(4, .4, 24, 1.02, 0, 70),
+      ...[[.44, 26, .44, -.42, 80], [.44, 26, .44, .42, 80], [.4, 24, 1.02, 0, 70]].flatMap(a => S.lite ? coilParts(4, a[0], 14, a[2], a[3], a[4], 5, 2).slice(0, 13) : coilParts(4, ...a)),
       ...[-1.85, 0, 1.85].map(x => [part(new THREE.BoxGeometry(.04, 1.45, .04), x, .72, 0), 0x4c5040]),
       ...[-1.85, 1.85].map(x => [part(new THREE.BoxGeometry(.03, 1.0, .03), x, .45, -.75, -.5), 0x4c5040])]),
     mat:new THREE.MeshStandardMaterial({vertexColors:true, metalness:.75, roughness:.38})}
@@ -3161,7 +3211,7 @@ const radarHead = new THREE.Group(), RADAR = {waves:[]};
   box(PER - GATE + 0.5, 4, 1, texMat(TEX.concrete, 16, 1), -(PER + GATE)/2 - 0.25, 0, PER);
   box(PER - GATE + 0.5, 4, 1, texMat(TEX.concrete, 16, 1), (PER + GATE)/2 + 0.25, 0, PER);
   { // concertina coil along the top of the wall
-    const coil = mergeParts(coilParts(4, .36, 9, 0, 0, 8, S.lite ? 4 : 5, 3).slice(0, S.lite ? 1 : 99)), segs = [];     // light: 137 of these line the walls
+    const coil = mergeParts(coilParts(4, .36, S.lite ? 7 : 9, 0, 0, 8, S.lite ? 4 : 5, S.lite ? 2 : 3).slice(0, S.lite ? 1 : 99)), segs = [];     // light: 137 of these line the walls
     const gap = [];
     for(let t = -PER + 2; t < PER; t += 4){ segs.push([t, -PER, 0], [-PER, t, 1]); if(!BUNKER_MAP || Math.abs(t) > GATE + 1) segs.push([PER, t, 1]); else gap.push([PER, t, 1]); if(Math.abs(t) > GATE + 1) segs.push([t, PER, 0]); }
     if(gap.length){ const gm = new THREE.InstancedMesh(coil, new THREE.MeshStandardMaterial({vertexColors:true, metalness:.75, roughness:.38}), gap.length), m4 = new THREE.Matrix4();
@@ -6670,13 +6720,13 @@ function autoQuality(dt){
   AQ.t += dt; AQ.n++; if(AQ.t < 2) return;
   const ms = AQ.t/AQ.n*1000; AQ.t = 0; AQ.n = 0;
   const pr = renderer.getPixelRatio(), top = Math.min(prFor(), 2);
-  if(top !== AQ.top){ AQ.top = top; AQ.cap = 9; }                 // the settings changed: start over
+  if(top !== AQ.top){ if(AQ.top) RES.k = 0; AQ.top = top; AQ.cap = 9; }                 // the settings changed: start over
   if(time > AQ.capT) AQ.cap = 9;                                   // try higher again after a long while
   if(AQ.probe){      // did the lower sharpness help? If not, the graphics chip is not to blame: give the sharpness back and leave it alone for a while
-    const p = AQ.probe; AQ.probe = null; if(ms > p.ms*.9){ AQ.hold = time + 90; AQ.lastT = time; AQ.slow = AQ.fast = 0; renderer.setPixelRatio(Math.min(p.pr, top)); if(SHADOW_N < 4) SHADOW_N++; return; } }
+    const p = AQ.probe; AQ.probe = null; if(ms > p.ms*.9){ AQ.hold = time + 90; AQ.lastT = time; AQ.slow = AQ.fast = 0; RES.set(Math.min(p.pr, top)); if(SHADOW_N < 4) SHADOW_N++; return; } }
   AQ.slow = ms > (TOUCH ? 23 : 20) && !(AQ.hold > time) ? AQ.slow + 1 : 0; AQ.fast = ms < 17.5 ? AQ.fast + 1 : 0;
   let next = pr;
-  const floor = S.lite ? .6 : TOUCH ? .7 : ms > 36 || pr < .99 ? .8 : Math.min(1, top);     // a big screen shows the blur: below one point per point only when it is really slow
+  const floor = S.lite ? .7 : TOUCH ? .7 : ms > 36 || pr < .99 ? .8 : Math.min(1, top);     // a big screen shows the blur: below one point per point only when it is really slow
   if(ms > 45 && (pr <= floor + .01 || AQ.hold > time) && !S.lite){ AQ.bad = (AQ.bad || 0) + 1; if(AQ.bad >= 3){ AQ.bad = 0; liteAuto(); return; } } else AQ.bad = 0;
   if(AQ.slow >= 1 && pr <= floor + .01){ if(SHADOW_N < 4) SHADOW_N++; AQ.slow = 0; }   // already as low as it goes: draw the shadows less often
   else if(AQ.fast >= 4 && SHADOW_N > 2){ SHADOW_N--; AQ.fast = 0; }             // room again: shadows first, then sharpness
@@ -6687,7 +6737,7 @@ function autoQuality(dt){
   } else if(AQ.fast >= 4 && time - AQ.lastT > 10 && pr < Math.min(top, AQ.cap) - 0.01){
     next = Math.min(top, AQ.cap, pr + 0.1); AQ.raisedT = time; AQ.fast = 0;
   }
-  if(Math.abs(next - pr) > 0.01){ AQ.lastT = time; renderer.setPixelRatio(next); }   // setPixelRatio resizes the buffers itself, once
+  if(Math.abs(next - pr) > 0.01){ AQ.lastT = time; RES.set(next); }   // setPixelRatio resizes the buffers itself, once
 }
 function liteAuto(){
   Object.assign(S, QUALS[0].set, {q:'potato'}); shadowRes(); applySettings();
@@ -10977,7 +11027,7 @@ const HUB = {x:0, z:-1000, r:22, portals:[], pads:[], padIn:-1, flag:null, flagB
   const wallM = texMat(TEX.concrete, 12, 1, {color:0xa9a69c});
   box(2*H + 1, 3.6, .8, wallM, X, 0, Z - H); box(2*H + 1, 3.6, .8, wallM, X, 0, Z + H);
   box(.8, 3.6, 2*H + 1, wallM, X - H, 0, Z); box(.8, 3.6, 2*H + 1, wallM, X + H, 0, Z);
-  { const coil = mergeParts(coilParts(4, .32, 9, 0, 0, 8, S.lite ? 4 : 5, 3).slice(0, S.lite ? 1 : 99)), segs = [];
+  { const coil = mergeParts(coilParts(4, .32, S.lite ? 7 : 9, 0, 0, 8, S.lite ? 4 : 5, S.lite ? 2 : 3).slice(0, S.lite ? 1 : 99)), segs = [];
     for(let t = -H + 2; t < H; t += 4) segs.push([t, -H, 0], [t, H, 0], [-H, t, 1], [H, t, 1]);
     const im = new THREE.InstancedMesh(coil, new THREE.MeshStandardMaterial({vertexColors:true, metalness:.7, roughness:.4}), segs.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     segs.forEach(([a, b, r], i) => { q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r ? HALF_PI : 0); m4.compose(new THREE.Vector3(X + (r ? b : a), 3.9, Z + (r ? a : b)), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(i, m4); });
@@ -11138,7 +11188,7 @@ function mergeStatic(){
   for(const it of ITEMS) mergeNode(it.g, new Set([it.hb]));
   for(const o of scene.children) if(o.isGroup && o.userData.tent) mergeNode(o, new Set());
 }
-mergeStatic();
+digMark(); mergeStatic();
 // in the factories three robots that were never finished stand on the conveyor
 if(FAR_ON) for(const F of FAR.fac) for(let i = 0; i < 3; i++){
   const Z = mkScout(), g = new THREE.Group(); for(const m of Z.glow){ m.color.setHex(0x301008); m.emissive.setHex(0x5a1008); }
@@ -11519,7 +11569,7 @@ function updateCamera(dt){
   tgt.set(P.pos.x + right.x*shoulder, P.pos.y + (DRIVE ? DRIVE.D.camH : rig.camH), P.pos.z + right.z*shoulder);
   camWant.set(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
   let d = DRIVE ? Math.max(dist, DRIVE.D.camDist) : dist;
-  for(const c of COLS){ if(passable(c) || (DRIVE && c === DRIVE.col)) continue; const t = rayBoxT(tgt, camWant, c, d + 0.3); if(t < d + 0.3) d = Math.max(0.6, t - 0.3); }
+  for(const c of COLS){ const q = d + .4; if(c.x0 > tgt.x + q || c.x1 < tgt.x - q || c.z0 > tgt.z + q || c.z1 < tgt.z - q) continue; if(passable(c) || (DRIVE && c === DRIVE.col)) continue; const t = rayBoxT(tgt, camWant, c, d + 0.3); if(t < d + 0.3) d = Math.max(0.6, t - 0.3); }
   d = digCam(tgt, camWant, d);
   camera.position.copy(tgt).addScaledVector(camWant, d);
   if(camera.position.y < 0.3 && (P.pos.y > -0.5 || DRIVE || DIRT.n)){ const y = DIRT.at(camera.position.x, camera.position.z) + .3; if((P.pos.y > -.5 || DRIVE || y < .29) && camera.position.y < y) camera.position.y = y; }
@@ -11661,11 +11711,11 @@ const XMAS = {x:16, z:6, H:25, t:0, lights:null, star:null};
   for(const [col, ph, dir] of [[0xffc23a, 0, 1], [0xd8231b, Math.PI, -1]]){
     const pts = [], turns = 6;
     for(let k = 0; k <= 240; k++){ const f = k/240, y = 3.6 + f*(topY - 5), a = ph + dir*f*turns*6.283; const r = radAt(y)*.86 + .25; pts.push(new THREE.Vector3(Math.cos(a)*r, y, Math.sin(a)*r)); }
-    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 480, .13, 6), std(col, .3, .8, {emissive:col, emissiveIntensity:.35, defines:{NOSNOW:''}}), 0, 0, 0, false);
+    add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), S.lite ? 160 : 480, .13, S.lite ? 3 : 6), std(col, .3, .8, {emissive:col, emissiveIntensity:.35, defines:{NOSNOW:''}}), 0, 0, 0, false);
   }
   // baubles: shiny glass balls in five colours, hanging at the tier rims and on the slopes
   const BCOL = [0xd8231b, 0xffc23a, 0x2d6fe0, 0xe8e8f0, 0xa040d0, 0x20b070], NB = 90;
-  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(.42, S.lite ? 8 : 14, S.lite ? 6 : 10), std(0xffffff, .18, .75, {defines:{NOSNOW:''}}), NB);
+  const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(.42, S.lite ? 7 : 14, S.lite ? 5 : 10), std(0xffffff, .18, .75, {defines:{NOSNOW:''}}), NB);
   const mm = new THREE.Matrix4(), cc = new THREE.Color();
   for(let k = 0; k < NB; k++){
     const t = tiers[k % 7], f = .15 + ((k*.618) % 1)*.8, y = t.y + t.h*(1 - f)*.75, a = k*2.399, r = t.r*f*.97 + .2, sc = .7 + (k % 4)*.18*(1 - (k % 7)/10);
@@ -11673,7 +11723,7 @@ const XMAS = {x:16, z:6, H:25, t:0, lights:null, star:null};
   }
   balls.castShadow = true; root.add(balls);
   // lights: small glowing beads all over, twinkling in a running pattern
-  const NL = 220, lights = new THREE.InstancedMesh(new THREE.SphereGeometry(.15, 6, 4), new THREE.MeshBasicMaterial({color:0xffffff}), NL);
+  const NL = 220, lights = new THREE.InstancedMesh(S.lite ? new THREE.OctahedronGeometry(.17) : new THREE.SphereGeometry(.15, 6, 4), new THREE.MeshBasicMaterial({color:0xffffff}), NL);
   XMAS.lc = [0xfff2c0, 0xff3b30, 0x34c759, 0x3a8bff, 0xffd60a, 0xff7ad9];
   for(let k = 0; k < NL; k++){
     const f = k/NL, y = 3.4 + f*(topY - 4.5), a = k*2.399 + f*30, r = radAt(y)*.93 + .12;
@@ -12646,10 +12696,10 @@ FAST.key = o => {
   const m = o.material, g = o.geometry, a = g.attributes; if(!m || Array.isArray(m) || m.transparent || m.alphaTest || m.wireframe || o.isInstancedMesh || o.isSkinnedMesh || o.renderOrder || !o.frustumCulled || o.name === 'batch' || !m.visible) return null;
   if(!(m.isMeshStandardMaterial || m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshBasicMaterial) || (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile && !FAST.snowy(m)) || !a.position || !a.normal || a.position.isInterleavedBufferAttribute || a.position.count > 4000) return null;
   if(g.drawRange.start || g.drawRange.count !== Infinity || g.morphAttributes.position || o.matrixWorld.determinant() <= 0) return null;
-  const d = Object.keys(m.defines || {}).filter(k => k !== 'STANDARD' && k !== 'SNOWAMT').join(), sh = (o.castShadow ? 1 : 0) + (o.receiveShadow ? 2 : 0), glow = m.emissive && m.emissive.getHex() && m.emissiveIntensity > 0;
+  const d = Object.keys(m.defines || {}).filter(k => k !== 'STANDARD' && k !== 'SNOWAMT').join(), sh = S.lite ? 0 : (o.castShadow ? 1 : 0) + (o.receiveShadow ? 2 : 0), glow = m.emissive && m.emissive.getHex() && m.emissiveIntensity > 0;
   if(glow || m.normalMap || m.roughnessMap || m.metalnessMap || m.emissiveMap || m.alphaMap || m.lightMap || m.aoMap || m.bumpMap || m.specularMap || m.envMap || (m.map && (!a.uv || !m.map.image || m.map.wrapS !== THREE.RepeatWrapping || m.map.wrapT !== THREE.RepeatWrapping))) return ['u', m.uuid, sh, a.uv ? 1 : 0, a.color ? 1 : 0].join();
   let img = 0; if(m.map){ const t = m.map; img = FAST.canon.get(t.image); if(!img){ img = t.clone(); img.offset.set(0, 0); img.repeat.set(1, 1); img.rotation = 0; img.needsUpdate = true; img.src = t; img.ver = t.version; FAST.canon.set(t.image, img); } }
-  return ['c', m.type, img ? img.uuid : 0, m.side, m.flatShading ? 1 : 0, m.fog ? 1 : 0, sh, d, m.isMeshStandardMaterial ? Math.round(m.roughness*5) + '/' + Math.round(m.metalness*4) + '/' + Math.round((m.envMapIntensity || 0)*3) : m.isMeshPhongMaterial ? Math.round(m.shininess/14) + '/' + Math.round(m.specular.r*12) : ''].join();
+  return ['c', m.type, img ? img.uuid : 0, m.side, m.flatShading ? 1 : 0, m.fog ? 1 : 0, sh, d, m.isMeshStandardMaterial ? Math.round(m.roughness*5) + '/' + Math.round(m.metalness*4) + '/' + Math.round((m.envMapIntensity || 0)*3) : m.isMeshPhongMaterial ? (S.lite ? (m.specular.r > .1 ? Math.round(m.shininess/30) + '/' + Math.round(m.specular.r*4) : '') : Math.round(m.shininess/14) + '/' + Math.round(m.specular.r*12)) : ''].join();
 };
 // how big a thing is, as it stands
 FAST.big = o => { const g = o.geometry; if(!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.radius*o.matrixWorld.getMaxScaleOnAxis(); };
@@ -12665,7 +12715,7 @@ FAST.scan = () => {
     for(const c of o.children) walk(c);
   };
   for(const c of scene.children) if(c.name !== 'batch') walk(c);
-  for(const o of add){ const k = FAST.key(o); if(k === null){ o._bad = 9; continue; } const e = o.matrixWorld.elements, C = 96, id = k + '|' + (FAST.big(o) < 1.3 ? 's' : '') +  Math.floor(e[12]/C) + ',' + Math.floor(e[14]/C); let G_ = FAST.groups.get(id); if(!G_) FAST.groups.set(id, G_ = {id, fresh:new Set(), at:[]}); G_.fresh.add(o); }
+  for(const o of add){ const k = FAST.key(o); if(k === null){ o._bad = 9; continue; } const e = o.matrixWorld.elements, sm = FAST.big(o) < 1.3, C = S.lite && !sm ? 192 : 96, id = k + '|' + (sm ? 's' : '') +  Math.floor(e[12]/C) + ',' + Math.floor(e[14]/C); let G_ = FAST.groups.get(id); if(!G_) FAST.groups.set(id, G_ = {id, fresh:new Set(), at:[]}); G_.fresh.add(o); }
   for(const G_ of FAST.groups.values()) if(G_.fresh.size > 1 && !G_.wait){ G_.wait = true; FAST.q.push(G_); }
 };
 FAST.build = G_ => {
